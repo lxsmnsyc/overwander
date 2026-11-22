@@ -44,7 +44,7 @@ Every eligible pokemon has its Zenith, and the whole UI is redesigned on one des
 
 ## Numbered resources
 
-- Migrations: `db/migrations/NNNN_*.sql`, next free is `0011`. Reserve with `reserves: [migration 0011]`.
+- Migrations: `db/migrations/NNNN_*.sql`, `0011` is reserved by garden-core, so the next free is `0012`. Reserve with `reserves: [migration 0012]`.
 - Ids in `src/data/ids/` are append-only const enums. Zenith ids follow fixed formulas (species slot 99 and down, shard `2000000 + dex*100 + (100 - slot)`), so the Zenith nodes cannot collide; they still run stacked, one after another.
 - Family ids in `src/data/ids/families.ts` take the next number at the end.
 - Generated files (`names.ts`, `names.json`, sprite sheets, `stamps.json`) are regenerated after merging, never merged by hand.
@@ -60,13 +60,14 @@ Every eligible pokemon has its Zenith, and the whole UI is redesigned on one des
 - Strategy index (`docs/strategy/README.md`) -> this file, milestones and Sources.
 - App logic plan, batches 0 to 6 -> built: PR #228. Batches 7 and 8 -> dropped in the plan itself.
 - Zeniths (plan deleted once finished, see git history) batches 0 to 7 -> zenith-johto-galar. Batch 8 -> zenith-hisui. Batch 9 -> zenith-paldea. Mr. Rime's Zenith -> inbox: waits for its art.
-- Translations batches 0 to 9 -> i18n-plumbing, i18n-registry-loader, i18n-official-names, i18n-templates, i18n-server-text, i18n-ui-overworld, i18n-ui-battle, i18n-ui-shell, i18n-ui-catches, i18n-ui-social (batch 7 split in three; the admin panel, /demo and the sprite processor stay English as staff and developer tools), i18n-descriptions, i18n-people-places. Its Database section -> gamedata-names.
+- Translations batches 0 to 9 -> i18n-plumbing, i18n-registry-loader, i18n-official-names, i18n-templates, i18n-server-text, i18n-ui-overworld, i18n-ui-battle, i18n-ui-shell, i18n-ui-catches, i18n-ui-social (batch 7 split in three; the admin panel, /demo and the sprite processor stay English as staff and developer tools), i18n-descriptions, i18n-people-places. Its Database section -> search-local-names (the names table it asked for dropped on 2026-11-23, see below).
 - Pixel effects batches 0 to 8 -> pixel-grid, pixel-lit-scene, pixel-canvas-moves, pixel-battle-cues, pixel-battle-weather, pixel-auras, pixel-sky, pixel-board-lights, pixel-raid-sites.
 - Dungeons batches 0 to 12 -> dungeon-questions, dungeon-runs, dungeon-floors, dungeon-walking, dungeon-elite-four, dungeon-frontier, dungeon-endless-stair, dungeon-companion-trail, dungeon-gimmicks, dungeon-victory-road, dungeon-hideouts, dungeon-lairs, dungeon-standings.
 - Rebalance batches 0 to 5+ -> rebalance-experts, rebalance-simulator, rebalance-first-run, rebalance-move-audit, rebalance-bounds, rebalance-reworks.
 - todo: Internationalization -> the i18n nodes.
 - todo: Boot, measure first -> boot-measure. Stop deriving whole encounters -> boot-derive-shiny. Split the species record -> built (YAML folders per field). Other registries to YAML -> built, except true shadows -> boot-true-shadows-yaml. Load on demand -> boot-lazy-registries. Learn set loader -> boot-learnsets-loader. Abilities on demand -> boot-lazy-abilities. Load by id -> boot-load-by-id.
-- todo: Game data schema, sync, no foreign keys -> gamedata-schema. Box and auction search -> gamedata-search-sql. Localized names -> gamedata-names. Data endpoint -> gamedata-endpoint.
+- todo: Game data schema, sync, no foreign keys; box and auction search; localized names; data endpoint -> dropped on 2026-11-23 (gamedata-schema, gamedata-search-sql, gamedata-names, gamedata-endpoint). Box search already narrows in SQL on the server through `planCatchSearch` with no game-data tables, auction volume does not need it, localized search is a TypeScript change (search-local-names), and loading by id can use static files. The maintainer's line: a copy of the game data in Postgres is only worth it if the game stops being server-dependent. Revisit then.
+- Added 2026-11-23, search by name in the player's language -> search-local-names.
 - todo: Next up, Zeniths -> the zenith nodes. Jeweler, Archaeologist, adjacent chunk preload, Mini Boss ability and catch tags -> dropped: phased out.
 - todo: Boxes, `box:` search -> boxes-search. Tags against boxes -> dropped with catch tags.
 - todo: Incubators -> incubators. Garden -> garden. Pokéblocks and Poffins -> treats.

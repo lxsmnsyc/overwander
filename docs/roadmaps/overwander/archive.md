@@ -70,3 +70,8 @@ Done nodes whose folders were removed. Their full text is in git history.
 - zenith-hisui: Zeniths for Hisui and the Hisuian finals (done, milestone now)
 - zenith-johto-galar: Zeniths for Johto through Galar (done, milestone now)
 - zenith-paldea: Zeniths for Paldea and the Paldean finals (done, milestone now)
+- gamedata-endpoint: Registry data endpoint (dropped, milestone later)
+- gamedata-names: Localized names table (dropped, milestone later)
+- gamedata-schema: Game data in Postgres (dropped, milestone later)
+- gamedata-search-sql: Box and auction search in SQL (dropped, milestone later)
+- i18n-official-names: Official Japanese and Spanish names (done, milestone next)

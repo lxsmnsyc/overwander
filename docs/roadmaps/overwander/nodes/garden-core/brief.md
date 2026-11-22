@@ -13,7 +13,7 @@ gate: false
 verify: pnpm exec vitest run test/model/garden && pnpm test:db test/db/garden
 exclusive: [db-container]
 owns:
-  - db/migrations/0012_garden.sql
+  - db/migrations/0011_garden.sql
   - src/model/garden*.ts
   - src/server/garden.ts
   - src/auth/garden.ts
@@ -27,7 +27,7 @@ shared:
   - src/data/text/*/items/**
   - src/data/overworld/vendor.ts
   - src/server/live/**
-reserves: [migration 0012]
+reserves: [migration 0011]
 provides: []
 depends_on: []
 ---
@@ -47,7 +47,7 @@ Everything the garden decides, with no screen: the `garden_plots` table, the pur
 
 ## Steps
 
-- [ ] Migration `0012_garden.sql`: `garden_plots` (owner, plot index 0 to 3, berry, planted_at, mulch, waterings as a small bitmask of stages watered), primary key (owner, plot).
+- [ ] Migration `0011_garden.sql`: `garden_plots` (owner, plot index 0 to 3, berry, planted_at, mulch, waterings as a small bitmask of stages watered), primary key (owner, plot).
 - [ ] `src/model/garden-record.ts`: the record shape and normaliser, and the rules as pure functions of a plot and a time: its stage (seed, sprout, growing, flowering, ripe, wilted), when each stage starts, and the yield (2 base, plus 1 per watered stage up to 5). The hours per band are one table here.
 - [ ] Mulch: Growth Mulch and Damp Mulch registered as items, marketable, stocked by the medicine vendor.
 - [ ] `src/server/garden.ts` and `src/auth/garden.ts`: read my plots; plant (spends one berry, refuses an occupied plot); water (marks the current stage, once per stage); mulch (before the sprout stage only, spends the item); pick (ripe only: grants the yield, clears the plot); clear a wilted plot. Each write runs in one transaction with the stack it spends or grants.

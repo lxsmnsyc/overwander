@@ -1,0 +1,61 @@
+---
+name: dungeon-puzzle
+version: 1
+status: draft
+defined_by: dungeon-floors
+---
+
+# Contract: dungeon-puzzle
+
+## Purpose
+
+The seam between the floor generator and each puzzle theme. dungeon-floors defines the registry and ships it with a plain-room theme. Each gimmick node adds its own files: `puzzles/*.ts` and `canvas/dungeon/painters/*.ts` are loaded by glob. Used by dungeon-floors (provides), the five gimmick nodes, dungeon-board, and the three kinds that use themes.
+
+## Interface
+
+```ts
+// src/overworld/dungeon/puzzles/index.ts
+export const enum PuzzleTheme {
+  Plain = 0, Ice = 1, Boulders = 2, Gates = 3, Pads = 4, Conveyors = 5,
+  Barriers = 6, Cracked = 7, Dark = 8,
+} // append-only
+
+export interface PuzzleState { player: number; extra: unknown } // cell index and theme-owned state, serialisable
+
+export interface PuzzleRoomSpec {
+  theme: PuzzleTheme;
+  /** Fills a room's rectangle of the floor with tiles and returns the doors it adds. */
+  build(rng: AleaRNG, room: Rect, depth: number, tiles: Uint8Array, width: number): BuiltRoom;
+  /** Fewest moves from the doorway to the exit door, or null when unsolvable. Used as the difficulty. */
+  solve(built: BuiltRoom): number | null;
+  /** The target band for a floor depth, in solution length. */
+  band(depth: number): [min: number, max: number];
+  /** One step of the walker, pure: where a move from `state` ends and what changed. Browser and tests share it. */
+  step(built: BuiltRoom, state: PuzzleState, direction: 0 | 1 | 2 | 3): PuzzleStep;
+  /** Tiles this theme draws in code, for the board's registry. */
+  tiles: FloorTile[];
+}
+registerPuzzle(spec: PuzzleRoomSpec): void
+getPuzzle(theme: PuzzleTheme): PuzzleRoomSpec
+```
+
+Painters for the theme's tiles are registered in `src/canvas/dungeon/painters.ts` by the gimmick node (written by dungeon-board as an empty registry).
+
+## Behavior
+
+- `build` is deterministic in its `rng`. `solve` and `step` agree: replaying the solver's moves through `step` reaches the exit door.
+- A room whose best solution is outside `band(depth)` is redrawn; after `ROOM_TRIES` the theme returns its easiest layout.
+- Resetting a room is rebuilding it from the same `rng` seed: the walker keeps no state across rooms.
+- `step` never throws on a wall. It returns the same state.
+
+## Stub
+
+`PuzzleTheme.Plain` is registered by dungeon-floors: an empty room, `solve` is the straight walk. Floors and walking use it until a theme lands.
+
+## Contract tests
+
+`test/overworld/dungeon/puzzles/contract.ts` exports `expectPuzzleContract(spec)`: solvable at every depth 0 to 7 for 200 seeds, the solution replays through `step`, `band` is respected. Each gimmick node calls it for its theme.
+
+## Changes
+
+- v1: initial draft, written during refinement.

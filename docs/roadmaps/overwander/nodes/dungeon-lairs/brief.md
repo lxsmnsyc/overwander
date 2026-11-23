@@ -4,31 +4,77 @@ title: Explorable legendary lairs
 status: todo
 priority: could
 type: feature
-outline: true
+outline: false
 milestone: later
 size: L
 spike: false
 gate: false
-owns: []
-shared: []
+verify: pnpm exec vitest run test/overworld/dungeon/lair && pnpm test:db test/db/dungeon-lair
+exclusive: [db-container]
+owns:
+  - src/overworld/dungeon/kinds/lair.ts
+  - src/data/overworld/dungeon-lair.ts
+  - src/server/dungeon-lair.ts
+  - test/overworld/dungeon/lair/**
+  - test/db/dungeon-lair*
+shared:
+  - src/server/raids/reward.ts
+  - src/server/raids/spoils.ts
+  - src/data/text/*/dungeon.yaml
 provides: []
 depends_on:
-  - on: dungeon-walking
+  - on: dungeon-board
     kind: hard
-    why: Needs the floor layer
+    why: The first kind drawn as a cave floor and played on the board
   - on: dungeon-gimmicks
     kind: hard
-    why: Lair floors use the gimmicks
+    why: Ice and boulder rooms
+  - on: dungeon-gimmicks-floor
+    kind: hard
+    why: Cracked and dark floors
+  - on: dungeon-fights
+    kind: behavior
+    via: dungeon-run
+  - on: dungeon-entrances
+    kind: behavior
+    via: dungeon-run
 ---
 
 # Explorable legendary lairs
 
 ## Goal
 
-The lairs as floors.
+Beside each legendary lair stands a gate to a lair of 3 to 7 floors. Rooms hold wild guardian hordes of up to 6 of the biome's species, not catchable and stronger each floor, and the last room is the same legendary as the lair beside it, which cannot flee. Catching it gives a 16 times shiny boost and 3 perfect IVs. Each floor's hordes leave items. Today's single-fight lair stays.
 
 ## Context
 
-- Source: ../../../../strategy/dungeons.md (The order, batch 11)
+- Source: [dungeons.md](../../../../strategy/dungeons.md), kinds table, "Puzzles" (Legendary lair themes: ice, boulders, cracked, dark), "Prizes" and "Gold", batch 11.
+- Placement: a `DungeonGate` in a free cell beside the `LegendaryLair` cell, placed by dungeon-entrances' `placeGate` under a named draw. The lair's roll is `getLegendaryLairs()` in [chunk-snapshot.ts](../../../../../src/overworld/chunk-snapshot.ts) (a `RaidRoll`): the legendary at the end is that roll's species in that window.
+- Reuse: raid catches, [src/server/raids/reward.ts](../../../../../src/server/raids/reward.ts) with `RAID_SHINY_BOOST` (8 times today: pass 16), the perfect IVs a raid boss already has, and horde fights as raid-style multi-foe fights from [raid/battle.ts](../../../../../src/overworld/raid/battle.ts). Spawn pools and species rules: the `spawn-surfaces` skill.
+- Art: a lair floor is the cave exactly as the cave layer draws it ([cave.ts](../../../../../src/overworld/cave.ts)); the lair's corridors wander like a cave's (`style: wander`).
+- Hordes drop items: which items is the maintainer's open question (carried by dungeon-standings). Until it answers, use one constant table in `dungeon-lair.ts`.
+- Contracts: [dungeon-run](../../contracts/dungeon-run.md), [dungeon-floor](../../contracts/dungeon-floor.md), [dungeon-puzzle](../../contracts/dungeon-puzzle.md).
+- Skills: `world-generation`, `spawn-surfaces`, `species-forms`, `data-yaml`, `server-function-validation`, `ts-style`.
 
-Outline: broken into a full brief when `plan.py refine` lists it.
+## Steps
+
+- [ ] `registerDungeonKind(Lair, ...)` and `registerDungeonEntrance`: the gate's lair anchor, the horde rosters (species of the biome, level rising per floor, up to 6, not catchable).
+- [ ] The final fight: the lair's legendary, flee disabled, then a catch with the 16 times boost and 3 perfect IVs, paid once per window.
+- [ ] Horde item drops through `grantItem`, once per floor and window.
+- [ ] Gold: hordes 10k to 25k in rooms, 25k to 60k on the stairs, 80k for the legendary.
+
+## Acceptance
+
+- [ ] `pnpm exec vitest run test/overworld/dungeon/lair` covers 3 to 7 floors, horde size at most 6 and rising levels, the themes per floor, and the gate's cell being free and deterministic.
+- [ ] `pnpm test:db test/db/dungeon-lair` covers: the legendary cannot flee, the catch has 3 perfect IVs and the 16 times boost, hordes pay once per window, a raid on the lair beside the gate is unaffected.
+- [ ] `pnpm exec vitest run test/overworld/generation-fingerprint.test.ts` passes.
+- [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
+
+## Sizing
+
+L: uncertainty medium (a catch at the end of a run is new: raids end with a catch but not a locked party), blast radius medium (raid reward code), coupling high (5 deps).
+
+## Notes for the worker
+
+- Never touch the `db` service on port 54322. `pnpm test:db` is exclusive.
+- The raid's own legendary and the lair's are the same species in the same window: they must not both be catchable from one window's roll by one player more than the rules allow (a lair catch counts like a raid catch for that window; confirm with the raid rules in `raids/lobby.ts` and say what you chose).

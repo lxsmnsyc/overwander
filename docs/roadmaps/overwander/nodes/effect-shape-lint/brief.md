@@ -2,7 +2,7 @@
 id: effect-shape-lint
 title: Lint the Solid 2.0 effect shape
 status: todo
-priority: later
+priority: could
 type: chore
 outline: false
 milestone: later

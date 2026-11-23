@@ -9,7 +9,7 @@ defined_by: dungeon-floors
 
 ## Purpose
 
-What the floor generator returns for a seed. The server derives it to check a run, the walking layer lays it on the board, and every kind and puzzle reads it. Used by dungeon-floors (provides), dungeon-fights, dungeon-walking, the kind nodes and the gimmick nodes.
+What the floor generator returns for a seed. The server derives it to check a run, the walking layer lays it on the board, and every kind and puzzle reads it. Used by dungeon-floors (provides), dungeon-fights, dungeon-walking, the kind nodes and the puzzle-room nodes.
 
 ## Interface
 
@@ -40,7 +40,7 @@ export interface Floor {
 export const enum FloorTile {
   Wall = 0, Floor = 1, Ledge = 2, Ice = 3, Pit = 4, Cracked = 5, Dark = 6,
   Arrow = 7, Pad = 8, Boulder = 9, Switch = 10, Barrier = 11, Gate = 12, Door = 13, Block = 14,
-} // append-only; drawing and treading are registered per tile by the gimmick nodes
+} // append-only; drawing and treading are registered per tile by the puzzle-room nodes
 
 export interface FloorFoe {
   id: string;                 // stable across calls: `${floor}:${room}:${n}`

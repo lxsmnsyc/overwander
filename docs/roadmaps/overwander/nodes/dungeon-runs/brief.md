@@ -2,7 +2,7 @@
 id: dungeon-runs
 title: Dungeon runs, table and server functions
 status: todo
-priority: could
+priority: should
 type: feature
 outline: false
 milestone: later

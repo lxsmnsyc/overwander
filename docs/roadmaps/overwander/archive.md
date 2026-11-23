@@ -75,3 +75,7 @@ Done nodes whose folders were removed. Their full text is in git history.
 - gamedata-schema: Game data in Postgres (dropped, milestone later)
 - gamedata-search-sql: Box and auction search in SQL (dropped, milestone later)
 - i18n-official-names: Official Japanese and Spanish names (done, milestone next)
+- boot-load-by-id: Load registry entries by id (dropped, milestone later)
+- dungeon-questions: Answer the open dungeon questions (done, 90438d980, milestone later)
+- pixel-battle-cues: Battle cues on the grid (dropped, milestone later)
+- pixel-canvas-moves: Canvas 2D moves and cues on the grid (dropped, milestone later)

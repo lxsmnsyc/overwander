@@ -2,7 +2,7 @@
 id: treats-ui
 title: Cooking and feeding screens
 status: todo
-priority: could
+priority: later
 type: feature
 outline: false
 milestone: later

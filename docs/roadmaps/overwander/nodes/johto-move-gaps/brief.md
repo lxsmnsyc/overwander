@@ -2,7 +2,7 @@
 id: johto-move-gaps
 title: Close the Johto move gaps
 status: todo
-priority: could
+priority: later
 type: feature
 outline: false
 milestone: later

@@ -2,7 +2,7 @@
 id: dungeon-hideouts
 title: Syndicate hideouts
 status: todo
-priority: could
+priority: later
 type: feature
 outline: false
 milestone: later
@@ -28,13 +28,10 @@ depends_on:
     why: The first kind with puzzle floors: its acceptance is a played hideout
   - on: dungeon-gimmicks-links
     kind: hard
-    why: Conveyors, spinners and warp pads
-  - on: dungeon-gimmicks-gates
-    kind: hard
-    why: Barrier switches
+    why: Conveyors, spinners, warp pads and barrier switches (barriers moved here from the removed gate node)
   - on: dungeon-gimmicks-blocks
     kind: hard
-    why: Locked doors
+    why: Locked doors, keys and field-move blocks
   - on: dungeon-elite-four
     kind: hard
     why: Edits the same stops.ts branches after the first kind has moved its own
@@ -76,7 +73,7 @@ The syndicate boss's rare roll on its stop becomes a hideout: 3 to 5 floors, eac
 
 ## Sizing
 
-L: coupling high (five dependencies), blast radius medium (`stops.ts`), size medium.
+L: coupling high (six dependencies), blast radius medium (`stops.ts`), size medium.
 
 ## Notes for the worker
 

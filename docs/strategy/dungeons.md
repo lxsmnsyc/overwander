@@ -1,10 +1,10 @@
 # Dungeon strategy
 
-How landmarks with floors come to the game: syndicate hideouts, explorable legendary lairs, Victory Road, the Elite Four tower, the Battle Frontier, the Endless Stair and the Companion Trail. It is written fresh on today's `main`. PR #141 (`git fetch origin pull/141/head:dungeons`, last commit `cca72e31c`) is a reference for ideas and nothing is merged from it.
+How landmarks with floors come to the game: syndicate hideouts, explorable legendary lairs, the League (Victory Road and the Elite Four tower), the Battle Frontier, the Endless Stair and the Companion Trail. It is written fresh on today's `main`. PR #141 (`git fetch origin pull/141/head:dungeons`, last commit `cca72e31c`) is a reference for ideas and nothing is merged from it.
 
 ## Where things stand
 
-- **The landmarks a dungeon would take over exist as single fights:** `TeamRocket` (and the other syndicates' stops), `LegendaryLair`, `EliteFour`, `Champion` and `FrontierBrain` in `src/data/ids/landmarks.ts`.
+- **The landmarks a dungeon would take over exist as single fights:** `TeamRocket` (and the other syndicates' stops), `LegendaryLair`, `EliteFour`, `Champion` and `FrontierBrain` (the first two of those, the League's lots, change what they do but stay) in `src/data/ids/landmarks.ts`.
 - **Caves already show how a walkable layer works** (`src/overworld/cave.ts`, `world-caves.md`): the player leaves the board for terrain of its own, walked on the same grid.
 - **What moved since #141 that a fresh build has to follow:**
   - The world's first generation is frozen. Anything placed on the ground goes to the live generation through named `world.draws(key)` rolls, and the fingerprint test must not move (`world-generation`).
@@ -18,7 +18,7 @@ The spec the earlier design settled stays, unless a batch's questions change it:
 
 - **Names stay off the mainline facilities**, so those can be added later as themselves: the endless climb is the Endless Stair, not a Battle Tower, which is Anabel's in the Frontier.
 - **A run.** The entrance is a landmark outside towns, cleared once per window like a raid. Failing lets the player start again from floor 1 in the same window. The party is locked at the entrance, HP, status and fainting carry from fight to fight, and only the player's own medicine heals. Losing any fight ends the run.
-- **The Elite Four tower plays by the same run rules**: locked party, only your own medicine, once per window, a failed climb starting again from the first floor.
+- **The League plays by the same run rules** (see "The League" below): locked party, only your own medicine, once per window, a failed tower climb starting again from the tower's first floor.
 - **The Endless Stair** locks the party too, and only the player's own medicine heals it, except for a full heal after every 8th floor. A climb can start at any time, and the best floor reached is the score.
 - **The Companion Trail is the easy one**, after the DPPt partners. A partner NPC meets the player at the entrance and walks the trail with them. Every fight is a double battle with the partner's pokemon on the player's side, driven by the AI, as raids already put several teams on one side. The partner heals the player's party after every other fight. At the exit the partner gives something of their own. Its run rewards are weaker than the other kinds', and its floors carry no puzzles.
 
@@ -33,19 +33,33 @@ The spec the earlier design settled stays, unless a batch's questions change it:
   The gift comes on the first clear only, and later clears pay a little gold. Buck's and Marley's gifts are this game's own picks, since the mainline gives none.
 - **Floors are walked on the board**, the way the mainline games' hideouts and caves are, never drawn as a map inside a dialog. How a floor is generated is under "Floor generation" below.
 - **Trainers engage by line of sight.** A wild guardian horde is a cell walked into.
-- **The seven kinds:**
+- **The six kinds:**
 
   | Kind | Replaces | Floors | Who fights | At the end |
   | --- | --- | --- | --- | --- |
   | Hideout | The syndicate boss's rare roll on its stop, which keeps only its grunts | Several, each with a puzzle theme | Grunts in the rooms, an executive at the stairs | The syndicate boss |
   | Legendary lair | Nothing: it stands beside today's single-fight lair, which stays | Several, each with a puzzle theme | Wild guardian hordes of up to 6 of the biome's species, not catchable, stronger each floor | The same legendary as the lair beside it, which cannot flee |
-  | Elite Four tower | The `EliteFour` and `Champion` landmarks | Four, one member each, in a straight ladder | Each member's own team, with their trainers on the floor | The Champion |
-  | Victory Road | Nothing: it is new, one in front of each Elite Four tower | Several, each with a puzzle theme | Strong trainers in the rooms | The way into its own tower: clearing it opens that tower, and only that one, for good |
+  | League | The single fights against each Elite Four member and the Champion, at the `EliteFour` and `Champion` lots | Victory Road (3, each with a puzzle theme), then the tower (5, a straight ladder) | Victory Road: ace trainers in the rooms and on each staircase. Tower: each member's own team with their trainers on the floor | The Champion (or the legend in that seat) at the top of the tower |
   | Battle Frontier | The `FrontierBrain` landmark | Seven, in a straight ladder | Trainers with three from the Factory's rental crate, under the Brain's house rule | The Brain |
   | Endless Stair | Nothing: it is new, apart from the Frontier | Endless, in a straight ladder | Trainers, against the player's own team | No end: the floor reached goes on a leaderboard |
   | Companion Trail | Nothing: it is new | Several | Trainers only, fought as double battles beside a partner NPC | The partner's gift |
 
 - **Art:** a hideout is `dark-cobbles` and the `ring-cliff` recoloured slate; a lair floor is the cave exactly as the cave layer draws it. Spinner arrows, barriers, barrier switches and cracked floor are drawn in code, the one agreed exception to "no drawn stand-ins".
+- **Entrances share one gate model.** A landmark occupies one tile and the board's camera turns, so a flat building sprite cannot work (cuts from `art/root/image.png` were 1.5 to 2 tiles wide and turned with the camera like a facade, tested in `/demo/board`). Every dungeon entrance is one model on one tile, real geometry in the board's WebGL scene (`src/canvas/three/board-scene.ts`, where cliffs are already geometry that turns with the camera), and the canvas fallback in `src/canvas/overworld/chunk-view/` draws the same shape at its fixed angles. World generation does not change.
+  - The model: a two-step stone dais with block lines and a trim band; a stairwell in the middle going down (a dark hole with four steps); four corner pillars about a tile and a half tall joined by a lintel frame; an emblem hanging inside the frame that always faces the camera like a sprite; a beam of light in the trim colour from the emblem down into the stairwell. It is flat-shaded like the cliffs and textured with stone from the root sheet.
+  - Each dungeon sets a trim colour, a cap on each pillar (the League gate's gold points, the Hall of Fame's blue orbs, the legendary lair's violet crystals, the others chosen in their own nodes) and an emblem in pixel art.
+  - A cleared gate (this window) greys its emblem and caps and puts the beam out. A locked gate (the tower before its Victory Road is cleared) shows a padlock emblem and no beam.
+  - The approved mockup is [mockup.png](../roadmaps/overwander/nodes/dungeon-gate-model/mockup.png), with its source `mockup.html` beside it: an SVG projection, a reference for proportions only.
+
+## The League
+
+Each region's League replaces the single overworld fights against the Elite Four members and the Champion. Both town lots (`EliteFour`, `Champion`, chartered in `src/overworld/town.ts`) stay, because the generation fingerprint test pins every lot and its landmark id. Only what each lot does changes.
+
+- **The `EliteFour` lot is the League gate.** Entering needs the region's full badge case. It leads to Victory Road first, and to the League tower once that region's Victory Road is cleared.
+- **Victory Road** is its own run: 3 floors with puzzle themes boulders (floor 1), ledges (floor 2) and rotating gates (floor 3), ace trainers in the rooms and an ace on each staircase. Clearing it once per region opens that region's tower for good. There are no exceptions: players who already hold Champion titles clear Victory Road too, because the Champion and legend purses are the most valuable money in the game. Room fights pay ace-trainer gold once per window (380k to 640k a run).
+- **The League tower** is one run. Floors 1 to 4 are one Elite Four member each with their trainers on the floor, and floor 5 is the Champion (or the legend in that seat). The party is locked, only the player's own medicine heals, it is once per window, and a loss restarts from tower floor 1, not from Victory Road. Each member pays 50k to 110k plus their mark. The Champion pays 150k to 300k (a legend seat 250k to 500k), only at the top of a full climb.
+- **The `Champion` lot is the Hall of Fame.** It shows who cleared that region's tower this window. No fight.
+- Badges, marks, Champion titles, standings and the `Foe.EliteFour` and `Foe.Champion` quest counters move from the old single fights to the tower.
 
 ## Floor generation
 
@@ -98,10 +112,10 @@ A floor has one puzzle theme, as a gym has one gimmick: the first puzzle room te
 - **Nothing locks a player in.** Leaving a puzzle room and coming back resets it, the way a mainline cave resets its boulders. The main path never asks for a field move: Cut, Rock Smash and Surf blocks close side branches only, and keys and locked doors sit on the same floor.
 - **Themes by kind:**
   - Hideout: conveyors, spinners, warp pads, barrier switches and locked doors.
-  - Legendary lair: ice, boulders, cracked floor and dark floors.
-  - Victory Road: boulders, ledges and rotating gates, one per floor.
+  - Legendary lair: ice, cracked floor and dark floors.
+  - Victory Road: boulders (floor 1), ledges (floor 2) and rotating gates (floor 3).
   - Companion Trail: none.
-  - Elite Four tower, Battle Frontier and Endless Stair: none. Each floor is one room in a straight ladder.
+  - League tower, Battle Frontier and Endless Stair: none. Each floor is one room in a straight ladder.
 - **Who checks what.** The browser plays the puzzles. The server checks what moves a run: fights won, stairs taken in order, and each stash claimed once per window, deriving the floor from its seed to confirm the stash is there. A player who cheats a puzzle skips only the walk, never a fight or a prize.
 
 ## Prizes
@@ -112,8 +126,7 @@ For now, until play shows they need moving. Everything here is paid in what the 
 | --- | --- |
 | Hideout | Gold for each grunt and executive. The boss pays what a syndicate stop pays today, plus the boss's mark on the first clear |
 | Legendary lair | The same legendary as the lair beside it, which cannot flee, with a 16× shiny boost instead of a raid's 8× and 3 perfect IVs. Each floor's hordes leave items |
-| Elite Four tower | Today's badges, marks and Champion titles, moved to the top floor, plus gold for each floor |
-| Victory Road | Opening its tower for good, plus gold and one rare item on the first clear |
+| League | Victory Road: ace-trainer gold for each room fight once per window, one rare item on the first clear, and opening that region's tower for good on the first clear. Tower: today's badges, marks and Champion titles, moved from the single fights, plus each member's gold and the Champion's purse at the top of a full climb |
 | Battle Frontier | Today's silver and gold symbols, plus gold for each floor |
 | Endless Stair | A place on the leaderboard, plus a prize the first time each 8th floor is reached: a Bottle Cap through floor 40, a Golden Bottle Cap from floor 48 on |
 | Companion Trail | The partner's gift on the first clear, a little gold after |
@@ -131,8 +144,8 @@ Settled in [docs/debates/dungeon-gold/debate.md](../debates/dungeon-gold/debate.
 | --- | --- | --- | --- | --- |
 | Hideout, 3 to 5 floors | Grunt, 5k to 15k | Executive, 40k to 90k | Boss, 120k to 250k | 440k to 610k |
 | Legendary lair, 3 to 7 floors | Horde, 10k to 25k | Horde, 25k to 60k | Legendary, 80k | 310k to 620k |
-| Elite Four tower, 4 floors | Ace trainer, 25k to 60k | Member, 50k to 110k | Champion, 150k to 300k (a legend seat 250k to 500k) | about 885k |
-| Victory Road, 3 to 5 floors | Ace trainer, 25k to 60k | Ace trainer, 25k to 60k | Nothing: the tower's gate | 380k to 640k |
+| League: Victory Road, 3 floors | Ace trainer, 25k to 60k | Ace trainer, 25k to 60k | Nothing: the tower's gate | 380k to 640k |
+| League: tower, 5 floors | Ace trainer on the floor, 25k to 60k | Member, 50k to 110k plus their mark | Champion, 150k to 300k (a legend seat 250k to 500k), only at the top of a full climb | about 885k |
 | Battle Frontier, 7 floors | None | Factory trainer, 25k to 60k | Brain, 200k to 400k | about 600k |
 | Endless Stair | None | None | None | 2,500 × the floor, once per account, on each 8th floor |
 | Companion Trail, 3 to 5 floors | Trainer, 2,500 to 7,500 | Trainer, 2,500 to 7,500 | The partner's gift | 45k to 75k |
@@ -147,12 +160,11 @@ The Endless Stair pays no gold per floor, because it has no window and its easy 
 | 1 | Runs | The `dungeon_runs` table and migration, the server functions that open, advance, fail and clear a run, the party lock (candy, Nurse Joy and items refuse a locked catch), and the window sweep |
 | 2 | Floors | The floor generator under "Floor generation": path plan, partitioned rooms, corridors, contents and the solver check, in `src/overworld/`, pure and tested |
 | 3 | Walking | The floor layer on the board: entering, stairs, line-of-sight trainers, hordes, and leaving |
-| 4 | Elite Four tower | The straight ladder first, since it needs no gimmicks: four floors and the Champion, replacing the `EliteFour` and `Champion` landmarks. The Champion's title, rewards and standings move to the top floor |
+| 4 and 9 | League | One kind in two runs. The tower comes first (batch 4), since a ladder needs no puzzles: five floors replacing the single fights, the `EliteFour` lot as the League gate and the `Champion` lot as the Hall of Fame, on the shared gate model, with the road's lock reading a stub. Victory Road comes after the puzzles (batch 9): its three puzzle floors and the tower's lock reading its clear |
 | 5 | Battle Frontier | Seven floors under each Brain's house rule, replacing the `FrontierBrain` landmark |
 | 6 | Endless Stair | The endless ladder and its leaderboard |
 | 7 | Companion Trail | The partner NPCs, the AI partner on the player's side, the heal every other fight, and the gift at the exit |
-| 8 | Puzzles | Each puzzle under "Puzzles", with its room generator, its search and a test, plus field-move blocks, keys and ledges on side branches |
-| 9 | Victory Road | The puzzle floors before the tower, and the tower's gate on clearing it |
+| 8 | Puzzles | Each puzzle under "Puzzles", with its room generator, its search and a test, plus field-move blocks, keys and ledges on side branches. The work is grouped by the dungeon that uses it: Victory Road rooms (boulders, ledges, rotating gates), lair rooms (ice, cracked floor, dark floor) and hideout rooms (warp pads, conveyors, barrier switches, then keys, locked doors and field-move blocks) |
 | 10 | Hideouts | The syndicate hideouts, placed through named draws on the live generation |
 | 11 | Legendary lairs | The explorable lairs |
 | 12 | Standings and rewards | Cleared runs in landmark standings, rewards per kind, release page |

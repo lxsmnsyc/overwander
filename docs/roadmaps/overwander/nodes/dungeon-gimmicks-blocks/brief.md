@@ -1,8 +1,8 @@
 ---
 id: dungeon-gimmicks-blocks
-title: Field-move blocks, keys and ledges
+title: Hideout rooms, field-move blocks, keys and locked doors
 status: todo
-priority: could
+priority: later
 type: feature
 outline: false
 milestone: later
@@ -28,28 +28,28 @@ depends_on:
     why: Registers painters in the board's registry and is checked by walking on the board
 ---
 
-# Field-move blocks, keys and ledges
+# Hideout rooms, field-move blocks, keys and locked doors
 
 ## Goal
 
-The doors that are not puzzle rooms: Cut, Rock Smash and Surf blocks on side branches, keys and locked doors on one floor, and one-way ledges. Used by hideouts (locked doors) and Victory Road (ledges). The main path never needs a field move.
+The doors that are not puzzle rooms: Cut, Rock Smash and Surf blocks on side branches, and keys and locked doors on one floor. Used by hideouts only (decided 2026-11-23: puzzle nodes are grouped by the dungeon that uses them; ledges moved to the Victory Road rooms in [dungeon-gimmicks](../dungeon-gimmicks/brief.md)). The main path never needs a field move.
 
 ## Context
 
-- Source: [dungeons.md](../../../../strategy/dungeons.md), "Puzzles" ("Nothing locks a player in") and batch 8. Contract: [dungeon-floor](../../contracts/dungeon-floor.md) (`FloorDoor`, `FloorTile.Ledge`, `Door`, `Block`).
+- Source: [dungeons.md](../../../../strategy/dungeons.md), "Puzzles" ("Nothing locks a player in") and batch 8. Contract: [dungeon-floor](../../contracts/dungeon-floor.md) (`FloorDoor`, `Door`, `Block`).
 - Cut and Rock Smash are not field moves in this game: `FIELD_MOVES` in [field-moves.ts](../../../../../src/overworld/field-moves.ts) holds only Surf, Fly, Dig and Teleport, and `canUseFieldMove` is a learnable check. This node adds the two moves and a `canClearBlock(party, move)` over the run's locked party using the same learnable rule. A block opens for good in the run for the player's side.
 - Skills: `ts-style`, `app-logic`, `plain-writing`.
 
 ## Steps
 
 - [ ] `canClearBlock` and the block move list, with tests for a party that can and cannot.
-- [ ] Doors: a key lying on a floor branch, a locked door spending it for good, ledges crossed one way, each as a pure rule the walker applies.
-- [ ] Painters for blocks, doors and ledges (in code).
+- [ ] Doors: a key lying on a floor branch and a locked door spending it for good, each as a pure rule the walker applies.
+- [ ] Painters for blocks and doors (in code).
 - [ ] The floor generator places block doors only on side branches and keys and doors on one floor (a check that fails a floor otherwise).
 
 ## Acceptance
 
-- [ ] `pnpm exec vitest run test/overworld/dungeon/doors` passes: 500 seeds per depth never put a block or a locked door on the main path, every key is reachable before its door, a ledge is never the only way back, a party with no Cut learner still finishes every floor.
+- [ ] `pnpm exec vitest run test/overworld/dungeon/doors` passes: 500 seeds per depth never put a block or a locked door on the main path, every key is reachable before its door, a party with no Cut learner still finishes every floor.
 - [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 
 ## Sizing

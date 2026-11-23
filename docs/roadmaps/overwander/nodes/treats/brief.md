@@ -2,7 +2,7 @@
 id: treats
 title: Pokéblocks and Poffins
 status: todo
-priority: could
+priority: later
 type: feature
 outline: false
 milestone: later

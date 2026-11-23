@@ -2,7 +2,7 @@
 id: dungeon-floors
 title: Floor generator
 status: todo
-priority: could
+priority: should
 type: feature
 outline: false
 milestone: later
@@ -33,7 +33,7 @@ depends_on: []
 
 ## Goal
 
-A pure function from a seed to a floor: a path plan, partitioned rooms, corridors, who stands where and a solver check, laid out in cells. It also owns the puzzle registry the gimmick nodes fill. It places nothing on the world.
+A pure function from a seed to a floor: a path plan, partitioned rooms, corridors, who stands where and a solver check, laid out in cells. It also owns the puzzle registry the puzzle-room nodes fill. It places nothing on the world.
 
 ## Context
 
@@ -68,6 +68,6 @@ L: uncertainty medium (a binary-partition layout with a solver is new here), siz
 ## Notes for the worker
 
 - If the layout and the cell step grow past about 800 lines, stop at the path plan plus `ladderFloor` plus the registry, write the rest in `log.md` and report: the orchestrator splits a `dungeon-floors-layout` node.
-- Do not implement any puzzle: those are the gimmick nodes. `Plain` is the only theme.
+- Do not implement any puzzle: those are the puzzle-room nodes. `Plain` is the only theme.
 - The generator must not allocate a `Math.random` or `Date.now`. A lint-free test: run it with both stubbed to throw.
 - Nothing in a floor may refer to a kind's roster: foes carry a `label`, and the kind picks the party.

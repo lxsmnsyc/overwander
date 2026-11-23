@@ -2,7 +2,7 @@
 id: rebalance-experts
 title: Expert buffs
 status: todo
-priority: could
+priority: should
 type: feature
 outline: false
 milestone: later

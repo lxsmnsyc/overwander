@@ -2,7 +2,7 @@
 id: dungeon-lairs
 title: Explorable legendary lairs
 status: todo
-priority: could
+priority: later
 type: feature
 outline: false
 milestone: later
@@ -26,12 +26,9 @@ depends_on:
   - on: dungeon-board
     kind: hard
     why: The first kind drawn as a cave floor and played on the board
-  - on: dungeon-gimmicks
-    kind: hard
-    why: Ice and boulder rooms
   - on: dungeon-gimmicks-floor
     kind: hard
-    why: Cracked and dark floors
+    why: The lair rooms: ice, cracked and dark floors (boulders moved to the Victory Road rooms)
   - on: dungeon-fights
     kind: behavior
     via: dungeon-run
@@ -48,7 +45,7 @@ Beside each legendary lair stands a gate to a lair of 3 to 7 floors. Rooms hold 
 
 ## Context
 
-- Source: [dungeons.md](../../../../strategy/dungeons.md), kinds table, "Puzzles" (Legendary lair themes: ice, boulders, cracked, dark), "Prizes" and "Gold", batch 11.
+- Source: [dungeons.md](../../../../strategy/dungeons.md), kinds table, "Puzzles" (Legendary lair themes: ice, cracked, dark), "Prizes" and "Gold", batch 11.
 - Placement: a `DungeonGate` in a free cell beside the `LegendaryLair` cell, placed by dungeon-entrances' `placeGate` under a named draw. The lair's roll is `getLegendaryLairs()` in [chunk-snapshot.ts](../../../../../src/overworld/chunk-snapshot.ts) (a `RaidRoll`): the legendary at the end is that roll's species in that window.
 - Reuse: raid catches, [src/server/raids/reward.ts](../../../../../src/server/raids/reward.ts) with `RAID_SHINY_BOOST` (8 times today: pass 16), the perfect IVs a raid boss already has, and horde fights as raid-style multi-foe fights from [raid/battle.ts](../../../../../src/overworld/raid/battle.ts). Spawn pools and species rules: the `spawn-surfaces` skill.
 - Art: a lair floor is the cave exactly as the cave layer draws it ([cave.ts](../../../../../src/overworld/cave.ts)); the lair's corridors wander like a cave's (`style: wander`).

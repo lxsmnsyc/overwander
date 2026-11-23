@@ -1,23 +1,26 @@
 ---
 id: dungeon-gimmicks
-title: Ice and boulder rooms
+title: Victory Road rooms, boulders, ledges and rotating gates
 status: todo
-priority: could
+priority: should
 type: feature
 outline: false
 milestone: later
 size: L
 spike: false
 gate: false
-verify: pnpm exec vitest run test/overworld/dungeon/puzzles/ice test/overworld/dungeon/puzzles/boulders
+verify: pnpm exec vitest run test/overworld/dungeon/puzzles/boulders test/overworld/dungeon/puzzles/ledges test/overworld/dungeon/puzzles/gates
 owns:
-  - src/overworld/dungeon/puzzles/ice.ts
-  - src/overworld/dungeon/puzzles/boulders.ts
   - src/overworld/dungeon/puzzles/grid-search.ts
-  - src/canvas/dungeon/painters/ice.ts
+  - src/overworld/dungeon/puzzles/boulders.ts
+  - src/overworld/dungeon/puzzles/ledges.ts
+  - src/overworld/dungeon/puzzles/gates.ts
   - src/canvas/dungeon/painters/boulders.ts
-  - test/overworld/dungeon/puzzles/ice*
+  - src/canvas/dungeon/painters/ledges.ts
+  - src/canvas/dungeon/painters/gates.ts
   - test/overworld/dungeon/puzzles/boulders*
+  - test/overworld/dungeon/puzzles/ledges*
+  - test/overworld/dungeon/puzzles/gates*
 shared: []
 provides: []
 depends_on:
@@ -29,35 +32,37 @@ depends_on:
     why: Registers painters in the board's registry and is checked by walking the room on the board
 ---
 
-# Ice and boulder rooms
+# Victory Road rooms, boulders, ledges and rotating gates
 
 ## Goal
 
-The two sliding-and-pushing themes of the "Puzzles" table: ice rooms (rocks scattered, a search of where each slide stops, kept when the shortest solution is long enough) and boulder rooms (worked backwards from the solved room, so always solvable). Each is one theme registered through the `dungeon-puzzle` contract, with a generator, a solver, a `step` and a painter. This node also holds the shared grid search the other themes may use.
+The three puzzle themes of Victory Road, one per floor: boulders (floor 1), ledges (floor 2) and rotating gates (floor 3), each registered through the `dungeon-puzzle` contract with a generator, a solver, a `step` and a painter. This node also holds the shared grid search that the lair rooms use for ice. It regroups the puzzle nodes by the dungeon that uses them (decided 2026-11-23): this node took boulders from the old ice and boulder node and rotating gates from the old gate and switch node, and ledges from the old block node.
 
 ## Context
 
-- Source: [dungeons.md](../../../../strategy/dungeons.md), "Puzzles" (rows Ice sliding and Boulders, the difficulty bands, "nothing locks a player in"), batch 8. Used by lairs (ice, boulders) and Victory Road (boulders).
-- Contract: [dungeon-puzzle](../../contracts/dungeon-puzzle.md). Call `expectPuzzleContract(spec)` for each theme.
+- Source: [dungeons.md](../../../../strategy/dungeons.md), "Puzzles" (rows Boulders and Rotating gates, the difficulty bands, "nothing locks a player in"), "The League", batch 8. Used by [dungeon-victory-road](../dungeon-victory-road/brief.md) only.
+- Contract: [dungeon-puzzle](../../contracts/dungeon-puzzle.md) (`PuzzleTheme.Boulders`, `Gates` and `Ledges`). Call `expectPuzzleContract(spec)` for each theme. The ledge tile itself is `FloorTile.Ledge` from [dungeon-floor](../../contracts/dungeon-floor.md): a one-way door.
 - Reference only: PR #141's ice and rough-ground floors (`git show dungeons:src/overworld/dungeon/tread.ts`).
+- Barriers, switches and gates are drawn in code (the agreed exception to "no drawn stand-ins").
 - Skills: `ts-style`, `app-logic` (painters are plain canvas functions), `plain-writing`.
 
 ## Steps
 
 - [ ] `grid-search.ts`: breadth-first search over (cell, theme state) with a state cap, returning the shortest path length or null.
-- [ ] Ice: build (rocks on a room, doorway to exit), `solve` through where each slide stops, a band per depth, `step` that slides until a rock or wall, a painter.
 - [ ] Boulders: build by pulling boulders away from goals from the solved room (so the solution is known), a hole or switch goal, `solve`, `step` that pushes one boulder and refuses a push into a wall or another boulder, a painter.
-- [ ] Register both (the theme file calls `registerPuzzle`) and list them in the theme table of the kinds that use them (`src/data/overworld/dungeon-floors.ts`, owned by dungeon-floors: write `contracts/dungeon-puzzle.change-request.md` asking for the line if the table has no per-kind hook).
+- [ ] Ledges: build a room whose ledge tiles are crossed one way (down), `solve` over directed edges, `step` that hops a ledge and refuses to climb back, a painter. A ledge is never the only way back to the doorway.
+- [ ] Rotating gates: build turnstile arms, `solve` over (cell, every gate's rotation), `step` that moves, a push rotates a gate a quarter turn, a painter.
+- [ ] Register the three themes (each theme file calls `registerPuzzle`) and list them in the Victory Road theme order in `src/data/overworld/dungeon-floors.ts` (owned by dungeon-floors: write `contracts/dungeon-puzzle.change-request.md` asking for the line if the table has no per-kind hook).
 
 ## Acceptance
 
-- [ ] `pnpm exec vitest run test/overworld/dungeon/puzzles/ice test/overworld/dungeon/puzzles/boulders` passes: both specs pass `expectPuzzleContract`, 200 seeds per depth 0 to 7 stay in their band, and replaying the solver's moves through `step` leaves the exit door open.
+- [ ] `pnpm exec vitest run test/overworld/dungeon/puzzles/boulders test/overworld/dungeon/puzzles/ledges test/overworld/dungeon/puzzles/gates` passes: all three specs pass `expectPuzzleContract`, 200 seeds per depth 0 to 7 stay in their band, replaying the solver's moves through `step` leaves the exit door open, and gate states stay under the search cap.
 - [ ] A boulder room can never be left unsolvable by a player's pushes without leaving and re-entering (a test that the reset rebuilds it).
 - [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 
 ## Sizing
 
-L: uncertainty medium-high (a reverse-generator for boulders and a bounded search are new here), size medium (4 theme files, a helper, tests).
+L: uncertainty medium-high (a reverse-generator for boulders and a state-space search over gate turns are new here), size medium (10 owned files across three themes and a helper, kept under the XL line by leaving ice to the lair rooms and keys and blocks to the hideout rooms).
 
 ## Notes for the worker
 

@@ -39,7 +39,7 @@ One shared model for every dungeon entrance, on one tile, as real geometry in th
   - a beam of light in the trim colour from the emblem down into the stairwell.
 - Flat-shaded like the cliffs and textured with stone from the root sheet (`art/root/image.png`). Cliffs are already geometry in [board-scene.ts](../../../../../src/canvas/three/board-scene.ts) and turn with the camera: follow how it builds and lights them.
 - Per dungeon: trim colour, the cap on each pillar (League gate gold points, Hall of Fame blue orbs, legendary lair violet crystals, the rest chosen in their own nodes) and the emblem.
-- States: cleared this window (emblem and caps go grey, beam out); locked (the League tower before its Victory Road is cleared: a padlock emblem, no beam).
+- States: cleared this window (emblem and caps go grey, beam out); locked (a dungeon the player may not enter yet, such as the League gate before the region's badge case is complete: a padlock emblem, no beam).
 - The board is drawn laid back or flat from above, and is asked which (`board-modes` skill). Never assume the tilt.
 - Skills: `board-modes`, `terraces` (a gate stands on a flat cell), `app-logic` (the pure part imports no Solid), `ts-style`, `plain-writing`.
 

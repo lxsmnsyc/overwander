@@ -16,7 +16,8 @@ What a dungeon is, how a run is stored, and the server functions and registries 
 ```ts
 // src/model/dungeon-record.ts (shared by browser and server)
 export const enum DungeonKind {
-  Hideout = 1, Lair = 2, EliteFour = 3, VictoryRoad = 4,
+  Hideout = 1, Lair = 2, EliteFour = 3, // the League tower, Victory Road included
+  VictoryRoad = 4, // reserved, unused: Victory Road is floors 1 to 3 of EliteFour
   Frontier = 5, EndlessStair = 6, CompanionTrail = 7,
 } // append-only
 

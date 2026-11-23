@@ -4,6 +4,7 @@ title: Victory Road rooms, boulders, ledges and rotating gates
 status: todo
 priority: should
 type: feature
+story: league
 outline: false
 milestone: later
 size: L
@@ -69,3 +70,4 @@ L: uncertainty medium-high (a reverse-generator for boulders and a state-space s
 - A state cap in the search keeps a room's check fast: if the cap is hit, the layout is thrown away, not accepted.
 - Nothing may need a field move on the main path.
 - Do not edit the registry's contract. Add your files only: the registries load `puzzles/*.ts` and `painters/*.ts` by `import.meta.glob`, so no registration line is edited.
+- This is a child of the [league](../league/brief.md) story: branch from and land on `feat/league`.

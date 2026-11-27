@@ -15,7 +15,23 @@ export function rng(seed) {
 
 const ROCK = 0, FLOOR = 1, HOLE = 2;
 
-// Build a room: walls around, chasm columns of rock with one hole each, random rocks and boulders.
+// Rock is drawn from paired tiles, so every rock cell must sit in some 2x2 square of rock.
+// Cells outside the grid count as rock.
+export function pairedWalls(tiles, W, H) {
+  const rock = (x, y) => x < 0 || y < 0 || x >= W || y >= H || tiles[y * W + x] === ROCK;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!rock(x, y)) continue;
+    let held = false;
+    for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
+      if (rock(x + dx, y + dy) && rock(x + dx + 1, y + dy) && rock(x + dx, y + dy + 1) && rock(x + dx + 1, y + dy + 1)) held = true;
+    }
+    if (!held) return false;
+  }
+  return true;
+}
+
+// Build a room: walls around, chasm walls two cells thick with one gap each (a hole on the
+// entry side, floor beyond), rocks as 2x2 blocks, and boulders on the entry side.
 export function buildRoom(random, spec) {
   const { w, h, entry, exit, chasms, boulders, rocks } = spec;
   const W = w + 2, H = h + 2;
@@ -25,27 +41,36 @@ export function buildRoom(random, spec) {
   const goal = exit[1] * W + exit[0];
   tiles[start] = FLOOR;
   tiles[goal] = FLOOR;
+  for (const [x, y] of spec.open ?? []) tiles[y * W + x] = FLOOR;
   const holes = [];
   for (const cx of chasms) {
     const gap = 1 + Math.floor(random() * h);
-    for (let y = 1; y <= h; y++) tiles[y * W + cx] = y === gap ? HOLE : ROCK;
+    for (let y = 1; y <= h; y++) {
+      tiles[y * W + cx] = y === gap ? HOLE : ROCK;
+      tiles[y * W + cx + 1] = y === gap ? FLOOR : ROCK;
+    }
     holes.push(gap * W + cx);
   }
   const near = (c) => [c, c + 1, c - 1, c + W, c - W];
   const keep = new Set([...near(start), ...near(goal)]);
-  for (const hole of holes) for (const c of near(hole)) keep.add(c);
-  const free = (maxX = w) => {
-    for (let t = 0; t < 200; t++) {
-      const x = 1 + Math.floor(random() * maxX), y = 1 + Math.floor(random() * h);
-      const c = y * W + x;
-      if (tiles[c] === FLOOR && !keep.has(c)) return c;
+  for (const hole of holes) for (const c of [...near(hole), ...near(hole + 1), hole + 2]) keep.add(c);
+  const open = (c) => tiles[c] === FLOOR && !keep.has(c);
+  for (let i = 0; i < rocks; i++) {
+    for (let t = 0; t < 60; t++) {
+      const x = 1 + Math.floor(random() * (w - 1)), y = 1 + Math.floor(random() * (h - 1));
+      const block = [y * W + x, y * W + x + 1, (y + 1) * W + x, (y + 1) * W + x + 1];
+      if (block.every(open)) { for (const c of block) tiles[c] = ROCK; break; }
     }
-    return -1;
-  };
-  for (let i = 0; i < rocks; i++) { const c = free(); if (c >= 0) tiles[c] = ROCK; }
+  }
   const placed = [];
   // Boulders start on the entry's side of the first chasm, so every one used beyond it is carried through
-  for (let i = 0; i < boulders; i++) { const c = free(chasms[0] - 1); if (c >= 0) { placed.push(c); keep.add(c); } }
+  for (let i = 0; i < boulders; i++) {
+    for (let t = 0; t < 200; t++) {
+      const x = 1 + Math.floor(random() * (chasms[0] - 1)), y = 1 + Math.floor(random() * h);
+      const c = y * W + x;
+      if (open(c)) { placed.push(c); keep.add(c); break; }
+    }
+  }
   return { W, H, tiles, start, goal, holes, boulders: placed.sort((a, b) => a - b) };
 }
 
@@ -146,6 +171,7 @@ export function pick(spec, band, seeds) {
     tried++;
     const room = buildRoom(rng(seed * 7919 + spec.salt), spec);
     if (room.boulders.length < spec.boulders) continue;
+    if (!pairedWalls(room.tiles, room.W, room.H)) continue;
     const result = solve(room);
     if (!result.solvable || result.trivial) continue;
     solvableCount++;

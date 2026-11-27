@@ -23,7 +23,7 @@ canvas{image-rendering:pixelated;display:block;border-radius:8px}
   <div class="panel"><h2>On the board</h2><canvas id="board"></canvas></div>
   <div class="notes">
     <div class="n2"><b>HUD</b>Floor name and number, the locked party's health, foes left on the floor. No minimap: the floor is found by walking it.</div>
-    <div class="n2"><b>Puzzle room as a gate</b>A wall of rock crosses the room, and its one gap is a hole. Pushing a boulder into the hole fills it and opens the way. No separate gate is needed. Leaving the room and coming back resets the boulders.</div>
+    <div class="n2"><b>Puzzle room as a gate</b>A wall of rock two cells thick crosses the room, and its one gap holds a hole on the near side. Pushing a boulder into the hole fills it and opens the way. No separate gate is needed. Leaving the room and coming back resets the boulders.</div>
     <div class="n2"><b>Light</b>Victory Road is lit like a cave layer: dim, with the player's own pool of light. Lairs with dark floors cut the pool to 2 cells.</div>
     <div class="n2"><b>Trainers</b>Ace trainers face down corridors, so their sight covers the way through. The stairs' guard stands before the stairs.</div>
   </div>
@@ -40,6 +40,7 @@ canvas{image-rendering:pixelated;display:block;border-radius:8px}
       <div class="sw" style="background:#f0d27a"></div><div>Main path: entry, teaching boulder room (gate 1), harder boulder room (gate 2), guard and stairs</div>
       <div class="sw" style="background:#7fb3ff"></div><div>Side branch, ending in a trainer (Victory Road has no stashes)</div>
       <div class="sw" style="background:#9be08f"></div><div>Loop back to the entry, so going back is not only through dead ends</div>
+      <div class="sw" style="background:#5d6680"></div><div id="walls"></div>
     </div>
   </div>
   <div class="thumbs">
@@ -54,17 +55,17 @@ const W = 44, H = 32, CELL = 16;
 
 // Rooms and corridors, in cells, inclusive of their own floor
 const rooms = {
-  entry: [3, 23, 7, 6], r1: [3, 11, 9, 7], r2: [17, 4, 11, 9], guard: [34, 3, 7, 7], branch: [17, 22, 6, 5],
+  entry: [3, 23, 7, 6], r1: [3, 11, 9, 7], r2: [17, 4, 13, 9], guard: [34, 3, 7, 7], branch: [17, 24, 6, 5],
 };
 const corridors = [
   { cells: rect(6, 18, 2, 5), path: 'main' },
   { cells: rect(12, 12, 5, 1), path: 'main' },
-  { cells: rect(28, 6, 6, 1), path: 'main' },
-  { cells: rect(10, 25, 7, 1), path: 'branch' },
+  { cells: rect(30, 6, 4, 1), path: 'main' },
+  { cells: rect(10, 27, 7, 1), path: 'branch' },
   { cells: [...rect(11, 18, 1, 6), ...rect(10, 23, 1, 1)], path: 'loop' },
 ];
-// The two boulder rooms, as boulder-rooms.mjs generated and solved them (seeds 9 and 1133)
-const ROOMS = {"teach":{"rows":["###########","#......#..#","##.....O..X","##.....#..#","##.....#..#","#.....B#.##","#......#..#","#......#..#","####E######"],"pushes":[{"x":6,"y":5,"dir":"N"},{"x":6,"y":4,"dir":"N"},{"x":6,"y":3,"dir":"N"},{"x":6,"y":2,"dir":"E"}],"states":8,"tried":1500,"solvable":807,"seed":9},"hard":{"rows":["#############","#...#...#.#.#","##..##..#..##","#...#...O...X","#.#.#...#...#","#BB.#.#.#...#","#.#.#...#.#.#","#.B.#...#..##","#...O...##..#","E...#...#..##","#############"],"pushes":[{"x":1,"y":5,"dir":"S"},{"x":2,"y":5,"dir":"E"},{"x":3,"y":5,"dir":"S"},{"x":1,"y":6,"dir":"S"},{"x":3,"y":6,"dir":"S"},{"x":1,"y":7,"dir":"S"},{"x":3,"y":7,"dir":"S"},{"x":2,"y":7,"dir":"E"},{"x":3,"y":8,"dir":"E"},{"x":3,"y":7,"dir":"S"},{"x":3,"y":8,"dir":"E"},{"x":4,"y":8,"dir":"E"},{"x":5,"y":8,"dir":"E"},{"x":6,"y":8,"dir":"N"},{"x":6,"y":7,"dir":"N"},{"x":6,"y":6,"dir":"E"},{"x":7,"y":6,"dir":"N"},{"x":7,"y":5,"dir":"N"},{"x":7,"y":4,"dir":"N"},{"x":7,"y":3,"dir":"E"}],"states":1091,"tried":1500,"solvable":94,"seed":1133}};
+// The two boulder rooms, as boulder-rooms.mjs generated and solved them (seeds 9 and 222)
+const ROOMS = {"teach":{"rows":["###########","#.....##..#","###...O...X","###...##..#","###...##..#","###..B##..#","#.....##..#","#.....##..#","####E.#####"],"pushes":[{"x":5,"y":5,"dir":"N"},{"x":5,"y":4,"dir":"N"},{"x":5,"y":3,"dir":"N"},{"x":5,"y":2,"dir":"E"}],"states":9,"tried":1500,"solvable":654,"seed":9},"hard":{"rows":["###############","#...##.######.#","#...##.######.#","#BB.##...O....X","#...O....##...#","###.##...##.###","###.##.####.###","#...##.####...#","#.B.##...##...#","E...##...##...#","###############"],"pushes":[{"x":1,"y":3,"dir":"N"},{"x":2,"y":3,"dir":"E"},{"x":3,"y":3,"dir":"S"},{"x":3,"y":4,"dir":"E"},{"x":2,"y":8,"dir":"N"},{"x":2,"y":7,"dir":"E"},{"x":3,"y":7,"dir":"N"},{"x":3,"y":6,"dir":"N"},{"x":3,"y":5,"dir":"N"},{"x":3,"y":4,"dir":"N"},{"x":3,"y":3,"dir":"S"},{"x":3,"y":4,"dir":"E"},{"x":4,"y":4,"dir":"E"},{"x":5,"y":4,"dir":"E"},{"x":6,"y":4,"dir":"E"},{"x":7,"y":4,"dir":"N"},{"x":7,"y":3,"dir":"E"},{"x":8,"y":3,"dir":"E"}],"states":1116,"tried":1500,"solvable":33,"seed":222}};
 const placed = { teach: [2, 10], hard: [16, 3] };
 const pillars = [], boulders = [], holes = [];
 for (const [name, [ox, oy]] of Object.entries(placed)) {
@@ -78,8 +79,8 @@ for (const [name, [ox, oy]] of Object.entries(placed)) {
 }
 const gates = [];
 const trainers = [
-  { at: [21, 25], face: 'Left', who: 'ace-trainer-f' },
-  { at: [26, 11], face: 'Left', who: 'ace-trainer' },
+  { at: [21, 27], face: 'Left', who: 'ace-trainer-f' },
+  { at: [28, 11], face: 'Left', who: 'ace-trainer' },
   { at: [37, 7], face: 'Down', who: 'ace-trainer' },
 ];
 const stairs = [37, 4], entryAt = [6, 27];
@@ -92,6 +93,18 @@ for (const r of Object.values(rooms)) for (const [x, y] of rect(...r)) floor[y *
 for (const c of corridors) for (const [x, y] of c.cells) floor[y * W + x] = 1;
 for (const [x, y] of pillars) floor[y * W + x] = 0;
 const holeSet = new Set(holes.map(([x, y]) => y * W + x));
+function pairedWalls() {
+  const bad = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!isRock(x, y)) continue;
+    let held = false;
+    for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
+      if (isRock(x + dx, y + dy) && isRock(x + dx + 1, y + dy) && isRock(x + dx, y + dy + 1) && isRock(x + dx + 1, y + dy + 1)) held = true;
+    }
+    if (!held) bad.push(`${x},${y}`);
+  }
+  return bad.length ? `rock not in a 2x2 block at ${bad.join(' ')}` : 'every rock cell sits in a 2x2 block of rock';
+}
 const isRock = (x, y) => x < 0 || y < 0 || x >= W || y >= H || !floor[y * W + x];
 
 function load(src) { return new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = ROOT + src; }); }
@@ -200,6 +213,7 @@ function solved(name, source) {
   const STEP = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
   const COLORS = ['#ffd76a', '#7fd0ff', '#ff9bd2'];
   const track = [];
+  const tags = new Map();
   room.pushes.forEach((p, i) => {
     let id = track.findIndex((t) => t[0] === p.x && t[1] === p.y);
     if (id < 0) { id = track.length; track.push([p.x, p.y]); }
@@ -210,9 +224,16 @@ function solved(name, source) {
     x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + dx * len * 0.78, cy + dy * len * 0.78); x.stroke();
     const tx = cx + dx * len * 0.92, ty = cy + dy * len * 0.92;
     x.beginPath(); x.moveTo(tx, ty); x.lineTo(tx - dx * 11 - dy * 8, ty - dy * 11 - dx * 8); x.lineTo(tx - dx * 11 + dy * 8, ty - dy * 11 + dx * 8); x.fill();
-    x.fillStyle = 'rgba(16,20,30,.92)'; x.beginPath(); x.arc(cx, cy, 10, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#fff'; x.font = '700 11px -apple-system,system-ui,sans-serif'; x.textAlign = 'center'; x.fillText(String(i + 1), cx, cy + 4);
+    const at = `${cx},${cy}`;
+    tags.set(at, [...(tags.get(at) ?? []), i + 1]);
   });
+  // Every push that starts on a cell shares one tag, so none hides another
+  x.font = '700 11px -apple-system,system-ui,sans-serif'; x.textAlign = 'center';
+  for (const [at, numbers] of tags) {
+    const [cx, cy] = at.split(',').map(Number), text = numbers.join(' · '), tw = Math.max(20, x.measureText(text).width + 10);
+    roundRect(x, cx - tw / 2, cy - 10, tw, 20, 10, 'rgba(16,20,30,.92)');
+    x.fillStyle = '#fff'; x.fillText(text, cx, cy + 4);
+  }
   document.getElementById(name + 'Cap').textContent =
     `${room.pushes.length} pushes, the fewest possible (exact search over ${room.states} push states). Seed ${room.seed} of ${room.tried} tried: ${room.solvable} were solvable, and this one landed in its band.`;
 }
@@ -278,6 +299,7 @@ function labels(ctx, s) {
     const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(whole[name], 0, 0, c.width, c.height);
   }
   for (const name of ['teach', 'hard']) solved(name, whole.road);
+  document.getElementById('walls').textContent = 'Walls, checked: ' + pairedWalls() + ' (the tileset comes in pairs).';
   document.body.dataset.ready = '1';
 })();
 </script>

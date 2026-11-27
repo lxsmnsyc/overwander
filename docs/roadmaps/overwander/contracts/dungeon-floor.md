@@ -64,6 +64,7 @@ ladderFloor(request: FloorRequest): Floor              // one room, no puzzles (
 - `generateFloor` redraws up to `FLOOR_TRIES` times when `checkFloor` fails, then returns a plain maze. A returned floor always passes `checkFloor`.
 - The main path never needs a field move. Cut, Rock Smash and Surf doors close side branches only. Keys and locked doors are on the same floor.
 - At most 2 `room` foes per floor are paying fights, plus the `guard` on the stairs (the gold rule in dungeons.md).
+- Every `Wall` cell sits in some 2x2 block of `Wall` cells (cells off the grid count as wall), because the rock tiles come in pairs. `generateFloor` redraws a floor that breaks this, and the contract test checks it on every seed.
 - Foes face down corridors so their sight covers the way; hordes stand in rooms; stashes sit at dead ends.
 - Leaving a puzzle room and returning resets it. `Floor` is immutable: puzzle state is the walker's.
 

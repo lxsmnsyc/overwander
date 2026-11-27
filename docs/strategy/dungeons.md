@@ -76,7 +76,8 @@ PR #141 laid every floor out as a grid of equal 5×5 rooms joined by a random de
 3. **Rooms.** The floor's rectangle is split by a binary partition, and each part takes a room of its own size, from 5×5 to 11×9 cells. Puzzle rooms take the bigger sizes.
 4. **Pathways.** Corridors 1 or 2 cells wide join doorways with L or Z bends. A lair's corridors wander like a cave's, and a hideout's run straight.
 5. **Who stands where.** Trainers face down corridors so their line of sight covers the way through. Hordes stand in rooms, and stashes sit at dead ends.
-6. **Check, then cells.** A search walks the floor from the entry to the stairs, puzzles included. A floor that fails is drawn again, and after a set number of tries the floor settles for a plain maze. Only a floor that passes is laid out in cells on the board.
+6. **Walls come in pairs.** The rock tiles are drawn as pairs, so every rock cell sits in some 2x2 block of rock: room walls, chasm walls and rocks inside a room are at least two cells thick, and two corridors or rooms never sit one cell apart. A floor or room that breaks this is drawn again (maintainer's rule, 2026-11-27).
+7. **Check, then cells.** A search walks the floor from the entry to the stairs, puzzles included. A floor that fails is drawn again, and after a set number of tries the floor settles for a plain maze. Only a floor that passes is laid out in cells on the board.
 
 ```
  ┌───────┐        ┌─────────────┐

@@ -44,6 +44,7 @@ Painters for the theme's tiles are registered in `src/canvas/dungeon/painters.ts
 ## Behavior
 
 - `build` is deterministic in its `rng`. `solve` and `step` agree: replaying the solver's moves through `step` reaches the exit door.
+- A room's rock obeys the floor's paired-wall rule: every rock cell in a 2x2 block of rock, so a puzzle's walls and rocks are placed as 2x2 blocks or thicker.
 - A room whose best solution is outside `band(depth)` is redrawn; after `ROOM_TRIES` the theme returns its easiest layout.
 - Resetting a room is rebuilding it from the same `rng` seed: the walker keeps no state across rooms.
 - `step` never throws on a wall. It returns the same state.

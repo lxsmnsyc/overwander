@@ -40,10 +40,10 @@ Floors 1 to 3 of each region's League tower, and the landing above them. Three f
 
 ## Context
 
-- Source: [dungeons.md](../../../../strategy/dungeons.md), "The League", the kinds table, "Puzzles" (themes by kind), "Prizes" and "Gold" (ace-trainer gold once per window, 380k to 640k a run, and one rare item on the first clear; the tower's gate is its end), batch 9.
+- Source: [dungeons.md](../../../../strategy/dungeons.md), "The League", the kinds table, "Puzzles" (themes by kind), "Prizes" and "Gold" (ace-trainer gold once per window, 380k to 640k a run; the tower's gate is its end), batch 9.
 - The tower: [dungeon-elite-four](../dungeon-elite-four/brief.md) registers `DungeonKind.EliteFour` with eight floors, the League gate and `startFloor(player, region)`, which answers floor 4 until this node fills floors 1 to 3. No new cell and no draw.
 - The road's clear record: this node owns it. Reaching the landing writes a `dungeon_clears` row under the road's own key (dungeon-runs' migration, the first-clear row per player and key), once per region and for good (it does not lapse with the window). `startFloor` reads it: floor 1 without it, the landing with it.
-- The rare item and the items hordes leave are a maintainer decision carried by dungeon-standings. Until it answers, this node pays the item named by one constant in `dungeon-victory-road.ts`, defaulting to one Ability Patch (`Items.AbilityPatch`), a placeholder for the maintainer to confirm.
+- Settled by the maintainer on 2026-11-27: Victory Road pays only what its trainers pay. No item on the first clear and no stashes on its floors; side branches end in trainers. Its reward is access to the Elite Four.
 - Contracts: [dungeon-run](../../contracts/dungeon-run.md), [dungeon-floor](../../contracts/dungeon-floor.md), [dungeon-puzzle](../../contracts/dungeon-puzzle.md).
 - Skills: `action-forms`, `server-function-validation`, `data-yaml`, `ts-style`.
 
@@ -53,12 +53,12 @@ Floors 1 to 3 of each region's League tower, and the landing above them. Three f
 - [ ] The landing between floor 3 and floor 4: reaching it writes the road's clear the first time.
 - [ ] `startFloor(player, region)`: floor 1 without the clear, the landing with it, replacing the tower node's floor-4 answer. There is no title check.
 - [ ] A loss on floors 1 to 3 fails the run and the next climb starts at floor 1; a loss above the landing restarts at the landing once the road is cleared.
-- [ ] A player with the road cleared may still choose to start at floor 1; room fights pay ace-trainer gold once per window. The first clear pays the rare item once.
+- [ ] A player with the road cleared may still choose to start at floor 1; room fights pay ace-trainer gold once per window.
 
 ## Acceptance
 
 - [ ] `pnpm exec vitest run test/overworld/dungeon/victory-road` covers floors 1 to 3, the theme per floor, the rooms' fights, the stairs' guard bands and the landing.
-- [ ] `pnpm test:db test/db/dungeon-victory-road` covers: a first climb starts at floor 1 and runs through to floor 8 in one run, reaching the landing records the clear for that region only and it does not lapse with the window, later climbs start at the landing, a holder of the region's Champion title without the clear starts at floor 1, the item pays once, room gold pays once per window, a loss below and above the landing restarts at the right floor.
+- [ ] `pnpm test:db test/db/dungeon-victory-road` covers: a first climb starts at floor 1 and runs through to floor 8 in one run, reaching the landing records the clear for that region only and it does not lapse with the window, later climbs start at the landing, a holder of the region's Champion title without the clear starts at floor 1, no item or stash pays, room gold pays once per window, a loss below and above the landing restarts at the right floor.
 - [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 
 ## Sizing

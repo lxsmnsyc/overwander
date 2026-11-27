@@ -127,7 +127,7 @@ For now, until play shows they need moving. Everything here is paid in what the 
 | --- | --- |
 | Hideout | Gold for each grunt and executive. The boss pays what a syndicate stop pays today, plus the boss's mark on the first clear |
 | Legendary lair | The same legendary as the lair beside it, which cannot flee, with a 16× shiny boost instead of a raid's 8× and 3 perfect IVs. Each floor's hordes leave items |
-| League | Victory Road: ace-trainer gold for each room fight once per window, one rare item on the first clear, and on the first clear every later climb starts at the landing. Tower: today's badges, marks and Champion titles, moved from the single fights, plus each member's gold and the Champion's purse at the top of a full climb |
+| League | Victory Road: only what its trainers pay, ace-trainer gold for each room fight once per window. Its floors hold no stashes, and its side branches end in trainers. The road's reward is reaching the Elite Four: on the first clear every later climb starts at the landing. Tower: today's badges, marks and Champion titles, moved from the single fights, plus each member's gold and the Champion's purse at the top of a full climb |
 | Battle Frontier | Today's silver and gold symbols, plus gold for each floor |
 | Endless Stair | A place on the leaderboard, plus a prize the first time each 8th floor is reached: a Bottle Cap through floor 40, a Golden Bottle Cap from floor 48 on |
 | Companion Trail | The partner's gift on the first clear, a little gold after |
@@ -181,7 +181,7 @@ The Endless Stair pays no gold per floor, because it has no window and its easy 
 
 ## Still to decide
 
-- **Prize items:** which rare item Victory Road gives on its first clear, and which items hordes leave, for batch 12 to pick.
+- **Prize items:** which items hordes leave, for batch 12 to pick. Victory Road gives no item (settled by the maintainer on 2026-11-27).
 
 ## Pace
 

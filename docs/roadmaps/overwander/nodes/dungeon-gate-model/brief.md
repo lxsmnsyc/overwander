@@ -8,7 +8,7 @@ outline: false
 milestone: later
 size: L
 spike: false
-gate: true
+gate: false
 added: 2026-11-23
 verify: pnpm exec vitest run test/canvas/gate-model.test.ts
 owns:
@@ -55,7 +55,7 @@ One shared model for every dungeon entrance, on one tile, as real geometry in th
 ## Acceptance
 
 - [ ] `pnpm exec vitest run test/canvas/gate-model.test.ts` passes: `gateParts` for every registered style and state has the dais, stairwell, four pillars with their caps, the lintel and an emblem rect, nothing outside one tile plus the pillars' overhang, a cleared gate has a grey emblem and caps and no beam, a locked gate has the padlock and no beam, and a style registered twice throws.
-- [ ] The maintainer approves the look in `/demo/board` (this is why `gate: true`): several camera angles, both board modes (laid back and flat), day and night, each style in each state.
+- [ ] Screenshots from `/demo/board` match the approved mockup (the maintainer approved it, so this is the worker's own check, not a gate): several camera angles, both board modes (laid back and flat), day and night, each style in each state.
 - [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 
 ## Sizing

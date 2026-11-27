@@ -20,6 +20,8 @@ owns:
 shared:
   - src/server/raids/reward.ts
   - src/server/raids/spoils.ts
+  - src/data/ids/abilities.ts
+  - src/battle/abilities/special/index.ts
   - src/data/text/*/dungeon.yaml
 provides: []
 depends_on:
@@ -56,14 +58,15 @@ Beside each legendary lair stands a gate to a lair of 3 to 7 floors. Rooms hold 
 ## Steps
 
 - [ ] `registerDungeonKind(Lair, ...)` and `registerDungeonEntrance`: the gate's lair anchor, the horde rosters (species of the biome, level rising per floor, up to 6, not catchable).
-- [ ] The final fight: the lair's legendary, flee disabled, then a catch with the 16 times boost and 3 perfect IVs, paid once per window.
+- [ ] The guardian ability (decided by the maintainer on 2026-11-27): the legendary carries a weaker Boss, tuned for one player rather than a raid lobby. A new special ability appended after `Shadow` in `src/data/ids/abilities.ts`, written beside `Boss` in `src/battle/abilities/special/index.ts`, with a registry description. Keep what makes it a boss: immune to forced switch-outs, trapping, Perish Song and the moves that swap abilities or stages, and it sheds statuses and stages at each phase. Drop what assumes a lobby: single-target moves stay single-target, no doubled stats, and the HP scale is a small multiple rather than `BOSS_HEALTH_SCALE` (110). Starting point: 3 times the HP and 2 phases; tune it so a party at the lair's level, already worn by the floors, wins most first attempts. State the final numbers in the outcome.
+- [ ] The final fight: the lair's legendary at `RAID_BOSS_LEVEL` with perfect IVs and max EVs, carrying the guardian ability, flee disabled, then a catch with the 16 times boost and 3 perfect IVs, paid once per window.
 - [ ] Horde item drops through `grantItem`, once per floor and window.
 - [ ] Gold: hordes 10k to 25k in rooms, 25k to 60k on the stairs, 80k for the legendary.
 
 ## Acceptance
 
 - [ ] `pnpm exec vitest run test/overworld/dungeon/lair` covers 3 to 7 floors, horde size at most 6 and rising levels, the themes per floor, and the gate's cell being free and deterministic.
-- [ ] `pnpm test:db test/db/dungeon-lair` covers: the legendary cannot flee, the catch has 3 perfect IVs and the 16 times boost, hordes pay once per window, a raid on the lair beside the gate is unaffected.
+- [ ] `pnpm test:db test/db/dungeon-lair` covers: the legendary cannot flee and carries the guardian ability, not `Boss`, the catch has 3 perfect IVs and the 16 times boost, hordes pay once per window, a raid on the lair beside the gate is unaffected.
 - [ ] `pnpm exec vitest run test/overworld/generation-fingerprint.test.ts` passes.
 - [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 

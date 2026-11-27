@@ -20,6 +20,7 @@ The spec the earlier design settled stays, unless a batch's questions change it:
 - **A run.** The entrance is a landmark outside towns, cleared once per window like a raid. Failing lets the player start again from floor 1 in the same window. The party is locked at the entrance, HP, status and fainting carry from fight to fight, and only the player's own medicine heals. Losing any fight ends the run.
 - **The League plays by the same run rules** (see "The League" below): locked party, only your own medicine, once per window, a failed tower climb starting again from the tower's first floor.
 - **The Endless Stair** is a landmark of its own, locked until the player has beaten a legend (holds any legend's mark). It locks the party too, and only the player's own medicine heals it, except for a full heal after every 8th floor. A climb can start at any time, and the best floor reached is the score.
+- **The Summit is where the legends are fought** (decided 2026-11-27). The legends leave the Champion's seat. The Summit is a landmark of its own, locked until the player holds any region's Champion title, and each one seats one legend per window. Floors 1 to 4 are puzzle floors, each a different theme drawn from all the other dungeons' themes, with ace trainers in the rooms and on the stairs. Floor 5 is the legend alone, with their own six.
 - **The Companion Trail is the easy one**, after the DPPt partners. A partner NPC meets the player at the entrance and walks the trail with them. Every fight is a double battle with the partner's pokemon on the player's side, driven by the AI, as raids already put several teams on one side. The partner heals the player's party after every other fight. At the exit the partner gives something of their own. Its run rewards are weaker than the other kinds', and its floors carry no puzzles.
 
   | Partner | Their DPPt route | Partner's pokemon | Trail stands in | Gift |
@@ -33,13 +34,14 @@ The spec the earlier design settled stays, unless a batch's questions change it:
   The gift comes on the first clear only, and later clears pay a little gold. Buck's and Marley's gifts are this game's own picks, since the mainline gives none.
 - **Floors are walked on the board**, the way the mainline games' hideouts and caves are, never drawn as a map inside a dialog. How a floor is generated is under "Floor generation" below.
 - **Trainers engage by line of sight.** A wild guardian horde is a cell walked into.
-- **The six kinds:**
+- **The seven kinds:**
 
   | Kind | Replaces | Floors | Who fights | At the end |
   | --- | --- | --- | --- | --- |
   | Hideout | The syndicate boss's rare roll on its stop, which keeps only its grunts | Several, each with a puzzle theme | Grunts in the rooms, an executive at the stairs | The syndicate boss |
   | Legendary lair | Nothing: it stands beside today's single-fight lair, which stays | Several, each with a puzzle theme | Wild guardian hordes of up to 6 of the biome's species, not catchable, stronger each floor | The same legendary as the lair beside it, which cannot flee |
-  | League | The single fights against each Elite Four member and the Champion, at the `EliteFour` and `Champion` lots | 8 in one tower: Victory Road (floors 1 to 3, each with a puzzle theme), a landing, then the ladder (floors 4 to 8) | Victory Road: ace trainers in the rooms and on each staircase. Tower: each member's own team with their trainers on the floor | The Champion (or the legend in that seat) at the top of the tower |
+  | League | The single fights against each Elite Four member and the Champion, at the `EliteFour` and `Champion` lots | 8 in one tower: Victory Road (floors 1 to 3, each with a puzzle theme), a landing, then the ladder (floors 4 to 8) | Victory Road: ace trainers in the rooms and on each staircase. Tower: each member's own team with their trainers on the floor | The Champion at the top of the tower |
+  | Summit | The legend who could take the Champion's seat | 5: four puzzle floors, each a different theme, then the legend's floor | Ace trainers in the rooms and on each staircase | That window's legend, with their own six |
   | Battle Frontier | The `FrontierBrain` landmark | Seven, in a straight ladder | Trainers with three from the Factory's rental crate, under the Brain's house rule | The Brain |
   | Endless Stair | Nothing: it is new, apart from the Frontier | Endless, in a straight ladder | Trainers, against the player's own team | No end: the floor reached goes on a leaderboard |
   | Companion Trail | Nothing: it is new | Several | Trainers only, fought as double battles beside a partner NPC | The partner's gift |
@@ -56,9 +58,9 @@ The spec the earlier design settled stays, unless a batch's questions change it:
 Each region's League tower replaces the single overworld fights against the Elite Four members and the Champion. Both town lots (`EliteFour`, `Champion`, chartered in `src/overworld/town.ts`) stay, because the generation fingerprint test pins every lot and its landmark id. Only what each lot does changes.
 
 - **The `EliteFour` lot is the League gate**, the door of the League tower. Entering needs the region's full badge case.
-- **The League tower is one building and one run of eight floors.** Floors 1 to 3 are Victory Road, with puzzle themes boulders (floor 1), ledges (floor 2) and rotating gates (floor 3), ace trainers in the rooms and an ace on each staircase. Above them is a landing, then floors 4 to 7, one Elite Four member each with their trainers on the floor, and floor 8, the Champion (or the legend in that seat). The party is locked, only the player's own medicine heals, and the tower is cleared once per window.
-- **Victory Road is cleared once per region, for good.** Reaching the landing records it. A player's first climb starts at floor 1. Every climb after that starts at the landing, and a loss above the landing restarts there, not at floor 1. There are no exceptions: players who already hold Champion titles start at floor 1 too, because the Champion and legend purses are the most valuable money in the game.
-- **Pay.** Victory Road's room fights pay ace-trainer gold once per window (380k to 640k a run), also for a player who chooses to start at floor 1 again. Each member pays 50k to 110k plus their mark. The Champion pays 150k to 300k (a legend seat 250k to 500k), only at the top of a climb that reaches floor 8.
+- **The League tower is one building and one run of eight floors.** Floors 1 to 3 are Victory Road, with puzzle themes boulders (floor 1), ledges (floor 2) and rotating gates (floor 3), ace trainers in the rooms and an ace on each staircase. Above them is a landing, then floors 4 to 7, one Elite Four member each with their trainers on the floor, and floor 8, the Champion. The party is locked, only the player's own medicine heals, and the tower is cleared once per window.
+- **Victory Road is cleared once per region, for good.** Reaching the landing records it. A player's first climb starts at floor 1. Every climb after that starts at the landing, and a loss above the landing restarts there, not at floor 1. There are no exceptions: players who already hold Champion titles start at floor 1 too, because the Champion purse is among the most valuable money in the game.
+- **Pay.** Victory Road's room fights pay ace-trainer gold once per window (380k to 640k a run), also for a player who chooses to start at floor 1 again. Each member pays 50k to 110k plus their mark. The Champion pays 150k to 300k, only at the top of a climb that reaches floor 8.
 - **The `Champion` lot is the Hall of Fame.** It shows who cleared that region's tower this window. No fight.
 - Badges, marks, Champion titles, standings and the `Foe.EliteFour` and `Foe.Champion` quest counters move from the old single fights to the tower.
 
@@ -120,6 +122,7 @@ A floor has one puzzle theme, as a gym has one gimmick: the first puzzle room te
   - Legendary lair: ice, cracked floor and dark floors.
   - Victory Road: boulders (floor 1), ledges (floor 2) and rotating gates (floor 3).
   - Companion Trail: none.
+  - Summit: floors 1 to 4 take one theme each from every registered theme, none twice in a run.
   - League tower, Battle Frontier and Endless Stair: none. Each floor is one room in a straight ladder.
 - **Who checks what.** The browser plays the puzzles. The server checks what moves a run: fights won, stairs taken in order, and each stash claimed once per window, deriving the floor from its seed to confirm the stash is there. A player who cheats a puzzle skips only the walk, never a fight or a prize.
 
@@ -132,6 +135,7 @@ For now, until play shows they need moving. Everything here is paid in what the 
 | Hideout | Gold for each grunt and executive. The boss pays what a syndicate stop pays today, plus the boss's mark on the first clear |
 | Legendary lair | The same legendary as the lair beside it, which cannot flee, with a 16× shiny boost instead of a raid's 8× and 3 perfect IVs. Each floor's hordes leave items |
 | League | Victory Road: only what its trainers pay, ace-trainer gold for each room fight once per window. Its floors hold no stashes, and its side branches end in trainers. The road's reward is reaching the Elite Four: on the first clear every later climb starts at the landing. Tower: today's badges, marks and Champion titles, moved from the single fights, plus each member's gold and the Champion's purse at the top of a full climb |
+| Summit | Ace-trainer gold for each room fight and staircase once per window; at the top, the legend's mark (once per account) and the legend purse |
 | Battle Frontier | Today's silver and gold symbols, plus gold for each floor |
 | Endless Stair | A place on the leaderboard, plus a prize the first time each 8th floor is reached: a Bottle Cap through floor 40, a Golden Bottle Cap from floor 48 on |
 | Companion Trail | The partner's gift on the first clear, a little gold after |
@@ -150,7 +154,8 @@ Settled in [docs/debates/dungeon-gold/debate.md](../debates/dungeon-gold/debate.
 | Hideout, 3 to 5 floors | Grunt, 5k to 15k | Executive, 40k to 90k | Boss, 120k to 250k | 440k to 610k |
 | Legendary lair, 3 to 7 floors | Horde, 10k to 25k | Horde, 25k to 60k | Legendary, 80k | 310k to 620k |
 | League: Victory Road, 3 floors | Ace trainer, 25k to 60k | Ace trainer, 25k to 60k | Nothing: the landing | 380k to 640k |
-| League: tower, 5 floors | Ace trainer on the floor, 25k to 60k | Member, 50k to 110k plus their mark | Champion, 150k to 300k (a legend seat 250k to 500k), only at the top of a full climb | about 885k |
+| League: tower, 5 floors | Ace trainer on the floor, 25k to 60k | Member, 50k to 110k plus their mark | Champion, 150k to 300k, only at the top of a full climb | about 885k |
+| Summit, 5 floors | Ace trainer, 25k to 60k | Ace trainer, 25k to 60k | Legend, 250k to 500k | about 820k |
 | Battle Frontier, 7 floors | None | Factory trainer, 25k to 60k | Brain, 200k to 400k | about 600k |
 | Endless Stair | None | None | None | 2,500 × the floor, once per account, on each 8th floor |
 | Companion Trail, 3 to 5 floors | Trainer, 2,500 to 7,500 | Trainer, 2,500 to 7,500 | The partner's gift | 45k to 75k |

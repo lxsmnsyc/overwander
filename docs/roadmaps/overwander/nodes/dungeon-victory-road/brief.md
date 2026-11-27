@@ -36,7 +36,7 @@ depends_on:
 
 ## Goal
 
-Floors 1 to 3 of each region's League tower, and the landing above them. Three floors, one puzzle theme each (boulders on floor 1, ledges on floor 2, rotating gates on floor 3), ace trainers in the rooms and an ace on each staircase. They are part of the tower's one run. Reaching the landing records the road as cleared for that region, for good, and every later climb starts at the landing; a loss above it restarts there. A player's first climb starts at floor 1, with no exceptions: a player who already holds a Champion title starts at floor 1 too, because the maintainer gatekeeps the Champion and legend purses.
+Floors 1 to 3 of each region's League tower, and the landing above them. Three floors, one puzzle theme each (boulders on floor 1, ledges on floor 2, rotating gates on floor 3), ace trainers in the rooms and an ace on each staircase. They are part of the tower's one run. Reaching the landing records the road as cleared for that region, for good, and every later climb starts at the landing; a loss above it restarts there. A player's first climb starts at floor 1, with no exceptions: a player who already holds a Champion title starts at floor 1 too, because the maintainer gatekeeps the Champion purse.
 
 ## Context
 

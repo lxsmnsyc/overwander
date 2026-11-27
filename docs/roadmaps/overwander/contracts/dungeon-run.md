@@ -9,7 +9,7 @@ defined_by: dungeon-runs
 
 ## Purpose
 
-What a dungeon is, how a run is stored, and the server functions and registries every kind and the walking layer call. Used by dungeon-runs (provides), dungeon-fights, dungeon-entrances, dungeon-walking, the seven kind nodes and dungeon-standings.
+What a dungeon is, how a run is stored, and the server functions and registries every kind and the walking layer call. Used by dungeon-runs (provides), dungeon-fights, dungeon-entrances, dungeon-walking, the eight kind nodes and dungeon-standings.
 
 ## Interface
 
@@ -19,6 +19,7 @@ export const enum DungeonKind {
   Hideout = 1, Lair = 2, EliteFour = 3, // the League tower, Victory Road included
   VictoryRoad = 4, // reserved, unused: Victory Road is floors 1 to 3 of EliteFour
   Frontier = 5, EndlessStair = 6, CompanionTrail = 7,
+  Summit = 8, // the legends' dungeon, added 2026-11-27
 } // append-only
 
 /** Which dungeon a player stands at. `key` is stable for one entrance. */

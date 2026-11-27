@@ -25,8 +25,8 @@ Each region's League as one building and one run, shipped whole on `feat/league`
 ## Context
 
 - Source: [dungeons.md](../../../../strategy/dungeons.md), "The League".
-- Children: [dungeon-gimmicks](../dungeon-gimmicks/brief.md) (the Victory Road rooms), [dungeon-elite-four](../dungeon-elite-four/brief.md) (the tower kind, the ladder, the lots), [dungeon-victory-road](../dungeon-victory-road/brief.md) (floors 1 to 3 and the landing).
-- Settled by the maintainer: one tower and one run; Victory Road cleared once per region, after which climbs start at the landing; no exceptions for players who already hold Champion titles; the Champion and legend purses only at the top.
+- Children: [dungeon-gimmicks](../dungeon-gimmicks/brief.md) (the Victory Road rooms), [dungeon-elite-four](../dungeon-elite-four/brief.md) (the tower kind, the ladder, the lots), [dungeon-victory-road](../dungeon-victory-road/brief.md) (floors 1 to 3 and the landing), [dungeon-summit](../dungeon-summit/brief.md) (the legends' own dungeon, so the release that removes the Champion seat's legend also gives them a home).
+- Settled by the maintainer: one tower and one run; Victory Road cleared once per region, after which climbs start at the landing; no exceptions for players who already hold Champion titles; the Champion purse only at the top; the legends move out of the Champion's seat into the Summit, a dungeon of their own that needs a Champion title (2026-11-27).
 
 ## Acceptance
 
@@ -35,4 +35,4 @@ Each region's League as one building and one run, shipped whole on `feat/league`
 
 ## Sizing
 
-Story: the feature as a whole. dungeon-gimmicks L, dungeon-elite-four L, dungeon-victory-road M.
+Story: the feature as a whole. dungeon-gimmicks L, dungeon-elite-four L, dungeon-victory-road M, dungeon-summit L.

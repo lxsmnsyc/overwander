@@ -102,6 +102,7 @@ A floor has one puzzle theme, as a gym has one gimmick: the first puzzle room te
 | --- | --- | --- |
 | Ice sliding | Pryce's and Candice's gyms, Ice Path | Rocks scattered, then a search of where each slide stops from the doorway. A layout is kept when the shortest solution is long enough |
 | Boulders | Strength caves, boulders onto switches or into holes | Worked backwards: from the solved room, boulders are pulled away from their goals, so the room is always solvable |
+| Ledges | Victory Road's ledge floors | One-way drops between cells. A layout is kept when the exit is reachable and every cell the player can reach still leads to the exit or back to the entry |
 | Rotating gates | Fortree Gym | Turnstiles placed, then a search over every gate's turn for the fewest pushes |
 | Warp pads | Silph Co., Mossdeep Gym | Islands joined only by pads, a few of which lead back. The pad network is the puzzle |
 | Conveyors and spinners | Rocket Hideout | Arrow lanes, some with no way off, searched as one-way links between cells |
@@ -109,6 +110,8 @@ A floor has one puzzle theme, as a gym has one gimmick: the first puzzle room te
 | Cracked floor | Sky Pillar | A tile holds once. Falling drops the player to the floor above, never out of the run |
 | Dark floor | Flash caves | Pitch black past 2 cells. Illuminate, Flash or the Explorer Kit sees 5 |
 
+- **Solvable by an exact search, room by room.** A puzzle is one room with one door in and one door out, and its state never leaves the room. Each theme's search is a breadth-first walk over every state the room can be in (the player's cell plus boulders, gate turns or the open barrier set), with a hard cap: a room over the cap is redrawn. Boulders and cracked floor are built from their solution, so the search only measures them. The floor's own check is reachability over the room graph, a puzzle room counting as a link once its search passed, so it never tracks puzzle state. PR #141 failed here: it placed one gimmick across the whole floor at random and searched the whole floor's state at once, which grew too large and fell back to plain mazes.
+- **The solver walks with the player's own `step`**, so the two cannot drift. A test replays the solver's moves through `step` for 200 seeds a depth and checks the exit opens.
 - **Difficulty comes from the search**, which knows a room's shortest solution. Each floor depth has a band to land in, and deeper floors take bigger rooms with longer solutions.
 - **Nothing locks a player in.** Leaving a puzzle room and coming back resets it, the way a mainline cave resets its boulders. The main path never asks for a field move: Cut, Rock Smash and Surf blocks close side branches only, and keys and locked doors sit on the same floor.
 - **Themes by kind:**

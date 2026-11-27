@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;background:#1d2330;color:#e8ecf3;font:14px/1.4 -apple-system,system-ui,sans-serif;padding:26px;width:1480px}
+h1{margin:0 0 4px;font-size:22px}
+h2{margin:0 0 8px;font-size:15px;color:#f0d27a;letter-spacing:.04em}
+.sub{color:#9aa6bb;margin-bottom:18px;max-width:1240px}
+.row{display:flex;gap:20px;align-items:flex-start;margin-bottom:22px}
+.panel{background:#262e3e;border-radius:12px;padding:14px}
+canvas{image-rendering:pixelated;display:block;border-radius:8px}
+.notes{display:flex;flex-direction:column;gap:10px;width:430px}
+.n2{background:#262e3e;border-radius:10px;padding:10px 12px;font-size:13px;color:#c3cbd8}
+.n2 b{color:#f0d27a;display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+.thumbs{display:flex;flex-direction:column;gap:14px}
+.cap{font-size:12px;color:#9aa6bb;margin-top:6px}
+.key{display:grid;grid-template-columns:18px 1fr;gap:4px 8px;font-size:12px;color:#c3cbd8;margin-top:10px}
+.sw{width:14px;height:14px;border-radius:3px;margin-top:2px}
+</style></head><body>
+<h1>A dungeon floor: Victory Road, floor 1 (boulders)</h1>
+<div class="sub">The floor is drawn with the board's own tiles: cave ground and ring cliffs, the trainer and player sheets, and the boulder decoration. Only the gates and holes are drawn in code. The board lays this flat drawing back under the camera, as it does the overworld. Top: what the player sees. Bottom: the whole floor as the generator plans it, with the same grid retiled for a hideout and a lair.</div>
+
+<div class="row">
+  <div class="panel"><h2>On the board</h2><canvas id="board"></canvas></div>
+  <div class="notes">
+    <div class="n2"><b>HUD</b>Floor name and number, the locked party's health, foes left on the floor. No minimap: the floor is found by walking it.</div>
+    <div class="n2"><b>Puzzle room as a gate</b>The way on is a barred gate in the room's wall. Pushing the boulder into the hole opens it. Leaving the room and coming back resets the boulders.</div>
+    <div class="n2"><b>Light</b>Victory Road is lit like a cave layer: dim, with the player's own pool of light. Lairs with dark floors cut the pool to 2 cells.</div>
+    <div class="n2"><b>Trainers</b>Ace trainers face down corridors, so their sight covers the way through. The stairs' guard stands before the stairs.</div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="panel"><h2>The whole floor, as planned</h2><canvas id="map"></canvas>
+    <div class="key">
+      <div class="sw" style="background:#f0d27a"></div><div>Main path: entry, teaching boulder room (gate 1), harder boulder room (gate 2), guard and stairs</div>
+      <div class="sw" style="background:#7fb3ff"></div><div>Side branch, ending in a trainer (Victory Road has no stashes)</div>
+      <div class="sw" style="background:#9be08f"></div><div>Loop back to the entry, so going back is not only through dead ends</div>
+    </div>
+  </div>
+  <div class="thumbs">
+    <div class="panel"><h2>Same plan, hideout tiles</h2><canvas id="hideout"></canvas><div class="cap">dark-cobbles, ring-cliff in slate, straight corridors</div></div>
+    <div class="panel"><h2>Same plan, lair tiles</h2><canvas id="lair"></canvas><div class="cap">the cave as the cave layer draws it (here the volcano)</div></div>
+  </div>
+</div>
+
+<script>
+const ROOT = '../../../../../public/sprites/';
+const W = 44, H = 32, CELL = 16;
+
+// Rooms and corridors, in cells, inclusive of their own floor
+const rooms = {
+  entry: [3, 23, 7, 6], r1: [3, 11, 9, 7], r2: [17, 4, 11, 9], guard: [34, 3, 7, 7], branch: [17, 22, 6, 5],
+};
+const corridors = [
+  { cells: rect(6, 18, 2, 5), path: 'main' },
+  { cells: rect(12, 12, 5, 1), path: 'main' },
+  { cells: rect(28, 6, 6, 1), path: 'main' },
+  { cells: rect(10, 25, 7, 1), path: 'branch' },
+  { cells: [...rect(11, 18, 1, 6), ...rect(10, 23, 1, 1)], path: 'loop' },
+];
+const pillars = [[20, 7], [21, 7], [20, 8], [21, 8], [24, 9], [25, 9], [24, 10], [25, 10]];
+const boulders = [[7, 13], [19, 10], [23, 6], [22, 11]];
+const holes = [[10, 13], [26, 8], [21, 11]];
+const gates = [[12, 12], [28, 6]];
+const trainers = [
+  { at: [21, 25], face: 'Left', who: 'ace-trainer-f' },
+  { at: [26, 11], face: 'Left', who: 'ace-trainer' },
+  { at: [37, 7], face: 'Down', who: 'ace-trainer' },
+];
+const stairs = [37, 4], entryAt = [6, 27];
+const player = { at: [6, 13], face: 'Right' };
+
+function rect(x, y, w, h) { const out = []; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) out.push([i, j]); return out; }
+
+const floor = new Uint8Array(W * H);
+for (const r of Object.values(rooms)) for (const [x, y] of rect(...r)) floor[y * W + x] = 1;
+for (const c of corridors) for (const [x, y] of c.cells) floor[y * W + x] = 1;
+for (const [x, y] of pillars) floor[y * W + x] = 0;
+const isRock = (x, y) => x < 0 || y < 0 || x >= W || y >= H || !floor[y * W + x];
+
+function load(src) { return new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = ROOT + src; }); }
+async function json(src) { return (await fetch(ROOT + src)).json(); }
+
+// The board's quarter rule and whole-tile rule, from terrain-tiles.ts
+function wholeAt(n) {
+  let column = 0, row = 0;
+  if (n.w) column = n.e ? 1 : 2;
+  if (n.n) row = n.s ? 1 : 2;
+  if (column === 1 && row === 1) {
+    for (const one of ['nw', 'ne', 'sw', 'se']) if (!n[one]) return { inner: true, column: one === 'nw' || one === 'sw' ? 1 : 0, row: one === 'nw' || one === 'ne' ? 1 : 0 };
+  }
+  return { inner: false, column, row };
+}
+function around(x, y, is) { return { n: is(x, y - 1), s: is(x, y + 1), e: is(x + 1, y), w: is(x - 1, y), nw: is(x - 1, y - 1), ne: is(x + 1, y - 1), sw: is(x - 1, y + 1), se: is(x + 1, y + 1) }; }
+
+function paintFloor(ctx, sheet, look) {
+  ctx.imageSmoothingEnabled = false;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    ctx.drawImage(sheet, look.ground[0], look.ground[1], 16, 16, x * CELL, y * CELL, CELL, CELL);
+  }
+  // Rock as whole cliff tiles over its own ground, on a layer of its own:
+  // it is shaded down so rock reads apart from the floor, and a look can recolour it
+  const rock = document.createElement('canvas'); rock.width = W * CELL; rock.height = H * CELL;
+  const r = rock.getContext('2d'); r.imageSmoothingEnabled = false;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!isRock(x, y)) continue;
+    r.drawImage(sheet, look.ground[0], look.ground[1], 16, 16, x * CELL, y * CELL, CELL, CELL);
+    const n = around(x, y, isRock);
+    const s = wholeAt(n);
+    const [ax, ay] = s.inner ? look.cliffCorner : look.cliff;
+    r.drawImage(sheet, ax + s.column * 16, ay + s.row * 16, 16, 16, x * CELL, y * CELL, CELL, CELL);
+  }
+  ctx.save(); ctx.filter = (look.rockFilter || '') + ' brightness(.58)'; ctx.drawImage(rock, 0, 0); ctx.restore();
+  // The step down from rock to floor: a shadow cast onto the floor below each wall
+  ctx.fillStyle = 'rgba(0,0,0,.22)';
+  for (let y = 1; y < H; y++) for (let x = 0; x < W; x++) if (!isRock(x, y) && isRock(x, y - 1)) ctx.fillRect(x * CELL, y * CELL, CELL, 4);
+}
+
+function paintThings(ctx, art) {
+  // Holes and gates are drawn in code
+  for (const [x, y] of holes) {
+    ctx.fillStyle = '#14110e'; ctx.beginPath(); ctx.ellipse(x * CELL + 8, y * CELL + 9, 6.5, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x * CELL + 8, y * CELL + 8.5, 6.5, 5, 0, Math.PI, Math.PI * 2); ctx.stroke();
+  }
+  for (const [x, y] of gates) {
+    const px = x * CELL, py = y * CELL;
+    ctx.fillStyle = '#3b352d'; ctx.fillRect(px + 1, py, 14, 16);
+    ctx.fillStyle = '#c79a2c'; ctx.fillRect(px + 1, py, 14, 2); ctx.fillRect(px + 1, py + 14, 14, 2);
+    ctx.fillStyle = '#8e8979'; for (let b = 0; b < 4; b++) ctx.fillRect(px + 2 + b * 3.5, py + 2, 2, 12);
+  }
+  const land = art.landmarks;
+  drawImg(ctx, art.landImg, land['cave-exit.png'], stairs, 0.5);
+  drawImg(ctx, art.landImg, land['cave.png'], entryAt, 0.42);
+  for (const at of boulders) drawImg(ctx, art.decoImg, art.deco['boulder.png'], at, 0.72);
+  const all = [...trainers, { ...player, who: 'ethan' }].sort((a, b) => a.at[1] - b.at[1]);
+  for (const t of all) drawChar(ctx, art.chars[t.who], t.at, t.face);
+}
+
+function drawImg(ctx, img, d, [x, y], scale) {
+  const w = d.width * scale, h = d.height * scale;
+  const baseX = (d.base[0] - d.trim[0]) * scale, baseY = (d.base[1] - d.trim[1]) * scale;
+  ctx.drawImage(img, d.x, d.y, d.width, d.height, x * CELL + 8 - baseX, y * CELL + 14 - baseY, w, h);
+}
+const ROWS = ['Down', 'Left', 'Right', 'Up'];
+function drawChar(ctx, c, [x, y], face) {
+  const g = c.data.grid;
+  const row = ROWS.indexOf(face);
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x * CELL + 8, y * CELL + 14, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(c.img, 0, row * g.frameHeight, g.frameWidth, g.frameHeight, x * CELL + 8 - g.frameWidth / 2, y * CELL + 15 - g.frameHeight, g.frameWidth, g.frameHeight);
+}
+
+function light(ctx, at, radius, dark) {
+  const cx = at[0] * CELL + 8, cy = at[1] * CELL + 8;
+  const g = ctx.createRadialGradient(cx, cy, radius * 0.35, cx, cy, radius);
+  g.addColorStop(0, 'rgba(8,10,20,0)'); g.addColorStop(1, `rgba(8,10,20,${dark})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W * CELL, H * CELL);
+}
+
+function hud(ctx, width) {
+  ctx.save();
+  ctx.font = '600 15px -apple-system,system-ui,sans-serif';
+  roundRect(ctx, 14, 14, 214, 56, 10, 'rgba(22,27,38,.86)');
+  ctx.fillStyle = '#f0d27a'; ctx.fillText('VICTORY ROAD', 28, 37);
+  ctx.fillStyle = '#e8ecf3'; ctx.font = '600 13px -apple-system,system-ui,sans-serif'; ctx.fillText('Floor 1 of 3  ·  2 foes left', 28, 58);
+  const hp = [1, 0.82, 0.64, 1, 0.3, 0];
+  roundRect(ctx, width - 14 - 236, 14, 236, 56, 10, 'rgba(22,27,38,.86)');
+  ctx.fillStyle = '#9aa6bb'; ctx.font = '600 11px -apple-system,system-ui,sans-serif'; ctx.fillText('LOCKED PARTY', width - 236, 32);
+  hp.forEach((v, i) => {
+    const x = width - 236 + i * 36, y = 40;
+    roundRect(ctx, x, y, 30, 18, 5, '#38415a');
+    if (v > 0) roundRect(ctx, x + 3, y + 12, 24 * v, 3, 1.5, v > 0.5 ? '#6fd36f' : v > 0.25 ? '#f0c24a' : '#ef5d5d');
+    ctx.fillStyle = v > 0 ? '#e8ecf3' : '#6b7488'; ctx.font = '600 9px -apple-system,system-ui,sans-serif'; ctx.fillText(v > 0 ? 'Lv58' : 'out', x + 5, y + 10);
+  });
+  ctx.restore();
+}
+function roundRect(ctx, x, y, w, h, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
+
+function labels(ctx, s) {
+  ctx.save(); ctx.scale(s, s);
+  const tint = { main: 'rgba(240,210,122,.28)', branch: 'rgba(127,179,255,.32)', loop: 'rgba(155,224,143,.32)' };
+  for (const c of corridors) { ctx.fillStyle = tint[c.path]; for (const [x, y] of c.cells) ctx.fillRect(x * CELL, y * CELL, CELL, CELL); }
+  ctx.restore();
+  const tag = (text, [x, y, w], color = '#f0d27a') => {
+    ctx.font = '700 12px -apple-system,system-ui,sans-serif';
+    const tw = ctx.measureText(text).width + 12, px = (x + w / 2) * CELL * s - tw / 2, py = (y - 0.2) * CELL * s - 18;
+    roundRect(ctx, px, py, tw, 18, 6, 'rgba(22,27,38,.9)'); ctx.fillStyle = color; ctx.fillText(text, px + 6, py + 13);
+  };
+  tag('Entry', rooms.entry); tag('Gate 1: boulders, teaches', rooms.r1); tag('Gate 2: boulders, harder', rooms.r2);
+  tag('Guard + stairs', rooms.guard); tag('Branch: trainer', rooms.branch, '#7fb3ff');
+}
+
+(async () => {
+  const [sheet, landImg, decoImg, landD, decoD] = await Promise.all([
+    load('terrain/biome-tiles.png'), load('overworld/landmarks/image.png'), load('overworld/decorations/image.png'),
+    json('overworld/landmarks/data.json'), json('overworld/decorations/data.json'),
+  ]);
+  const byName = (d) => Object.fromEntries(d.images.map((i) => [i.name, i]));
+  const chars = {};
+  for (const who of ['ace-trainer', 'ace-trainer-f', 'ethan']) {
+    chars[who] = { img: await load(`overworld/characters/hgss/${who}/image.png`), data: await json(`overworld/characters/hgss/${who}/data.json`) };
+  }
+  const art = { landImg, decoImg, landmarks: byName(landD), deco: byName(decoD), chars };
+  const LOOKS = {
+    road: { ground: [464, 480], cliff: [768, 480], cliffCorner: [816, 480] },
+    hideout: { ground: [176, 384], cliff: [768, 480], cliffCorner: [816, 480], rockFilter: 'saturate(.15) brightness(.78) hue-rotate(190deg)' },
+    lair: { ground: [272, 672], cliff: [672, 672], cliffCorner: [720, 672] },
+  };
+
+  // The whole floor, drawn once per look
+  const whole = {};
+  for (const [name, look] of Object.entries(LOOKS)) {
+    const c = document.createElement('canvas'); c.width = W * CELL; c.height = H * CELL;
+    const ctx = c.getContext('2d'); paintFloor(ctx, sheet, look); paintThings(ctx, art);
+    whole[name] = c;
+  }
+
+  // On the board: a camera on the player, lit like a cave
+  const view = [0, 6, 20, 13], S = 3;
+  const lit = document.createElement('canvas'); lit.width = W * CELL; lit.height = H * CELL;
+  const lctx = lit.getContext('2d'); lctx.drawImage(whole.road, 0, 0); light(lctx, player.at, 7.5 * CELL, 0.72);
+  const board = document.getElementById('board'); board.width = view[2] * CELL * S; board.height = view[3] * CELL * S;
+  const b = board.getContext('2d'); b.imageSmoothingEnabled = false;
+  b.drawImage(lit, view[0] * CELL, view[1] * CELL, view[2] * CELL, view[3] * CELL, 0, 0, board.width, board.height);
+  hud(b, board.width);
+
+  // The planner's view
+  const MS = 1.3;
+  const map = document.getElementById('map'); map.width = W * CELL * MS; map.height = H * CELL * MS;
+  const m = map.getContext('2d'); m.imageSmoothingEnabled = false; m.drawImage(whole.road, 0, 0, map.width, map.height);
+  labels(m, MS);
+
+  for (const name of ['hideout', 'lair']) {
+    const c = document.getElementById(name); c.width = W * CELL * 0.62; c.height = H * CELL * 0.62;
+    const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(whole[name], 0, 0, c.width, c.height);
+  }
+  document.body.dataset.ready = '1';
+})();
+</script>
+</body></html>

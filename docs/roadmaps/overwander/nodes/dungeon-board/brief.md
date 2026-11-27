@@ -38,6 +38,7 @@ A floor on the board: its tiles, foes, stashes and player drawn by a plain canva
 ## Context
 
 - Source: [dungeons.md](../../../../strategy/dungeons.md), "Decided" (Art) and batch 3. Look at it in `/demo/board`.
+- Mockup: [mockup.png](mockup.png), source [mockup.html](mockup.html), drawn from the real tile sheet and sprites: the board view with its HUD and cave light, the whole floor as planned, and the same plan retiled for a hideout and a lair. Waiting for the maintainer's approval.
 - Art: a hideout is `dark-cobbles` and `ring-cliff` recoloured slate, a lair floor is the cave as the cave layer draws it ([cave.ts](../../../../../src/overworld/cave.ts), [terrain-tiles.ts](../../../../../src/canvas/overworld/terrain-tiles.ts)), ladders use the cave tiles. Spinner arrows, barriers, switches and cracked floor are drawn in code, the one agreed exception to "no drawn stand-ins".
 - The board draws either laid back or flat from above, and asks which (`board-modes` skill). Draw the floor flat and let the board's own projection place it, never assume the tilt. A floor has no terraces (`terraces` skill: a cliff tile does not apply to a floor's Ledge, which is a one-way door).
 - Skills: `app-logic` (a draw loop is a plain function in `src/canvas`, no Solid), `board-modes`, `terraces`, `component-layout`, `dialog-layout`, `dialog-transitions`, `ui-style`, `async-reads`, `deferred-jsx-props`. Read [src/components/CLAUDE.md](../../../../../src/components/CLAUDE.md).

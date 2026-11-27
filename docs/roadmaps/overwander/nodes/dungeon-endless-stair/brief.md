@@ -50,7 +50,7 @@ An endless ladder apart from the Frontier. The party is locked, only the player'
 
 - Source: [dungeons.md](../../../../strategy/dungeons.md), "Decided" (the Endless Stair), "Prizes" and "Gold" (it pays no gold per floor, because its easy floors would be farmed), batch 6. Rejected in the debate: gold on every floor.
 - Run key: `windowAt` is 0 (the contract's no-window case). A failed climb starts again from floor 1 and keeps the best.
-- Entrance: a `DungeonGate` placed by dungeon-entrances' `placeGate` (see Notes: where it stands is a maintainer question).
+- Entrance (settled by the maintainer on 2026-11-27): its own landmark, standing alone rather than beside another one. A `DungeonGate` with the Endless Stair's own gate style, placed by dungeon-entrances' `placeGate` from a named draw of its own (`world.draws('dungeon:stair')`), as rare as a Battle Frontier facility. It stays locked until the player has beaten a legend: the account holds any legend's mark (`LEGEND_HONORS`), the same test that grants the Legend Breaker title in [achievements.ts](../../../../../src/server/achievements.ts).
 - Reuse: bottle caps in [src/server/bottle-caps.ts](../../../../../src/server/bottle-caps.ts) and `Items.BottleCap` and `Items.GoldenBottleCap`, ranking reads like [src/server/gym-seats.ts](../../../../../src/server/gym-seats.ts) (public rows), a paged list ([paged-lists](../../../../../.agents/skills/paged-lists/SKILL.md): the leaderboard uses `createPager`).
 - Scaling: foes against the player's own team, so their level follows the party's mean level plus a step per floor; write the table in `src/data/overworld/dungeon-stair.ts` with the floor-to-level rule in one place.
 - Contracts: [dungeon-run](../../contracts/dungeon-run.md), [dungeon-floor](../../contracts/dungeon-floor.md).
@@ -62,12 +62,12 @@ An endless ladder apart from the Frontier. The party is locked, only the player'
 - [ ] `registerDungeonKind(EndlessStair, ...)`: foe levels and rosters from the party, a heal-all after every 8th floor (a server function that restores HP and status of the locked party, once per floor).
 - [ ] Score and milestones: write best on every floor reached, pay each 8th floor once through `grantItem` and `grantGold(..., 'stair-milestone')`.
 - [ ] The leaderboard read (top N, the player's own rank) and its screen.
-- [ ] Place the entrance (a `DungeonGate` through `placeGate`).
+- [ ] Place the entrance: a standalone `DungeonGate` through `placeGate` and its own named draw, with its own `GateStyle` registered here. The gate shows `GateState.Locked` until the account holds a legend's mark, and the server's open refuses a run without one.
 
 ## Acceptance
 
 - [ ] `pnpm exec vitest run test/overworld/dungeon/stair` covers the floor-to-level rule, the milestone floors (8, 16, 24, 32, 40 give a Bottle Cap, 48 a Golden Bottle Cap) and the 2,500 times floor purse.
-- [ ] `pnpm test:db test/db/dungeon-stair` covers: best only rises, a milestone pays once per account, the heal fires only on 8th floors, another player's run refuses, the leaderboard order and ties.
+- [ ] `pnpm test:db test/db/dungeon-stair` covers: best only rises, a milestone pays once per account, the heal fires only on 8th floors, another player's run refuses, the leaderboard order and ties, opening refused for an account with no legend's mark and allowed once it holds one.
 - [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 
 ## Sizing
@@ -77,6 +77,5 @@ L: blast radius medium (a migration, item grants), uncertainty medium (an endles
 ## Notes for the worker
 
 - Never touch the `db` service on port 54322. `pnpm test:db` is exclusive.
-- Open for the maintainer, default given: the entrance stands beside each region's Battle Frontier facility (`FrontierBrain`), one per Brain, placed by a named draw. If the maintainer wants it somewhere else, only `placeGate`'s anchor changes.
 - A non-window run is swept only by idle time, never by window.
 - Do not pay gold per floor.

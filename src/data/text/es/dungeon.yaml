@@ -25,12 +25,14 @@ entry_cleared: 'Superada en este turno. La puerta vuelve a abrirse {when}.'
 entry_locked: 'Uno de esos Pokémon está en un combate, en una sala de incursión o en otro intento. Elige de nuevo.'
 entry_busy: 'Ya hay un intento abierto en esta puerta. Prueba de nuevo en un momento.'
 entry_barred: 'Esta puerta sigue cerrada para ti por ahora. Vuelve cuando te hayas ganado la entrada.'
+entry_barred_summit: 'Solo un Campeón puede subir.'
 entry_choose: Elegir equipo
 entry_landing: Empezar en el rellano
 entry_from_start: Empezar desde la planta 1
 entry_go_in: Volver a entrar
 fame_title: Salón de la Fama
 fame_empty: 'Nadie ha superado esta torre en este turno todavía.'
+summit_seat: '{name} espera en la cima en este turno.'
 
 foe_room: Un entrenador
 foe_guard: El guardián de la escalera

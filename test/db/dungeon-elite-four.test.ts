@@ -8,7 +8,12 @@ import {
   type TowerLeague,
 } from '../../src/data/overworld/dungeon-elite-four';
 import { getRoadClearKey } from '../../src/data/overworld/dungeon-victory-road';
-import { CHAMPION_TITLES, ELITE_MEMBER_HONORS } from '../../src/data/overworld/experts';
+import {
+  CHAMPION_TITLES,
+  ELITE_MEMBER_CHARSETS,
+  ELITE_MEMBER_HONORS,
+  ELITE_MEMBER_NAMES,
+} from '../../src/data/overworld/experts';
 import Landmark from '../../src/data/overworld/landmark';
 import {
   DUNGEON_WINDOW,
@@ -24,15 +29,18 @@ import { stopIdOf } from '../../src/model/stop-record';
 import getWorld, { WORLD_GENERATION } from '../../src/overworld/current';
 import { Depth } from '../../src/overworld/depth';
 import { dungeonAt } from '../../src/overworld/dungeon/entrances';
+import type { FloorFoe } from '../../src/overworld/dungeon/floor';
 import ChunkSnapshot from '../../src/overworld/chunk-snapshot';
-import { findKeyTower, readHallOfFame } from '../../src/server/dungeon-elite-four';
+import findKeyTower from '../../src/overworld/dungeon/towers';
+import { readHallOfFame } from '../../src/server/dungeon-elite-four';
 import {
   clearDungeonRunAndReward,
   settleDungeonFight,
   startDungeonFight,
 } from '../../src/server/dungeon-fights';
 import { readDungeonGates } from '../../src/server/dungeon-gates';
-import { advanceDungeonRun, openDungeonRun } from '../../src/server/dungeons';
+import { advanceDungeonRun, getRunFloor, openDungeonRun } from '../../src/server/dungeons';
+import { getFoeSheet } from '../../src/canvas/dungeon/look';
 import { finishBattle } from '../../src/server/raids';
 import { claimStopReward, enterStop, startStopBattle } from '../../src/server/stops';
 import { findTowerLots } from '../overworld/dungeon/elite-four/towers';
@@ -240,6 +248,34 @@ describe('the climb', () => {
 
     expect(rows[0].status).toBe('failed');
     expect((await open()).floor).toBe(LANDING_FLOOR);
+  });
+
+  it('keeps the member’s name and sheet on the battle row', async () => {
+    const run = await open();
+    const member = tower.members[0];
+    const started = await startDungeonFight(player.uid, run.id, getGuardId(LANDING_FLOOR), [], NOW);
+
+    if (typeof started === 'string') {
+      throw new Error(`expected a battle, got ${started}`);
+    }
+
+    const rows =
+      await sql`select opponent, opponent_sprite from battles where id = ${started.battle}`;
+
+    let guard: FloorFoe | null = null;
+
+    for (const foe of getRunFloor(run).foes) {
+      if (foe.id === getGuardId(LANDING_FLOOR)) {
+        guard = foe;
+      }
+    }
+    expect(guard).not.toBeNull();
+    // The board's own sheet, which is the member's
+    expect([rows[0].opponent, rows[0].opponent_sprite]).toEqual([
+      ELITE_MEMBER_NAMES[member],
+      guard == null ? null : getFoeSheet(DungeonKind.EliteFour, getRunFloor(run), guard),
+    ]);
+    expect(rows[0].opponent_sprite).toBe(ELITE_MEMBER_CHARSETS[member][0]);
   });
 
   it('pays each member’s mark once per window, and counts the win once', async () => {

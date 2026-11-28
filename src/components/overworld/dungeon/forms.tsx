@@ -1,7 +1,8 @@
 import { For, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { HallOfFameEntry } from '../../../data/overworld/dungeon-elite-four';
-import type { DungeonEntry } from '../../../game/dungeon/entry';
+import { LEGEND_NAMES } from '../../../data/overworld/experts';
+import { type DungeonEntry, findSummitSeat, isSummitEntry } from '../../../game/dungeon/entry';
 import {
   DUNGEON_WINDOW,
   type DungeonRunRecord,
@@ -32,6 +33,24 @@ const NOTICE_LINES = {
   busy: 'entry_busy',
   barred: 'entry_barred',
 } as const;
+
+/** The refusal said over the entrance: a shut Summit says who may climb it */
+export function describeRefusal(entry: DungeonEntry, notice: EntryNotice): string | null {
+  if (notice == null) {
+    return null;
+  }
+  if (notice === 'barred' && isSummitEntry(entry)) {
+    return sayDungeon('entry_barred_summit');
+  }
+  return sayDungeon(NOTICE_LINES[notice]);
+}
+
+/** Who waits at the top of a Summit, by name, or null at any other gate */
+export function nameSummitSeat(entry: DungeonEntry, now: number): string | null {
+  const legend = findSummitSeat(entry, now);
+
+  return legend == null ? null : LEGEND_NAMES[legend];
+}
 
 export interface EntryInput {
   entry: DungeonEntry;
@@ -91,10 +110,10 @@ export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
   prompt: (input) => describeEntry(input),
   view: (props) => (
     <>
-      <Status
-        tone="alert"
-        message={props.input.notice == null ? null : sayDungeon(NOTICE_LINES[props.input.notice])}
-      />
+      <Status tone="alert" message={describeRefusal(props.input.entry, props.input.notice)} />
+      <Show when={nameSummitSeat(props.input.entry, props.input.now)}>
+        {(legend) => <Note>{sayDungeon('summit_seat', { name: legend() })}</Note>}
+      </Show>
       <Show when={props.input.entry.fame}>{(fame) => <HallOfFame fame={fame()} />}</Show>
       <DialogActions>
         <Show when={props.input.entry.state === 'resume'}>

@@ -1,9 +1,23 @@
 import Biome from '../../data/ids/biome';
 import { CAVE_DARK_CELLS } from '../../data/overworld/cave';
 import { FloorTile, isTile } from '../../data/overworld/dungeon-floors';
+import {
+  CHAMPION_LABEL,
+  MEMBER_LABEL,
+  getFloorMember,
+} from '../../data/overworld/dungeon-elite-four';
+import {
+  LEGEND_LABEL,
+  drawSummitAce,
+  getLegendSheet,
+  getSummitAceSheet,
+  rollSummitLegend,
+} from '../../data/overworld/dungeon-summit';
+import { CHAMPION_CHARSETS, ELITE_MEMBER_CHARSETS } from '../../data/overworld/experts';
 import Npc from '../../data/overworld/npc';
 import { DungeonKind } from '../../model/dungeon-record';
 import type { Floor, FloorFoe } from '../../overworld/dungeon/floor';
+import findKeyTower from '../../overworld/dungeon/towers';
 import { PuzzleTheme } from '../../overworld/dungeon/puzzles';
 import { npcSheet } from '../../overworld/npcs';
 
@@ -98,14 +112,79 @@ export function isRock(floor: Floor, x: number, y: number): boolean {
 const ACE_SHEETS = ['characters/hgss/ace-trainer', 'characters/hgss/ace-trainer-f'];
 
 /**
- * The charset a foe stands in. A hideout is a syndicate's, so its foes
- * wear the grunt's coat; everywhere else an ace trainer's, picked by the
- * foe's place in the floor's list so a floor keeps its coats. A kind
- * that wants its own coats can pick by `foe.label` here once it has them
+ * The seed key a floor was drawn from: its id is `${seedKey}:${floor}`,
+ * and the seed key is `${key}:${windowAt}`
+ */
+export function readFloorSeedKey(floorId: string): string {
+  return floorId.slice(0, floorId.lastIndexOf(':'));
+}
+
+/** The floor index a floor id names, its last part */
+function readFloorIndex(floorId: string): number {
+  return Number(floorId.slice(floorId.lastIndexOf(':') + 1));
+}
+
+/** The entrance key a floor was drawn under, the seed key without its window */
+function readFloorKey(floorId: string): string {
+  const seedKey = readFloorSeedKey(floorId);
+
+  return seedKey.slice(0, seedKey.lastIndexOf(':'));
+}
+
+/**
+ * The League tower's Champion or the floor's member in their own first
+ * sheet, read off the tower whose key drew the floor. Null for any
+ * other foe, or a key that names no tower
+ */
+function findTowerSheet(floor: Floor, foe: FloorFoe): string | null {
+  if (foe.label !== CHAMPION_LABEL && foe.label !== MEMBER_LABEL) {
+    return null;
+  }
+
+  const tower = findKeyTower(readFloorKey(floor.id));
+
+  if (tower == null) {
+    return null;
+  }
+  if (foe.label === CHAMPION_LABEL) {
+    return CHAMPION_CHARSETS[tower.champion][0] ?? null;
+  }
+
+  const member = getFloorMember(tower, readFloorIndex(floor.id));
+
+  return member == null ? null : (ELITE_MEMBER_CHARSETS[member][0] ?? null);
+}
+
+/**
+ * The charset a foe stands in, on the board and on the battle row
+ * alike. A hideout is a syndicate's, so its foes wear the grunt's coat.
+ * The League tower's members and Champion, and the Summit's legend and
+ * aces, wear their own, read off the floor's seed. Everyone else wears
+ * an ace trainer's, picked by the foe's place in the floor's list so a
+ * floor keeps its coats
  */
 export function getFoeSheet(kind: DungeonKind, floor: Floor, foe: FloorFoe): string {
   if (kind === DungeonKind.Hideout) {
     return npcSheet(Npc.RocketGrunt);
+  }
+  if (kind === DungeonKind.EliteFour) {
+    const own = findTowerSheet(floor, foe);
+
+    if (own != null) {
+      return own;
+    }
+  }
+  if (kind === DungeonKind.Summit) {
+    const seedKey = readFloorSeedKey(floor.id);
+
+    // The legend of the floor's window, and each ace in their own class's coat
+    if (foe.label === LEGEND_LABEL) {
+      return getLegendSheet(rollSummitLegend(seedKey));
+    }
+
+    const seed = `${seedKey}:${foe.id}`;
+
+    return getSummitAceSheet(drawSummitAce(seed), seed);
   }
   return ACE_SHEETS[floor.foes.indexOf(foe) % ACE_SHEETS.length] ?? ACE_SHEETS[0];
 }

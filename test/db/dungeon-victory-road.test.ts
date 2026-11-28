@@ -21,7 +21,7 @@ import getWorld, { WORLD_GENERATION } from '../../src/overworld/current';
 import { Depth } from '../../src/overworld/depth';
 import { dungeonAt } from '../../src/overworld/dungeon/entrances';
 import type { FloorFoe } from '../../src/overworld/dungeon/floor';
-import { findKeyTower } from '../../src/server/dungeon-elite-four';
+import findKeyTower from '../../src/overworld/dungeon/towers';
 import {
   clearDungeonRunAndReward,
   settleDungeonFight,

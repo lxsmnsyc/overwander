@@ -24,7 +24,7 @@ export const EMBLEM_VIEW = 24;
 export const EMBLEM_STROKE = 2;
 
 /** The icons by name: one per style, and the padlock a locked gate shows */
-export type EmblemIcon = 'league' | 'lair' | 'padlock';
+export type EmblemIcon = 'league' | 'lair' | 'summit' | 'padlock';
 
 /** Each icon's path data, in the 24 unit square */
 export const EMBLEM_PATHS: Record<EmblemIcon, readonly string[]> = {
@@ -36,6 +36,8 @@ export const EMBLEM_PATHS: Record<EmblemIcon, readonly string[]> = {
     'M3.75 12h5.25m6 0h5.25',
     'M14.25 12a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z',
   ],
+  // A mountain peak with a flag on its top, for the Summit. Proposed, awaiting the maintainer's approval
+  summit: ['M2.25 20.25 9 9.75l3.375 5.25 2.625-3.75 6.75 9H2.25Z', 'M9 9.75V3l4.5 1.875L9 6.75'],
   // The interface's own lock
   padlock: [
     'M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z',

@@ -28,6 +28,9 @@ import {
 } from '../../stop/levels';
 import { rollStopGold } from '../../stop/gold';
 import { ACE_TRAINER_LEVELS, TYPE_TRAINER_LEVELS } from '../../../data/overworld/trainers';
+import { ACE_CLASSES, TRAINER_CHARSETS } from '../../../data/overworld/trainers/classes';
+import { trainerNameIn } from '../../../data/overworld/trainers/names';
+import { getFoeSheet } from '../../../canvas/dungeon/look';
 import type { Floor, FloorFoe } from '../floor';
 
 /**
@@ -39,6 +42,28 @@ import type { Floor, FloorFoe } from '../floor';
 
 /** A foe on a run's floor, as a kind's roster is asked about it */
 export type DungeonFoe = FloorFoe;
+
+/** Who a foe is on the battle row: a name, and the sheet they stand in */
+export interface FoeFace {
+  name: string;
+  sprite: string;
+}
+
+/**
+ * An ace trainer on a floor: the sheet the board stands them in, and
+ * the name of the Ace class that wears it. Null for a sheet no Ace
+ * wears, so the battle row keeps the foe's label
+ */
+export function describeAceFoe(kind: DungeonKind, floor: Floor, foe: FloorFoe): FoeFace | null {
+  const sprite = getFoeSheet(kind, floor, foe);
+
+  for (const ace of ACE_CLASSES) {
+    if (TRAINER_CHARSETS[ace].includes(sprite)) {
+      return { name: trainerNameIn(ace, sprite), sprite };
+    }
+  }
+  return null;
+}
 
 /** How a foe's party is raised: its level band, its outfit, and whether it fields shadows */
 export interface FoeStaging {
@@ -138,6 +163,11 @@ const CHAMPION: FoeStaging = {
   shadow: false,
 };
 const LEGEND: FoeStaging = { levels: LEGEND_PARTY_LEVELS, outfit: LEGEND_OUTFIT, shadow: false };
+const SUMMIT_ACE: FoeStaging = {
+  levels: LEGEND_PARTY_LEVELS,
+  outfit: ACE_OUTFIT,
+  shadow: false,
+};
 const FRONTIER: FoeStaging = {
   levels: FRONTIER_PARTY_LEVELS,
   outfit: FRONTIER_OUTFIT,
@@ -166,8 +196,9 @@ export function stageDungeonFoe(kind: DungeonKind, tier: FoeTier, floor: number)
     }
     return tier === 'guard' && floor >= VICTORY_ROAD_FLOORS ? ELITE : ACE;
   }
+  // The Summit's aces are raised in the legend's band, so the climb is the legend's own height
   if (kind === DungeonKind.Summit) {
-    return tier === 'boss' ? LEGEND : ACE;
+    return tier === 'boss' ? LEGEND : SUMMIT_ACE;
   }
   if (kind === DungeonKind.Frontier) {
     return FRONTIER;

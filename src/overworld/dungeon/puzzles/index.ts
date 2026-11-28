@@ -99,6 +99,12 @@ export function hasPuzzle(theme: PuzzleTheme): boolean {
   return PUZZLES.has(theme);
 }
 
+/** Every registered theme, Plain included, lowest first */
+export function getPuzzleThemes(): PuzzleTheme[] {
+  loadThemes();
+  return [...PUZZLES.keys()].sort((one, two) => one - two);
+}
+
 /**
  * A breadth-first search over every state a room can be in, from its start to its exit,
  * through the theme's own `step`. `key` names a state; a search past `cap` states gives up.

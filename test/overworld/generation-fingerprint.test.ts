@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import registerGameData from '../../src/data/index';
+import type Landmark from '../../src/data/overworld/landmark';
+import { PLACED_LANDMARKS } from '../../src/data/overworld/landmark';
+import type Chunk from '../../src/overworld/chunk';
 import caveMouth from '../../src/overworld/cave';
 import { CHUNK_CELLS } from '../../src/overworld/grid';
 import pickStartPosition from '../../src/overworld/start';
@@ -34,6 +37,18 @@ const ORIGINS: [number, number][] = [
   [-2040, 2030],
 ];
 const SPAN = 8;
+
+/** A chunk's rolled landmarks, or its placed ones, by cell */
+function listLandmarks(chunk: Chunk, placed: boolean): [number, Landmark][] {
+  const cells: [number, Landmark][] = [];
+
+  for (const entry of chunk.getLandmarkCells()) {
+    if (PLACED_LANDMARKS.has(entry[1]) === placed) {
+      cells.push(entry);
+    }
+  }
+  return cells.sort((a, b) => a[0] - b[0]);
+}
 
 /** A region's town, its lots and its roads */
 function addTown(world: World, digest: Digest, regionX: number, regionY: number): void {
@@ -73,7 +88,8 @@ function fingerprint(world: World): string {
             climate.elevation.toFixed(6),
           );
         }
-        for (const [cell, landmark] of [...chunk.getLandmarkCells()].sort((a, b) => a[0] - b[0])) {
+        // Placed gates are pinned on their own, below, so this digest is the rolled world's
+        for (const [cell, landmark] of listLandmarks(chunk, false)) {
           digest.add('landmark', cell, landmark);
         }
         for (const [cell, decoration] of [...chunk.getDecorationCells()].sort(
@@ -108,6 +124,25 @@ function fingerprint(world: World): string {
   return digest.hex;
 }
 
+/**
+ * Where the placed gates stand over the same stretches. Kept apart from
+ * the rolled world's digest, so a new gate moves only this one
+ */
+function gateFingerprint(world: World): string {
+  const digest = new Digest();
+
+  for (const [originX, originY] of ORIGINS) {
+    for (let chunkY = originY; chunkY < originY + SPAN; chunkY++) {
+      for (let chunkX = originX; chunkX < originX + SPAN; chunkX++) {
+        for (const [cell, landmark] of listLandmarks(world.getChunk(chunkX, chunkY), true)) {
+          digest.add('gate', chunkX, chunkY, cell, landmark);
+        }
+      }
+    }
+  }
+  return digest.hex;
+}
+
 describe('generation fingerprint', () => {
   it('keeps the first generation exactly as it was', () => {
     // The first generation is pinned so nothing drifts in it by
@@ -130,5 +165,22 @@ describe('generation fingerprint', () => {
     // Moved with the first generation when the Champion lot left the towns
     expect(fingerprint(surface)).toBe('30d134d0');
     expect(fingerprint(surface.at(Depth.Cave))).toBe('96ff312a');
+  });
+
+  it('pins where the placed gates stand, apart from the rolled world', () => {
+    registerGameData();
+
+    // Moved on 2026-11-29 on purpose: the Summit's gates. A gate cell
+    // closes spawns, so wild spawns and phenomena in a gate's chunk may
+    // shift; every rolled landmark, scenery cell, town and start stays
+    for (const [generation, surface, cave] of [
+      [Generation.First, '3eb5c587', '811c9dc5'],
+      [Generation.Second, 'a38cd7c0', '811c9dc5'],
+    ] as const) {
+      const world = new World('fingerprint-seed', Depth.Surface, generation);
+
+      expect(gateFingerprint(world)).toBe(surface);
+      expect(gateFingerprint(world.at(Depth.Cave))).toBe(cave);
+    }
   });
 });

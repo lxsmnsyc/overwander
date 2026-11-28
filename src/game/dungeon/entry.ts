@@ -1,6 +1,14 @@
 import { readDungeonRun, readDungeonStart, readHallOfFame } from '../../auth/dungeon';
 import type { HallOfFameEntry } from '../../data/overworld/dungeon-elite-four';
-import { DungeonKind, type DungeonRef, type DungeonRunRecord } from '../../model/dungeon-record';
+import { rollSummitLegend } from '../../data/overworld/dungeon-summit';
+import type { Legend } from '../../data/overworld/experts';
+import {
+  DungeonKind,
+  type DungeonRef,
+  type DungeonRunRecord,
+  getSeedKey,
+  getSharedWindow,
+} from '../../model/dungeon-record';
 
 /**
  * What an entrance offers the player who walks up to it: their run to
@@ -20,6 +28,29 @@ export interface DungeonEntry {
    * entrance offers floor 1 beside it. Left out at gates that start at 0
    */
   start?: number;
+}
+
+/** Whether an entrance is a Summit's, which opens only to a Champion */
+export function isSummitEntry(entry: DungeonEntry): boolean {
+  return entry.ref.kind === DungeonKind.Summit;
+}
+
+/**
+ * Who waits at the top of a Summit: the legend of the open run's
+ * window, or of the window open now for a fresh climb. Null at any
+ * other gate
+ */
+export function findSummitSeat(entry: DungeonEntry, now: number): Legend | null {
+  if (!isSummitEntry(entry)) {
+    return null;
+  }
+
+  const seedKey =
+    entry.run?.status === 'active'
+      ? entry.run.seedKey
+      : getSeedKey({ ...entry.ref, windowAt: getSharedWindow(now) });
+
+  return rollSummitLegend(seedKey);
 }
 
 /** The Hall of Fame at a League gate. A failed read lists nobody rather than barring the door */

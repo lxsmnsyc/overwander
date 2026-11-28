@@ -259,6 +259,8 @@ export async function startDungeonFight(
 
   const snapshot = readEntranceSnapshot(run);
   const staging = stageDungeonFoe(run.ref.kind, foe.tier, run.floor);
+  // The name and sheet the battle row keeps, so the fight reads back as who it was against
+  const face = spec.describeFoe?.(run, foe, getRunFloor(run)) ?? null;
   const roster = spec.roster(run, foe);
 
   if (roster.length === 0) {
@@ -345,7 +347,7 @@ export async function startDungeonFight(
                            rules, opponent, opponent_sprite)
       values (${battleId}, null, ${foeParty[0].species}, ${BattleOutcome.Unfinished}, ${now},
               ${snapshot.biomeAt(run.ref.cell)}, ${Weather.Clear}, ${NPC_BATTLE_LIMITS},
-              ${rules}, ${foe.label}, '')
+              ${rules}, ${face?.name ?? foe.label}, ${face?.sprite ?? ''})
     `;
     await transaction`
       insert into battle_teams ${transaction(teams, 'battle_id', 'position', 'snapshot_id', 'player')}

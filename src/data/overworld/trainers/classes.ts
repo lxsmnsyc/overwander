@@ -165,6 +165,15 @@ for (const [file, classes, text] of REGION_FILES) {
 // Filed by region, numbered across them: the number is the order
 TRAINER_CLASSES.sort((one, two) => one - two);
 
+/** The Aces in their numbered order, so a seed drawing one always picks the same */
+export const ACE_CLASSES: TrainerClass[] = [];
+
+for (const trainer of TRAINER_CLASSES) {
+  if (ACE_TRAINERS.has(trainer)) {
+    ACE_CLASSES.push(trainer);
+  }
+}
+
 // Every class the enum has is written down, so none stands nameless,
 // bare or dressed in nothing
 for (const [name, trainer] of Object.entries(TRAINER_IDS)) {

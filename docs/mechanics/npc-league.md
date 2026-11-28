@@ -56,10 +56,35 @@ case, and shows locked to anybody else.
 - **The Hall of Fame.** The gate's entrance window lists who has cleared the
   tower this window, first clear first.
 
-## The legends
+## The Summit
 
-The legends no longer take the Champion's seat. They move to the **Summit**, a
-dungeon of their own, which comes in a later part of the League story.
+The legends no longer take the Champion's seat. They are fought at the
+**Summit**, a dungeon of their own.
+
+- **The gate.** A Summit is a gate out in the country, about as rare as a
+  Battle Frontier facility: roughly one chunk in seventy holds one. None stands
+  underground. The gate shows a peak with a flag in a slate-blue trim.
+- **The lock.** A Summit opens only to a player who holds any region's
+  Champion title. To anybody else it shows locked, and the entrance says "Only
+  a Champion may climb."
+- **The seated legend.** Each Summit seats one legend per three-hour window,
+  rolled from the gate and the window. The entrance window names who waits at
+  the top before the player picks a party. A run keeps the legend of the window
+  it opened in.
+- **The climb.** One run of five floors. Floors 1 to 4 are puzzle floors, each
+  with a different theme, drawn from every theme the game has, so no theme
+  comes twice in a run. While fewer than four themes exist, the floor left over
+  has plain rooms. Two ace trainers stand in each floor's rooms and one on its
+  stairs, raised at the legend's own level. The floors hold no stash, and each
+  side branch ends in a trainer. Floor 5 is one room with the legend alone,
+  fielding their own six.
+- **The run rules.** The party is locked at the gate, only the player's own
+  medicine heals it, and a lost fight ends the run. The next climb starts at
+  floor 1. A Summit is cleared once per window.
+- **The pay.** Each ace pays 25,000 to 60,000, once per Summit and window. The
+  legend pays 250,000 to 500,000 once per window, and their mark. The mark is
+  granted once per account. A later clear of the same legend counts a win on
+  the shelf. Any legend's mark counts toward the Legend Breaker title.
 
 ## The Battle Frontier
 

@@ -9,12 +9,15 @@ import {
   createChampionParty,
   createMemberParty,
   createTrainerParty,
-  findLotLeague,
   getFloorMember,
-  getTowerLeague,
 } from '../data/overworld/dungeon-elite-four';
-import { CHAMPION_TITLES, ELITE_MEMBER_HONORS } from '../data/overworld/experts';
-import Landmark from '../data/overworld/landmark';
+import {
+  CHAMPION_NAMES,
+  CHAMPION_TITLES,
+  ELITE_MEMBER_HONORS,
+  ELITE_MEMBER_NAMES,
+} from '../data/overworld/experts';
+import { getFoeSheet } from '../canvas/dungeon/look';
 import {
   DungeonKind,
   type DungeonRunRecord,
@@ -23,8 +26,15 @@ import {
 } from '../model/dungeon-record';
 import { Foe, Metric } from '../model/quest-record';
 import type { Spawn } from '../overworld/chunk-snapshot';
-import getWorld, { WORLD_GENERATION } from '../overworld/current';
-import { type DungeonFoe, getFightPayKey } from '../overworld/dungeon/fights';
+import { WORLD_GENERATION } from '../overworld/current';
+import {
+  type DungeonFoe,
+  type FoeFace,
+  describeAceFoe,
+  getFightPayKey,
+} from '../overworld/dungeon/fights';
+import type { Floor } from '../overworld/dungeon/floor';
+import findKeyTower from '../overworld/dungeon/towers';
 import { type Tx, getSql } from './db';
 import { registerDungeonKind, registerDungeonLock, registerDungeonStart } from './dungeon-registry';
 import { readTowerStartFloor, recordVictoryRoad } from './dungeon-victory-road';
@@ -43,22 +53,6 @@ import { asNumber, asString } from './read';
  * in the `Foe.EliteFour` and `Foe.Champion` quest counters as the old
  * single fights did.
  */
-
-/** Which league's tower stands at an entrance key, or null for a key that names none */
-export function findKeyTower(key: string): TowerLeague | null {
-  const parts = readDungeonKey(key);
-
-  if (parts?.kind !== DungeonKind.EliteFour) {
-    return null;
-  }
-
-  const chunk = getWorld(parts.depth).getChunk(parts.chunkX, parts.chunkY);
-
-  if (chunk.getLandmarkCells().get(parts.cell) !== Landmark.EliteFour) {
-    return null;
-  }
-  return getTowerLeague(findLotLeague(chunk.seed, chunk.biome, parts.cell));
-}
 
 /** The tower a run climbs. A stored run was opened at a checked gate, so this throws only for a row written by hand */
 function readRunTower(run: DungeonRunRecord): TowerLeague {
@@ -85,6 +79,30 @@ function listTowerRoster(run: DungeonRunRecord, foe: DungeonFoe): Spawn[] {
   return foe.label === MEMBER_LABEL
     ? createMemberParty(member, seed)
     : createTrainerParty(member, seed);
+}
+
+/**
+ * Who a tower foe is on the battle row: the Champion or the floor's
+ * member by name, and any other foe an ace. The sheet is the board's
+ * own (`getFoeSheet`), so the floor and the record show the same person
+ */
+function describeTowerFoe(run: DungeonRunRecord, foe: DungeonFoe, floor: Floor): FoeFace | null {
+  const tower = readRunTower(run);
+  const member = getFloorMember(tower, run.floor);
+
+  if (foe.label === CHAMPION_LABEL) {
+    return {
+      name: CHAMPION_NAMES[tower.champion],
+      sprite: getFoeSheet(DungeonKind.EliteFour, floor, foe),
+    };
+  }
+  if (foe.label === MEMBER_LABEL && member != null) {
+    return {
+      name: ELITE_MEMBER_NAMES[member],
+      sprite: getFoeSheet(DungeonKind.EliteFour, floor, foe),
+    };
+  }
+  return describeAceFoe(DungeonKind.EliteFour, floor, foe);
 }
 
 /**
@@ -234,6 +252,7 @@ export async function readHallOfFame(key: string, now: number): Promise<HallOfFa
 export default function registerEliteFour(): void {
   registerDungeonKind(DungeonKind.EliteFour, {
     roster: listTowerRoster,
+    describeFoe: describeTowerFoe,
     onFoeWon: payMemberMark,
     onClimbed: recordVictoryRoad,
     onCleared: payChampionTitle,

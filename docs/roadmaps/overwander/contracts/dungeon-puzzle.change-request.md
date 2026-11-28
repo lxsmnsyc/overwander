@@ -141,3 +141,29 @@ The floor rule from the dungeon-gimmicks review (puzzle doorways apart, a redraw
 ## Decision
 
 Accepted, 2026-11-28: dungeon-victory-road adds `VICTORY_ROAD_THEMES` to `src/data/overworld/dungeon-floors.ts` (added to its brief). The shared search stays at `src/overworld/dungeon/grid-search.ts`; dungeon-gimmicks-floor imports it from there. No contract change.
+
+# Change request: dungeon-puzzle v3 to v4
+
+From dungeon-summit, 2026-11-29. Status: open.
+
+## Problem
+
+The Summit draws its four floor themes from every registered theme. The registry answers `hasPuzzle(theme)` for one theme at a time but cannot list what it holds, so a caller would have to keep its own list of theme numbers.
+
+## Change
+
+```ts
+// src/overworld/dungeon/puzzles/index.ts
+getPuzzleThemes(): PuzzleTheme[] // every registered theme, Plain included, lowest first
+```
+
+- It loads the theme files as the other calls do, so a theme joins the list as its file lands.
+- `drawSummitThemes(seedKey, getPuzzleThemes())` in `src/data/overworld/dungeon-summit.ts` leaves Plain out and shuffles the rest.
+
+## Affected nodes
+
+dungeon-summit. Any kind that draws from every theme.
+
+## Contract tests
+
+`test/overworld/dungeon/summit/plan.test.ts`: the list holds Plain and Victory Road's three, each answers `hasPuzzle`, and it is sorted.

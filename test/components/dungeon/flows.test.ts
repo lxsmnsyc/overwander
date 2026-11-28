@@ -3,7 +3,13 @@ import type * as LocaleModule from '../../../src/i18n/locale';
 import type { DungeonEntry } from '../../../src/game/dungeon/entry';
 import { createFloorWalk } from '../../../src/game/dungeon/rules';
 import type { DungeonStore, DungeonWalk } from '../../../src/game/dungeon/store';
-import { DungeonKind, type DungeonRunRecord } from '../../../src/model/dungeon-record';
+import { rollSummitLegend } from '../../../src/data/overworld/dungeon-summit';
+import { LEGEND_NAMES } from '../../../src/data/overworld/experts';
+import {
+  DUNGEON_WINDOW,
+  DungeonKind,
+  type DungeonRunRecord,
+} from '../../../src/model/dungeon-record';
 import type { ActionForm } from '../../../src/components/forms/form';
 import {
   type AskForm,
@@ -20,7 +26,9 @@ import {
   DungeonStairsForm,
   type EntryInput,
   describeEntry,
+  describeRefusal,
   nameResult,
+  nameSummitSeat,
   readTally,
 } from '../../../src/components/overworld/dungeon/forms';
 import { countFoesLeft, describeHud } from '../../../src/components/overworld/dungeon/hud-text';
@@ -352,6 +360,41 @@ describe('the HUD', () => {
       '1かいから はじめる',
       'Empezar en el rellano',
       'Empezar desde la planta 1',
+    ]);
+  });
+
+  it('says who waits at a Summit and who may climb it, in English, Japanese and Spanish', () => {
+    const summit: DungeonEntry = {
+      ref: { ...REF, kind: DungeonKind.Summit },
+      run: null,
+      state: 'open',
+    };
+    const lair: DungeonEntry = { ref: REF, run: null, state: 'open' };
+    const now = 5 * DUNGEON_WINDOW;
+    const legend = LEGEND_NAMES[rollSummitLegend(`${REF.key}:${now}`)];
+
+    expect(nameSummitSeat(lair, now)).toBeNull();
+    expect(nameSummitSeat(summit, now)).toBe(legend);
+    // An open run reads its own window's seat, whatever the clock says
+    expect(
+      nameSummitSeat({ ...summit, run: createRun({ seedKey: `${REF.key}:0` }) }, now),
+    ).toBe(LEGEND_NAMES[rollSummitLegend(`${REF.key}:0`)]);
+    expect(describeRefusal(lair, 'barred')).toBe(sayDungeon('entry_barred'));
+    expect(describeRefusal(summit, null)).toBeNull();
+
+    const lines: string[] = [];
+
+    for (const locale of ['en', 'ja', 'es']) {
+      active.locale = locale;
+      lines.push(describeRefusal(summit, 'barred') ?? '', sayDungeon('summit_seat', { name: 'N' }));
+    }
+    expect(lines).toEqual([
+      'Only a Champion may climb.',
+      'N waits at the top this window.',
+      'チャンピオンだけが のぼれる。',
+      'この じかんたいは Nが いただきで まっている。',
+      'Solo un Campeón puede subir.',
+      'N espera en la cima en este turno.',
     ]);
   });
 });

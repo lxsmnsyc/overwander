@@ -272,3 +272,39 @@ dungeon-victory-road. Any later kind may register `onClimbed`, or a start floor 
 ## Contract tests
 
 `test/db/dungeon-victory-road.test.ts`: the road is written by the climb and not by the stairs win, `'start'` opens at floor 1 for a road holder, and `readDungeonStart` answers 0 then the landing.
+
+# Change request: dungeon-run v9 to v10
+
+From dungeon-summit, 2026-11-29. Status: open.
+
+## Problem
+
+A dungeon fight's battle row writes `opponent = foe.label` and an empty `opponent_sprite`. A fight read back later shows `legend` or `champion` where the old single fights showed the person's name and sheet.
+
+## Change
+
+```ts
+// src/overworld/dungeon/fights/index.ts (pure)
+export interface FoeFace { name: string; sprite: string }
+describeAceFoe(kind: DungeonKind, floor: Floor, foe: FloorFoe): FoeFace // the board's sheet, named for the Ace class that wears it
+
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec {
+  // ...
+  /** Who the foe is on the battle row. Left out or null: the label and no sheet, as before */
+  describeFoe?(run: DungeonRunRecord, foe: DungeonFoe, floor: Floor): FoeFace | null;
+}
+```
+
+- `startDungeonFight` asks `describeFoe` with the run's floor and writes `opponent = face.name` and `opponent_sprite = face.sprite`. Without a face, the row is written as before.
+- The Summit answers the window's legend (`LEGEND_NAMES`, their first sheet) and an ace for every other foe.
+- The League tower answers the Champion and the floor's member by name in their first sheet, and an ace for every other foe.
+- The board still stands the tower's members and Champion in an ace's sheet (`getFoeSheet`). Only the battle row names them.
+
+## Affected nodes
+
+dungeon-summit and dungeon-elite-four (registered here). Later kinds may register their own.
+
+## Contract tests
+
+`test/db/dungeon-summit.test.ts` ("keeps who each fight was against on the battle row") and `test/db/dungeon-elite-four.test.ts` ("keeps the member's name and sheet on the battle row").

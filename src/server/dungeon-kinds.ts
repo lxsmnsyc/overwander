@@ -1,5 +1,6 @@
 import 'server-only';
 import registerEliteFour from './dungeon-elite-four';
+import registerSummit from './dungeon-summit';
 
 /**
  * Every dungeon kind's server registrations: rosters and hooks, lock
@@ -21,4 +22,5 @@ export default function loadDungeonKinds(): void {
   }
   loaded = true;
   registerEliteFour();
+  registerSummit();
 }

@@ -3,7 +3,8 @@ import type Awards from '../data/ids/awards';
 import type { FrontierRule } from '../data/overworld/experts';
 import type { DungeonGate, DungeonKind, DungeonRunRecord } from '../model/dungeon-record';
 import type { Spawn } from '../overworld/chunk-snapshot';
-import type { DungeonFoe } from '../overworld/dungeon/fights';
+import type { DungeonFoe, FoeFace } from '../overworld/dungeon/fights';
+import type { Floor } from '../overworld/dungeon/floor';
 import type { Sql, Tx } from './db';
 
 /**
@@ -40,6 +41,12 @@ export interface DungeonKindSpec {
    * the climb
    */
   onClimbed?: (run: DungeonRunRecord, transaction: Tx) => Promise<void>;
+  /**
+   * Who the foe is, in a name and a sheet, for the battle row: what a
+   * fight read back later calls the opponent and shows them as. Left
+   * out, or answering null, the row keeps the foe's label and no sheet
+   */
+  describeFoe?: (run: DungeonRunRecord, foe: DungeonFoe, floor: Floor) => FoeFace | null;
 }
 
 const KINDS = new Map<DungeonKind, DungeonKindSpec>();

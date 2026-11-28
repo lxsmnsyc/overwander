@@ -2,7 +2,7 @@
 
 - From node: dungeon-runs
 - Status: accepted
-- Decision: accepted on 2026-11-28 after two review rounds; folded into v2. Whether a turning window should end a live run mid-climb is open for the maintainer.
+- Decision: accepted on 2026-11-28 after two review rounds; folded into v2. The maintainer decided on 2026-11-28 that a turning window does not end a live run (contract v3).
 
 ## Problem
 

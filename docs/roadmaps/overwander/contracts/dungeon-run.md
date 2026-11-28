@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 2
+version: 3
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -118,12 +118,13 @@ registerDungeonEntrance(kind: DungeonKind, resolve: (chunk: Chunk, cell: number,
 ## Behavior
 
 - A run is keyed by (player, `ref.key`, window). One active run per player and per key, and one per gate (a partial unique index; a second answers `'busy'`). A failed run may be reopened in the same window from floor 0; a cleared run refuses `open` until the window turns.
+- A run keeps the window it opened in until it is cleared, failed, left or idle past `RUN_IDLE_LIMIT`: the window turning over never ends it. Its floors, stashes and purses stay keyed by its own window.
 - The window is `floor(now / DUNGEON_WINDOW) * DUNGEON_WINDOW` on the server's UTC clock (`getSharedWindow`), always 0 for the Endless Stair. The caller's `windowAt` never crosses the wire; the returned run carries the server's window.
 - Opening locks the party through `caught.dungeon_run`, set in the open's transaction and cleared when the run fails, clears, is left or is swept. `locked_at` stays the battles'. `isCatchLocked` answers true for either, so every writer that refuses a fighting catch (candy, Nurse Joy, items, box moves, trades, evolution) refuses a catch in a run. HP, status and fainting stay on the catch rows between fights.
 - The player's own medicine heals a run-locked catch: `useHealingItem` refuses only a catch in a live battle (`isCatchFighting`). Nurse Joy, candy, items and evolution still refuse it.
 - An unknown run id, or another player's, throws the `not-yours` refusal from every call. `'refused'` means the caller's own run cannot make that move. `openDungeonRun` throws `invalid` for a malformed key, a bad party (0, more than 6, a repeat, an egg or guarded pokemon, nobody standing) or a partner off the Companion Trail; `not-yours` for a catch the player does not own; and answers `'locked'` for a catch in a battle, another run, or a raid or duel lobby.
 - `advanceDungeonRun` climbs when the floor has stairs and every `guard` on it is beaten (no guard: climbs freely). `clearDungeonRun` needs a floor with no stairs, at least one `boss`, and every boss beaten. A kind with no `registerDungeonFloors` entry climbs plain floors with one guard each and no boss.
-- Losing any fight calls `failDungeonRun`. Failing and leaving release the lock. The sweep ends runs idle past `RUN_IDLE_LIMIT` and runs from past windows with status `'left'`. It runs throttled to once per 5 minutes from `writeSnapshotWindow`, not awaited and never failing the player's write, and on the player's own runs before each open. A walked-away party stays locked until one of those runs.
+- Losing any fight calls `failDungeonRun`. Failing and leaving release the lock. The sweep ends runs idle past `RUN_IDLE_LIMIT` with status `'left'`. It runs throttled to once per 5 minutes from `writeSnapshotWindow`, not awaited and never failing the player's write, and on the player's own runs before each open. A walked-away party stays locked until one of those runs.
 - The server derives the floor from `seedKey` with the dungeon-floor generator to check a claim: a stash exists, a stairs guard exists, a foe id is on this floor. The browser plays puzzles and the server never checks them.
 - A stash pays once per (entrance, window, stash id): the marker `${seedKey}:${stash.id}` in `dungeon_paid`, with the kind's `stash()` roll and the bag grant in the marker's transaction.
 - A fight pays once per (`ref.key`, window, floor, room, player) through `grantGold(uid, amount, 'dungeon-reward')`. The Endless Stair pays only `'stair-milestone'`.
@@ -143,3 +144,4 @@ registerDungeonEntrance(kind: DungeonKind, resolve: (chunk: Chunk, cell: number,
 
 - v1: initial draft, written during refinement. dungeon-runs may adjust field names before it freezes.
 - v2 (2026-11-28): frozen by dungeon-runs. Lock through `caught.dungeon_run`; server-side window, gate-only input; `updatedAt`, `beaten`, prize types; `registerDungeonFloors`, `markDungeonFoeBeaten`; `not-yours` from every call; medicine allowed during a run. See [the change request](dungeon-run.change-request.md).
+- v3 (2026-11-28): a run outlives its window (maintainer's decision); the sweep ends idle runs only. Built by dungeon-run-window.

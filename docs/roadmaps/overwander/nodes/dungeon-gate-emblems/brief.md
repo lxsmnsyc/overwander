@@ -26,7 +26,7 @@ depends_on:
 
 ## Goal
 
-The pixel-art emblems of the League gate, the Hall of Fame and the legendary lair, each in its normal, grey (cleared) form, drawn by a script and registered with its style. The mockup's emoji are stand-ins. The padlock for the locked state belongs to the model node.
+The pixel-art emblems of the League gate, the Hall of Fame and the legendary lair, each in its normal, grey (cleared) form, drawn by a script and registered with its style. The mockup's emoji are stand-ins. The padlock for the locked state is drawn here too, replacing the model node's code-drawn placeholder (the maintainer found the placeholder symbols hard to read, 2026-11-28).
 
 ## Context
 

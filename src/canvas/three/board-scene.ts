@@ -24,6 +24,8 @@ import { TERRAIN_TILE, type TerrainTiles } from '../overworld/terrain-tiles';
 import type { CellLook } from '../overworld/terrain-cell';
 import terrainCell from '../overworld/terrain-cell';
 import SceneMarks from './scene-marks';
+import createGateMeshes, { type GateMeshes, type ScenePlacedGate } from './gate-mesh';
+import type { GateState, GateStyle } from '../gate/registry';
 
 /**
  * The board as a scene with a depth buffer.
@@ -120,6 +122,15 @@ export interface SceneSpot {
   y: number;
 }
 
+/** A dungeon gate standing on the board: where, and which gate in which state */
+export interface SceneGate {
+  spot: SceneSpot;
+  style: GateStyle;
+  state: GateState;
+  /** How solid it is drawn, below 1 while it stands between the camera and the player */
+  alpha: number;
+}
+
 export interface BoardScene {
   /**
    * Build the country from the look of it, around a world origin.
@@ -167,6 +178,14 @@ export interface BoardScene {
    * it. `spread` is how far the mark reaches past that spot, in cells
    */
   depthAt: (spot: SceneSpot, spread?: number) => number;
+  /**
+   * The dungeon gates standing on the board this frame, each at a spot
+   * written the way `depthAt` reads one. Read after `look` and `light`,
+   * since a gate faces the camera and stands in the light at its cell.
+   * Answers whether a beam is pulsing, so the caller redraws when the
+   * pulse steps
+   */
+  gates: (gates: readonly SceneGate[], clock: number) => boolean;
   draw: () => void;
   dispose: () => void;
 }
@@ -479,7 +498,17 @@ export default function createBoardScene(
   /** Whether the country is carrying light of its own, so white is written back only once */
   let shaded = false;
 
+  /** The light last handed over, for the gates to stand in */
+  let lightAt: ((x: number, z: number) => Colour) | null = null;
+
+  /** Where the camera is turned to, for the gates to face it */
+  let turned = 0;
+
+  /** The gates, built the first time a board has one */
+  let gateMeshes: GateMeshes | null = null;
+
   const light = (at: ((x: number, z: number) => Colour) | null): void => {
+    lightAt = at;
     if (at == null) {
       if (!shaded) {
         return;
@@ -537,6 +566,7 @@ export default function createBoardScene(
     marks,
     look: (yaw, screen, picture, ratio, shift): void => {
       lean = ((boardView().mode === '2d' ? FLAT_PITCH : PITCH) * Math.PI) / 180;
+      turned = yaw;
       rise = Math.cos(lean);
       away = Math.sin(lean);
       clip = boardClipMatrix(yaw, screen, picture);
@@ -565,11 +595,36 @@ export default function createBoardScene(
         spot.y + spread * away,
         spot.z + extra - cells / 2 + 0.5 + spread * rise,
       ),
+    gates: (gates, clock): boolean => {
+      if (gates.length === 0 && gateMeshes == null) {
+        return false;
+      }
+      gateMeshes ??= createGateMeshes(scene);
+
+      // Written where a mark on the same spot is, and lit as the ground under it is
+      const standing: ScenePlacedGate[] = [];
+
+      for (const gate of gates) {
+        const { spot } = gate;
+
+        standing.push({
+          x: spot.x + extra - cells / 2 + 0.5,
+          y: spot.y,
+          z: spot.z + extra - cells / 2 + 0.5,
+          style: gate.style,
+          state: gate.state,
+          light: lightAt?.(spot.x + 0.5, spot.z + 0.5) ?? null,
+          alpha: gate.alpha,
+        });
+      }
+      return gateMeshes.place(standing, { yaw: turned, lean }, clock);
+    },
     draw: (): void => {
       marks.end();
       renderer.render(scene, camera);
     },
     dispose: (): void => {
+      gateMeshes?.dispose();
       marks.dispose();
       country.geometry.dispose();
       rock.dispose();

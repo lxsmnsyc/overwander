@@ -6,6 +6,7 @@ import {
   BOARD_CENTER,
   BOARD_SPAN,
   type BoardCell,
+  CELL_LIFT,
   type ProjectedPoint,
   TERRACE_LIFT,
   TURN_DEAD_ZONE,
@@ -57,10 +58,13 @@ import drawTileQuad, { grownQuad } from '../../../canvas/overworld/tile-quad';
 import loadTerrainTiles, { type TerrainTiles } from '../../../canvas/overworld/terrain-tiles';
 import createBoardScene, {
   type BoardScene,
+  type SceneGate,
   type SceneSpot,
   hazeAt,
 } from '../../../canvas/three/board-scene';
 import terrainCell from '../../../canvas/overworld/terrain-cell';
+import type { BoardGate } from '../../../canvas/gate/registry';
+import { GATE_REACH, GATE_SPAN, getBeamPulse } from '../../../canvas/gate/parts';
 import QuadBatch, { type Painter } from '../../../canvas/gl/quad-batch';
 import Bakery, { type Baked } from '../../../canvas/bakery';
 import {
@@ -112,6 +116,7 @@ import {
   CLOCK_STEP,
   COLORS,
   DRAW_PACE,
+  type DrawnBox,
   GOAL_PULSE,
   HERALD_ALPHA,
   HERALD_ARC_POINTS,
@@ -347,6 +352,11 @@ export interface ChunkCanvasProps {
    */
   beacons?: Map<number, RaidBeacon>;
   /**
+   * The dungeon gates standing on the board, by cell: which gate, and in
+   * which state. Drawn only where the board has a scene
+   */
+  gates?: Map<number, BoardGate>;
+  /**
    * The chunk's scenery by cell. It is drawn and nothing else: a tree
    * cannot be pressed, and standing on one does nothing
    */
@@ -480,10 +490,11 @@ const enum Standing {
   Plant = 3,
   Person = 4,
   Spawn = 5,
+  Gate = 6,
 }
 
 /** How many of those there are, which is what spaces the keys out */
-const STANDINGS = 6;
+const STANDINGS = 7;
 
 /** The player's settings the board is drawn by */
 export interface ChunkViewSettings {
@@ -1229,8 +1240,17 @@ export default function createChunkView(
     decorations: Map<number, Decoration>;
     spawns: Map<number, SpawnCoat>;
     phenomena: Map<number, Phenomenon>;
+    gates: Map<number, BoardGate> | undefined;
     order: number[];
   } | null = null;
+
+  /**
+   * Whether the last picture had a gate's beam pulsing, and the pulse it
+   * was drawn at. The beam steps on the sprite clock, so the board is
+   * redrawn when the step changes rather than every frame
+   */
+  let gatesPulsing = false;
+  let pulseDrawn = 0;
 
   /** How many cells the scene reaches past the board on each side: only the full board reaches further */
   const edgeExtra = (): number => (settings().boardEdge === 'full' ? FULL_BOARD_EXTRA : 0);
@@ -3454,7 +3474,7 @@ export default function createChunkView(
      * be in front of them, and only what covers a real part of them
      * is in the way — a sprite clipping their elbow is not
      */
-    const veil = (index: number, kind: Standing, quad: SpriteQuad | null): number => {
+    const veil = (index: number, kind: Standing, quad: DrawnBox | null): number => {
       const key = index * STANDINGS + kind;
       const held = veils.get(key) ?? 1;
       const hiding =
@@ -3594,7 +3614,8 @@ export default function createChunkView(
       standOrder.landmarks !== props.landmarks ||
       standOrder.decorations !== props.decorations ||
       standOrder.spawns !== props.spawns ||
-      standOrder.phenomena !== props.phenomena
+      standOrder.phenomena !== props.phenomena ||
+      standOrder.gates !== props.gates
     ) {
       const blocked: number[] = [];
 
@@ -3620,6 +3641,7 @@ export default function createChunkView(
         ...roamers.keys(),
         ...props.phenomena.keys(),
         ...crowdOn.keys(),
+        ...(props.gates?.keys() ?? []),
       ]) {
         if (reachOf(boardCellOf(index)) <= VIEW_RADIUS) {
           occupied.push(index);
@@ -3636,6 +3658,7 @@ export default function createChunkView(
         decorations: props.decorations,
         spawns: props.spawns,
         phenomena: props.phenomena,
+        gates: props.gates,
         order: depthOrder(occupied, yaw()),
       };
     }
@@ -3657,10 +3680,34 @@ export default function createChunkView(
       });
     };
 
+    /** How solid each gate is drawn this frame, by cell */
+    const gateFades = new Map<number, number>();
+
     for (const index of standOrder.order) {
       const cell = boardCellOf(index);
       const middle = at(groundPoint(index));
       const drawnAt = shifted(cell);
+
+      // A gate is drawn by the scene, but it gives way to the player like
+      // anything else standing in front of them: its box is as wide as its
+      // emblem whichever way the camera is turned, from its foot to the
+      // emblem's top
+      if (props.gates?.has(index) === true) {
+        const lift = flat ? 0 : props.ground.level(cell.x, cell.y) * TERRACE_LIFT;
+        const top = at(projectBoardCell(drawnAt, yaw(), lift + GATE_REACH * CELL_LIFT));
+        const width = CELL * middle.scale * magnify * Math.max(1, GATE_SPAN);
+        const upper = Math.min(top.y, middle.y - width / 2);
+
+        gateFades.set(
+          index,
+          veil(index, Standing.Gate, {
+            left: middle.x - width / 2,
+            top: upper,
+            width,
+            height: middle.y + width / 4 - upper,
+          }),
+        );
+      }
 
       // What stands in the haze fades in the same steps as the ground under it
       marks?.carry(0, 0, hazy ? 1 - hazeAt(reachOf(drawnAt)) : 1);
@@ -4061,6 +4108,25 @@ export default function createChunkView(
 
     pickable = picks;
 
+    // The dungeon gates, stood where the ground is drawn and at its height
+    if (show != null) {
+      const standing: SceneGate[] = [];
+
+      for (const [index, gate] of props.gates ?? []) {
+        const square = boardCellOf(index);
+        const spot = shifted(square);
+
+        standing.push({
+          spot: { x: spot.x, z: spot.y, y: liftOf(square) * BOARD_SPAN },
+          style: gate.style,
+          state: gate.state,
+          alpha: gateFades.get(index) ?? 1,
+        });
+      }
+      gatesPulsing = show.gates(standing, clock);
+      pulseDrawn = getBeamPulse(clock);
+    }
+
     if (announced) {
       props.onShiny?.();
     }
@@ -4278,6 +4344,10 @@ export default function createChunkView(
       if (shown.plant.frameAt(clock, shown.phase) !== shown.frame) {
         dirty = true;
       }
+    }
+    // A gate's beam on its next step
+    if (gatesPulsing && getBeamPulse(clock) !== pulseDrawn) {
+      dirty = true;
     }
 
     // And the climb, at the same pace: a step onto a terrace is one

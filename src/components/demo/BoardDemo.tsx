@@ -31,6 +31,8 @@ import Landmark from '../../data/overworld/landmark';
 import ChunkSnapshot from '../../overworld/chunk-snapshot';
 import { isGigantamaxBoss } from '../../overworld/raid';
 import { RaidBeacon } from '../../canvas/overworld/beacon';
+import { type BoardGate, GateState, getGateStyles } from '../../canvas/gate/registry';
+import registerDemoGateStyles from '../../canvas/gate/demo-styles';
 
 /**
  * The board on its own, at whatever shape of screen you like.
@@ -153,6 +155,51 @@ function stepped(world: World, x: number, y: number): boolean {
     levelAt(world, x, y - STEP_REACH) !== here ||
     levelAt(world, x, y + STEP_REACH) !== here
   );
+}
+
+/** The cells the hand-placed gates take, from the spot they are placed at: three across, rows going north */
+function gateCells(anchor: [number, number], rows: number): [number, number][] {
+  const cells: [number, number][] = [];
+
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < 3; column += 1) {
+      cells.push([anchor[0] + (column - 1) * 2, anchor[1] - 2 - row * 2]);
+    }
+  }
+  return cells;
+}
+
+/**
+ * The nearest spot to stand at where every gate cell, and the ring round
+ * each, is open dry ground on one level, since a gate stands on a flat cell
+ */
+function findGateSpot(world: World, from: [number, number], rows: number): [number, number] {
+  for (let reach = 0; reach <= 24; reach += 1) {
+    for (let dy = -reach; dy <= reach; dy += 1) {
+      for (let dx = -reach; dx <= reach; dx += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== reach) {
+          continue;
+        }
+        const anchor: [number, number] = [from[0] + dx, from[1] + dy];
+        const level = levelAt(world, anchor[0], anchor[1]);
+        let flat = true;
+
+        for (const [x, y] of [anchor, ...gateCells(anchor, rows)]) {
+          for (let oy = -1; oy <= 1 && flat; oy += 1) {
+            for (let ox = -1; ox <= 1 && flat; ox += 1) {
+              flat =
+                levelAt(world, x + ox, y + oy) === level &&
+                readGround(world, x + ox, y + oy).role === 'ground';
+            }
+          }
+        }
+        if (flat) {
+          return anchor;
+        }
+      }
+    }
+  }
+  return from;
 }
 
 /**
@@ -593,6 +640,39 @@ export default function BoardDemo(): JSX.Element {
 
     return landmarksOver(world(), originX, originY, readAt());
   });
+  /**
+   * Where the hand-placed gates stand, or null for none: every registered
+   * style down, its three states across, two cells apart and north of the
+   * spot the player stood on when they were placed
+   */
+  const [gateAnchor, setGateAnchor] = createSignal<[number, number] | null>(null);
+  const gates = createMemo(() => {
+    const anchor = gateAnchor();
+    const placed: [at: [number, number], gate: BoardGate][] = [];
+
+    if (anchor == null) {
+      return placed;
+    }
+    const styles = getGateStyles();
+    const cells = gateCells(anchor, styles.length);
+    const states = [GateState.Open, GateState.Cleared, GateState.Locked];
+
+    for (const [index, cell] of cells.entries()) {
+      placed.push([cell, { style: styles[Math.floor(index / 3)], state: states[index % 3] }]);
+    }
+    return placed;
+  });
+  const shownGates = createMemo(() => windowed(gates(), at()));
+  /** A board map less whatever stands where a gate was put */
+  function withoutGates<T>(by: Map<number, T>): Map<number, T> {
+    const kept = new Map(by);
+
+    for (const index of shownGates().keys()) {
+      kept.delete(index);
+    }
+    return kept;
+  }
+  const sceneryAround = createMemo(() => withoutGates(decorations()));
   const [site, setSite] = createSignal<Site>(Site.MaxRaid);
   const [siteNote, setSiteNote] = createSignal<string | null>(null);
 
@@ -894,6 +974,24 @@ export default function BoardDemo(): JSX.Element {
         />
         <Button onClick={goToSite}>Nearest raid site</Button>
         <Badge tone="neutral">{siteNote() ?? 'Not looked for'}</Badge>
+        <Button
+          onClick={() => {
+            registerDemoGateStyles();
+            if (gateAnchor() != null) {
+              setGateAnchor(null);
+              return;
+            }
+            // Walked to a flat spot first, so every gate stands on level ground
+            const spot = findGateSpot(world(), at(), getGateStyles().length);
+
+            setQueued([]);
+            setAt(spot);
+            setSpawns([]);
+            setGateAnchor(spot);
+          }}
+        >
+          {gateAnchor() == null ? 'Place gates' : 'Clear gates'}
+        </Button>
       </Row>
 
       {/* The board takes the whole of whatever it is put in, so the
@@ -929,8 +1027,9 @@ export default function BoardDemo(): JSX.Element {
           picked={NOTHING_SET}
           dug={NOTHING_SET}
           auras={sites().auras}
-          decorations={decorations()}
-          spawns={windowed(spawns(), at())}
+          decorations={sceneryAround()}
+          gates={shownGates()}
+          spawns={withoutGates(windowed(spawns(), at()))}
           goal={queued().at(-1) ?? null}
           label={(index) => `Cell ${index}`}
           onPress={(cell) => {

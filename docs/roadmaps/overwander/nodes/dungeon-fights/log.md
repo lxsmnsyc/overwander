@@ -1,0 +1,22 @@
+# Log: dungeon-fights
+
+- Read the brief, the dungeon-run contract (v5), dungeons.md "Gold" and "Prizes", and the outcomes of dungeon-runs, dungeon-run-window, dungeon-walking and dungeon-board.
+- No migration is reserved, so a fight is tied to its run and foe by its battle id: `dungeon:${runId}:${foeId}:${docId}`. Only the server writes battle rows, so a battle with that prefix was staged for that run and foe. Settle checks the prefix and `foughtBattle`.
+- Pay key `${ref.key}:${ref.windowAt}:fight:${foe.id}`, in `dungeon_paid`: the run's own window, never the clock's. A mutation (keying on the run id) fails the refight case.
+- The gold is moved with `moveGoldIn` inside the marker's transaction (what `grantGold` calls), so the marker and the gold land together.
+- `publishTeamSnapshot` takes `run`: a catch that run holds is let through, one in a live battle is not.
+- The lair's hordes and legendary and the Companion Trail's trainers have no stop band; their bands are new constants in `src/data/overworld/dungeon.ts`.
+- The battle screen: `watch.ts` sends a `dungeon` reward when the fight settles, after a concede, and when the view is left before the fight got going. `rewards.ts` hands it to `settleDungeon`, which `game-context.tsx` wires to `settleDungeonBattle` in `run.ts` (once per battle; a failed settle calls the new `dungeonRun.release`).
+- A settle stamps a battle still unfinished as lost (a flee) through `finishBattle`, which also frees the battle lock.
+- Verify halves alone: unit 3 files 11 tests exit 0; db 12 tests exit 0. check-touched: exit 0.
+- Review round 1 (1 blocking, 5 should-fix, 4 nits), all fixed:
+  - B1: a start first answers the run's unsettled fights; a fight still going is fled under one named rule (now `isFledWithinTimeout`). The first try used `getFightBattlePrefix(runId, '')`, which ends in `::` and matched nothing; `getRunBattlePrefix` fixed it. Battle rows refuse any change but the outcome (a trigger), so the timeout test asks with a later `now`.
+  - S1, S2: mark, pay and `onFoeWon` in one transaction through `markDungeonFoeBeatenIn`, keyed on `added`.
+  - S3: `clearDungeonRunAndReward` reruns `onCleared` for a run already cleared.
+  - S4: the dungeon reward is sent in a `finally`. S5: `clearIfDone` on a `'beaten'` answer; `leaveNeedsAsking` covers dungeon fights.
+  - N1: `createDungeonBattle` dropped, since `createTrainerBattle` builds the stored teams. N2: `asOutcome` from `src/server/raids/outcome.ts`. N3: the Champion note. N4: the another-run case.
+- Review round 2 (3 should-fix, nits), all fixed:
+  - An unsettled win is settled by the next start through `settleWin`, shared with the settle, and answers `'beaten'`.
+  - Hooks take the transaction; the v6 change request is open for the maintainer.
+  - The store keeps a pending clear and retries it once at once, then on the next action or resume. `test/dungeon/fake-runs.ts` answers a clear of a cleared run with the run, as the server does.
+  - A `'refused'` start re-reads the run and closes an ended one. `isFledWithinTimeout` is the one-line rule; the timeout check is the caller's.

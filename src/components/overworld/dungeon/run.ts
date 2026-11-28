@@ -1,3 +1,4 @@
+import { settleDungeonFight } from '../../../auth/dungeon';
 import type { ItemStack } from '../../../data/overworld/item-pool';
 import createDungeonStore, {
   type DungeonDeps,
@@ -134,4 +135,40 @@ export function attachDungeonBoard(next: DungeonBoard): () => void {
 export function settleDungeonWalk(result: DungeonFightResult): void {
   addToTally(result.run, result.gold, result.prize?.items ?? []);
   dungeonRun.fought(result);
+}
+
+/** The settles already sent, by battle, so the reward and the way out share one */
+const SETTLING = new Map<string, Promise<DungeonFightResult | null>>();
+
+/**
+ * Settle a dungeon fight the battle screen is done with, however it
+ * ended: a win, a loss, or walking out of it, which the server counts
+ * as a loss. Sent once per battle, whichever of the reward and the
+ * leaving asks first. A settle that fails lets the walk go, so the
+ * floor is never held on a fight nobody can settle
+ */
+export async function settleDungeonBattle(
+  dungeon: { run: string; foe: string },
+  battle: string,
+): Promise<DungeonFightResult | null> {
+  const sent = SETTLING.get(battle);
+
+  if (sent != null) {
+    return sent;
+  }
+
+  const settling = settleDungeonFight(dungeon.run, dungeon.foe, battle).then(
+    (result) => {
+      settleDungeonWalk(result);
+      return result;
+    },
+    () => {
+      SETTLING.delete(battle);
+      dungeonRun.release(dungeon.foe);
+      return null;
+    },
+  );
+
+  SETTLING.set(battle, settling);
+  return settling;
 }

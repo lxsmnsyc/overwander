@@ -12,7 +12,17 @@ import { isEggRecord, isGuardedRecord } from '../catch-fields';
 import type { Species } from '../../data/ids/species';
 import { getSql, jsonOf, newDocId, tx } from '../db';
 import { readCaughtMany } from '../caught-io';
-import { isCatchLocked } from '../locks';
+import { getCatchRun, isCatchFighting, isCatchLocked } from '../locks';
+
+/**
+ * Whether a catch is spoken for: fighting, or held by a dungeon run
+ * other than the one fielding it
+ */
+function isHeld(caught: Record<string, unknown>, run: string | undefined): boolean {
+  return run != null && getCatchRun(caught) === run
+    ? isCatchFighting(caught)
+    : isCatchLocked(caught);
+}
 
 /**
  * The team a player brought, frozen at the door. What the other side
@@ -87,6 +97,11 @@ export async function publishTeamSnapshot(
     healed?: boolean;
     /** The Balms its player packed for a Noble raid, carried by its lead */
     balms?: number;
+    /**
+     * The dungeon run fielding the party it holds. A catch that run
+     * holds is let through; one in a live battle still is not
+     */
+    run?: string;
   },
 ): Promise<string | null> {
   if (catches.length === 0) {
@@ -113,7 +128,7 @@ export async function publishTeamSnapshot(
       // which has to be healed before it fights again
       if (
         data?.owner === player &&
-        !isCatchLocked(data) &&
+        !isHeld(data, options?.run) &&
         !isEggRecord(data) &&
         !isGuardedRecord(data) &&
         (options?.healed === true || !isFainted(asCaughtPokemon(data)))

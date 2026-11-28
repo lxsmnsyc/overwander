@@ -324,7 +324,16 @@ export default function createBattleWatch(
       if (active.seat != null) {
         events.reward({ seat: active.seat });
       }
-    })().catch(say);
+    })()
+      .catch(say)
+      .finally(() => {
+        // And a dungeon fight, whatever the writes above came to: a win
+        // moves the run on, a loss ends it, and the run is never left
+        // holding the fight
+        if (active.dungeon != null) {
+          events.reward({ dungeon: active.dungeon, battle: active.id });
+        }
+      });
   };
 
   /** Read on every tick of the fight, and acted on the once it settles */
@@ -348,7 +357,7 @@ export default function createBattleWatch(
    * ever could: the fight lives on a stop the player may never walk
    * back to. A raid is left freely, and a settled fight is `settle`'s
    */
-  const concede = (): void => {
+  const concede = (): boolean => {
     const loaded = record.get();
     const built = instance.get();
     const uid = player();
@@ -361,7 +370,7 @@ export default function createBattleWatch(
       getBattleKind(loaded) !== BattleKind.Npc ||
       !fought()
     ) {
-      return;
+      return false;
     }
     phase = WatchPhase.Conceded;
 
@@ -377,10 +386,34 @@ export default function createBattleWatch(
         );
       }
       await finishBattle(active.id, BattleOutcome.Lost);
-    })().catch(() => {
-      // Leaving is not a moment to hold the player in; if the write
-      // never lands, the battle lock's own timeout frees the party
-    });
+    })()
+      .catch(() => {
+        // Leaving is not a moment to hold the player in; if the write
+        // never lands, the battle lock's own timeout frees the party
+      })
+      .finally(() => {
+        // A dungeon fight walked out of is a loss the run has to hear
+        // about, written or not: the server counts a fight still going
+        // as fled
+        if (active.dungeon != null) {
+          events.reward({ dungeon: active.dungeon, battle: active.id });
+        }
+      });
+    return true;
+  };
+
+  /**
+   * Walking out of a dungeon fight that never got going (its record not
+   * in yet, or not built) still settles it, so the run is not left
+   * holding a fight. A fight that settled or was conceded has already
+   * asked
+   */
+  const abandon = (): void => {
+    if (active.dungeon == null || active.replay || phase >= WatchPhase.Settled) {
+      return;
+    }
+    phase = WatchPhase.Conceded;
+    events.reward({ dungeon: active.dungeon, battle: active.id });
   };
 
   const start = (): (() => void) => {
@@ -447,9 +480,16 @@ export default function createBattleWatch(
         built.battle.speed = speed;
       }
     },
-    leaveNeedsAsking: () => !active.replay && outcome() == null && record.get() != null && fought(),
+    // A dungeon fight asks even before it is loaded: walking out of it
+    // fails the run
+    leaveNeedsAsking: () =>
+      !active.replay &&
+      outcome() == null &&
+      (active.dungeon != null || (record.get() != null && fought())),
     leave: () => {
-      concede();
+      if (!concede()) {
+        abandon();
+      }
       stopCounting();
       instance.get()?.battle.end();
     },

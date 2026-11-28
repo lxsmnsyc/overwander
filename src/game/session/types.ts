@@ -81,11 +81,19 @@ export const NO_SPOILS: Spoils = { gold: 0, award: null, items: [], waiting: nul
  * in it: it is all read off the raid, the stop or the seat when claimed
  */
 export type PendingReward =
-  | { raid: string; stop?: undefined; seat?: undefined }
-  | { stop: string; raid?: undefined; seat?: undefined }
+  | { raid: string; stop?: undefined; seat?: undefined; dungeon?: undefined }
+  | { stop: string; raid?: undefined; seat?: undefined; dungeon?: undefined }
   // A seat settles whichever way the fight went: a win moves it, a
   // loss counts towards the stand its holder is keeping
-  | { seat: string; raid?: undefined; stop?: undefined };
+  | { seat: string; raid?: undefined; stop?: undefined; dungeon?: undefined }
+  // And so does a dungeon fight: a win pays and marks the foe, a loss ends the run
+  | {
+      dungeon: { run: string; foe: string };
+      battle: string;
+      raid?: undefined;
+      stop?: undefined;
+      seat?: undefined;
+    };
 
 /**
  * A catch opened in full. Somebody else's pokemon, a lot on the block,

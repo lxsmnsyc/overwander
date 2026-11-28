@@ -2,8 +2,6 @@ import 'server-only';
 import type { ItemStack } from '../data/overworld/item-pool';
 import { asCaughtPokemon } from '../model/caught-record';
 import {
-  type DungeonFightResult,
-  type DungeonFightStart,
   type DungeonGate,
   DungeonKind,
   type DungeonRef,
@@ -125,9 +123,10 @@ function readRunRow(row: Record<string, unknown>): DungeonRunRecord {
 
 /**
  * The run by id, for the player who owns it. A run that is missing or
- * belongs to somebody else refuses alike, so a guessed id says nothing
+ * belongs to somebody else refuses alike, so a guessed id says nothing.
+ * Fights read it from `src/server/dungeon-fights.ts`
  */
-async function readOwnRun(
+export async function readOwnRun(
   sql: Sql | Tx,
   uid: string,
   runId: string,
@@ -537,36 +536,53 @@ export async function markDungeonFoeBeaten(
   foeId: string,
   now: number,
 ): Promise<DungeonRunRecord | 'refused'> {
-  return tx(async (transaction) => {
-    const run = await readOwnRun(transaction, uid, runId, true);
+  const marked = await tx(async (transaction) =>
+    markDungeonFoeBeatenIn(transaction, uid, runId, foeId, now),
+  );
 
-    if (run.status !== 'active' || (await endIfStale(transaction, run, now))) {
-      return 'refused';
+  return marked === 'refused' ? marked : marked.run;
+}
+
+/**
+ * `markDungeonFoeBeaten` inside the caller's transaction, with the run
+ * row locked until it commits. `added` says whether this call is the
+ * one that marked the foe, so whatever a win pays rides on it once
+ */
+export async function markDungeonFoeBeatenIn(
+  transaction: Tx,
+  uid: string,
+  runId: string,
+  foeId: string,
+  now: number,
+): Promise<{ run: DungeonRunRecord; added: boolean } | 'refused'> {
+  const run = await readOwnRun(transaction, uid, runId, true);
+
+  if (run.status !== 'active' || (await endIfStale(transaction, run, now))) {
+    return 'refused';
+  }
+
+  let standing = false;
+
+  for (const foe of getRunFloor(run).foes) {
+    if (foe.id === foeId) {
+      standing = true;
+      break;
     }
+  }
+  if (!standing) {
+    return 'refused';
+  }
+  if (run.beaten.includes(foeId)) {
+    return { run, added: false };
+  }
 
-    let standing = false;
+  const beaten = [...run.beaten, foeId];
 
-    for (const foe of getRunFloor(run).foes) {
-      if (foe.id === foeId) {
-        standing = true;
-        break;
-      }
-    }
-    if (!standing) {
-      return 'refused';
-    }
-    if (run.beaten.includes(foeId)) {
-      return run;
-    }
-
-    const beaten = [...run.beaten, foeId];
-
-    await transaction`
-      update dungeon_runs set beaten = ${jsonOf(transaction, beaten)}, updated_at = ${now}
-      where generation = ${WORLD_GENERATION} and id = ${run.id}
-    `;
-    return { ...run, beaten, updatedAt: now };
-  });
+  await transaction`
+    update dungeon_runs set beaten = ${jsonOf(transaction, beaten)}, updated_at = ${now}
+    where generation = ${WORLD_GENERATION} and id = ${run.id}
+  `;
+  return { run: { ...run, beaten, updatedAt: now }, added: true };
 }
 
 /** Whether the player has ever cleared this entrance */
@@ -577,36 +593,6 @@ export async function hasClearedDungeon(uid: string, key: string): Promise<boole
   `;
 
   return rows.length > 0;
-}
-
-/**
- * Start a fight with a foe on the run's floor. Built by dungeon-fights;
- * the stub keeps the contract's signature and refuses another
- * player's run as the real one will
- */
-export async function startDungeonFight(
-  uid: string,
-  runId: string,
-  _foeId: string,
-  _rented: number[],
-): Promise<DungeonFightStart | 'refused' | 'beaten'> {
-  await readOwnRun(getSql(), uid, runId, false);
-  throw new Error('startDungeonFight is built by dungeon-fights');
-}
-
-/**
- * Settle a dungeon fight from its battle. Built by dungeon-fights; the
- * stub keeps the contract's signature and refuses another player's
- * run as the real one will
- */
-export async function settleDungeonFight(
-  uid: string,
-  runId: string,
-  _foeId: string,
-  _battleId: string,
-): Promise<DungeonFightResult> {
-  await readOwnRun(getSql(), uid, runId, false);
-  throw new Error('settleDungeonFight is built by dungeon-fights');
 }
 
 /**

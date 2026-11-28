@@ -47,6 +47,7 @@ vi.mock('../../../src/model/battle-kind', () => ({
 }));
 
 const { default: createBattleWatch, COUNTDOWN } = await import('../../../src/game/battle/watch');
+const { finishBattle } = await import('../../../src/auth/battles');
 
 const RECORD = { players: ['me'], opponent: '', limits: {}, biome: 0 };
 
@@ -67,12 +68,33 @@ function watchOne(replay: boolean): {
   return { watch, started };
 }
 
+const DUNGEON = { run: 'run', foe: '0:1:0' };
+
+/** A dungeon fight, with the rewards it asks for written down */
+function watchDungeon(): {
+  watch: ReturnType<typeof createBattleWatch>;
+  rewards: unknown[];
+} {
+  const rewards: unknown[] = [];
+  const watch = createBattleWatch({ id: 'b', replay: false, dungeon: DUNGEON }, () => 'me', {
+    started: () => {},
+    settled: () => {},
+    reward: (reward) => {
+      rewards.push(reward);
+    },
+    candyInPassing: () => {},
+  });
+
+  return { watch, rewards };
+}
+
 describe('createBattleWatch', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     engine.started = 0;
     engine.ended = 0;
     engine.speed = 1;
+    engine.settled = false;
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -152,5 +174,40 @@ describe('createBattleWatch', () => {
     });
     replay.watch.setSpeed(4);
     expect(engine.speed).toBe(4);
+  });
+
+  it('asks before walking out of a dungeon fight, even before its record is in', () => {
+    const { watch } = watchDungeon();
+
+    watch.start();
+    expect(watch.leaveNeedsAsking()).toBe(true);
+  });
+
+  it('settles a dungeon fight walked out of before it loaded', () => {
+    const { watch, rewards } = watchDungeon();
+
+    watch.start();
+    watch.leave();
+    watch.leave();
+    expect(rewards).toEqual([{ dungeon: DUNGEON, battle: 'b' }]);
+  });
+
+  it('settles a dungeon fight with the run even when its writes fail', async () => {
+    const { watch, rewards } = watchDungeon();
+
+    vi.mocked(finishBattle).mockRejectedValueOnce(new Error('offline'));
+    watch.start();
+    feed(RECORD);
+    await vi.waitFor(() => {
+      expect(watch.instance.get()).not.toBeNull();
+    });
+    watch.ready();
+    vi.advanceTimersByTime(1000 * COUNTDOWN);
+    engine.settled = true;
+    vi.advanceTimersByTime(250);
+    await vi.waitFor(() => {
+      expect(rewards).toEqual([{ dungeon: DUNGEON, battle: 'b' }]);
+    });
+    expect(watch.leaveNeedsAsking()).toBe(false);
   });
 });

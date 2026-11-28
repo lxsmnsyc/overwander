@@ -105,6 +105,11 @@ export interface DungeonStore {
   leave: () => Promise<void>;
   /** Apply a settled fight's answer */
   fought: (result: DungeonFightResult) => void;
+  /**
+   * Let the walk go after a fight whose settle failed: the foe stays
+   * standing and may be challenged again
+   */
+  release: (foe: string) => void;
 }
 
 function readBeaten(run: DungeonRunRecord): ReadonlySet<string> {
@@ -122,6 +127,8 @@ function readBeaten(run: DungeonRunRecord): ReadonlySet<string> {
 export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
   const walk = createStore<DungeonWalk | null>(null);
   const busy = createStore(false);
+  /** The run whose clear call failed twice, asked again on the next action or resume */
+  let pendingClear: string | null = null;
 
   function readOpenings(current: DungeonWalk): FloorOpenings {
     return { beaten: current.beaten, fieldMoves: current.fieldMoves };
@@ -190,11 +197,24 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
       return;
     }
     if (answer === 'refused') {
+      // A start can end the run (a fight nobody settled is a loss), so
+      // the run is read again, and a run that has ended closes the layer
+      const run = await hold(async () => readDungeonRun(current.run.ref));
+
+      if (run?.id === runId && run.status !== 'active') {
+        if (walk.get()?.run.id === runId) {
+          close(run);
+        }
+        return;
+      }
       deps.notify({ kind: 'refused', action: 'fight' });
       return;
     }
     if (answer === 'beaten') {
       update(runId, (value) => ({ ...value, beaten: new Set(value.beaten).add(foe.id) }));
+      // The boss was beaten by a settle whose answer never arrived: the
+      // clear it would have asked for is asked now
+      clearIfDone(runId);
       return;
     }
     update(runId, (value) => ({ ...value, fighting: foe.id }));
@@ -269,6 +289,10 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
   }
 
   function step(direction: Direction): DungeonStep {
+    if (retryClear()) {
+      return STOOD;
+    }
+
     const current = walk.get();
 
     if (current == null || busy.get() || current.fighting != null) {
@@ -288,6 +312,10 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
   }
 
   function reach(): void {
+    if (retryClear()) {
+      return;
+    }
+
     const current = walk.get();
 
     if (current == null || busy.get() || current.fighting != null) {
@@ -336,6 +364,18 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     // The floor's entry, never mid-puzzle: puzzle state lives in the browser and is gone
     const run = await hold(async () => readDungeonRun(ref));
 
+    // A clear that never answered, on a run the server has cleared: asked
+    // once, so the kind's awards are retried and the result is said
+    if (run?.status === 'cleared' && pendingClear === run.id) {
+      pendingClear = null;
+
+      const cleared = await hold(async () => clearDungeonRun(run.id));
+
+      if (cleared != null && cleared !== 'refused') {
+        close(cleared);
+      }
+      return false;
+    }
     if (run?.status !== 'active') {
       return false;
     }
@@ -344,6 +384,10 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
   }
 
   async function leave(): Promise<void> {
+    if (retryClear()) {
+      return;
+    }
+
     const current = walk.get();
 
     if (current == null) {
@@ -382,22 +426,60 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     };
 
     walk.set(next);
+    clearIfDone(next.run.id);
+  }
 
-    // The boss down on a floor with no stairs is the clear
+  /**
+   * Ask again for a clear whose call failed, on the run still walked.
+   * Answers whether it did, so the action that found it waits for it
+   */
+  function retryClear(): boolean {
+    const current = walk.get();
+
+    if (pendingClear == null || current?.run.id !== pendingClear || busy.get()) {
+      return false;
+    }
+    start(clear(current));
+    return true;
+  }
+
+  /** The boss down on a floor with no stairs is the clear */
+  function clearIfDone(runId: string): void {
+    const current = walk.get();
+
     if (
-      next.floor.stairs == null &&
-      hasBoss(next.floor) &&
-      isTierBeaten(next.floor, 'boss', next.beaten)
+      current?.run.id === runId &&
+      current.floor.stairs == null &&
+      hasBoss(current.floor) &&
+      isTierBeaten(current.floor, 'boss', current.beaten)
     ) {
-      start(clear(next));
+      start(clear(current));
     }
   }
 
-  async function clear(current: DungeonWalk): Promise<void> {
+  function release(foe: string): void {
+    const current = walk.get();
+
+    if (current?.fighting === foe) {
+      walk.set({ ...current, fighting: null });
+    }
+  }
+
+  async function clear(current: DungeonWalk, again = true): Promise<void> {
     const answer = await hold(async () => clearDungeonRun(current.run.id));
 
+    // The call failed, and the kind's awards ride on it: asked once more
+    // at once, then kept for the next action or resume
     if (answer == null) {
+      if (again) {
+        await clear(current, false);
+      } else {
+        pendingClear = current.run.id;
+      }
       return;
+    }
+    if (pendingClear === current.run.id) {
+      pendingClear = null;
     }
     if (answer === 'refused') {
       deps.notify({ kind: 'refused', action: 'clear' });
@@ -408,5 +490,5 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     }
   }
 
-  return { walk, busy, enter, open, resume, step, reach, leave, fought };
+  return { walk, busy, enter, open, resume, step, reach, leave, fought, release };
 }

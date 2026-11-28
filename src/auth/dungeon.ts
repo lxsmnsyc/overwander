@@ -10,14 +10,16 @@ import check, {
 import {
   advanceDungeonRun as advanceOnServer,
   claimDungeonStash as claimOnServer,
-  clearDungeonRun as clearOnServer,
   failDungeonRun as failOnServer,
   leaveDungeonRun as leaveOnServer,
   openDungeonRun as openOnServer,
   readDungeonRun as readOnServer,
+} from '../server/dungeons';
+import {
+  clearDungeonRunAndReward as clearOnServer,
   settleDungeonFight as settleOnServer,
   startDungeonFight as startOnServer,
-} from '../server/dungeons';
+} from '../server/dungeon-fights';
 import type {
   DungeonFightResult,
   DungeonFightStart,
@@ -166,7 +168,10 @@ async function claimStashOnServer(
   return claimOnServer(await requireUid(token), runId, stashId, Date.now());
 }
 
-/** Start a fight with a foe on the run's floor. Built by dungeon-fights */
+/**
+ * Start a fight with a foe on the run's floor, with the run's own party.
+ * A fight already going with that foe is handed back
+ */
 export async function startDungeonFight(
   runId: string,
   foeId: string,
@@ -186,10 +191,13 @@ async function startFightOnServer(
   check(ID, runId);
   check(ID, foeId);
   check(DUNGEON_RENTED, rented);
-  return startOnServer(await requireUid(token), runId, foeId, rented);
+  return startOnServer(await requireUid(token), runId, foeId, rented, Date.now());
 }
 
-/** Settle a dungeon fight from its battle. Built by dungeon-fights */
+/**
+ * Settle a dungeon fight from its battle: a win marks the foe beaten and
+ * pays its purse once per window, anything else fails the run
+ */
 export async function settleDungeonFight(
   runId: string,
   foeId: string,
@@ -209,5 +217,5 @@ async function settleFightOnServer(
   check(ID, runId);
   check(ID, foeId);
   check(ID, battleId);
-  return settleOnServer(await requireUid(token), runId, foeId, battleId);
+  return settleOnServer(await requireUid(token), runId, foeId, battleId, Date.now());
 }

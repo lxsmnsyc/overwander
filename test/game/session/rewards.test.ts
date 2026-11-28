@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Spoils } from '../../../src/game/session/types';
+import { asDungeonRunRecord } from '../../../src/model/dungeon-record';
 
 vi.mock('../../../src/auth/raids', () => ({
   claimRaidReward: vi.fn().mockResolvedValue({ gold: 40, items: [], encounter: null }),
@@ -27,6 +28,11 @@ function setUp(): {
     trainerBeaten: () => {
       beaten.push(1);
     },
+    settleDungeon: vi.fn().mockResolvedValue({
+      won: true,
+      gold: 12000,
+      run: asDungeonRunRecord({ id: 'run', ref: { kind: 1, key: 'k', cell: 0, windowAt: 0 } }),
+    }),
   });
 
   return { rewards, passing, beaten };
@@ -44,6 +50,16 @@ describe('createRewards', () => {
     });
     expect(passing).toEqual([]);
     expect(beaten).toEqual([1]);
+  });
+
+  it('settles a dungeon fight and pays its purse onto the summary', async () => {
+    const { rewards } = setUp();
+
+    rewards.battle.set({ id: 'b', replay: false, dungeon: { run: 'run', foe: '0:1:0' } });
+    rewards.reward.set({ dungeon: { run: 'run', foe: '0:1:0' }, battle: 'b' });
+    await vi.waitFor(() => {
+      expect(rewards.spoils.get()?.gold).toBe(12000);
+    });
   });
 
   it('says it in passing once the battle has gone', async () => {

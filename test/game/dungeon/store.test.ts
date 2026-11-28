@@ -12,6 +12,13 @@ import type { FakeRuns } from '../../dungeon/fake-runs';
 const held = vi.hoisted(() => ({
   runs: null as FakeRuns | null,
   started: [] as string[],
+  /** Answer a start with `'beaten'`, as for a fight whose settle answer never arrived */
+  beaten: false,
+  /** Answer a start with `'refused'`, failing the run as a fight nobody settled does */
+  refuse: false,
+  /** How many clear calls fail, after the fake server has cleared the run */
+  clearFailures: 0,
+  clears: 0,
 }));
 
 function getRuns(): FakeRuns {
@@ -26,11 +33,29 @@ vi.mock('../../../src/auth/dungeon', () => ({
     getRuns().openDungeonRun(...args),
   readDungeonRun: async (ref: DungeonRef) => getRuns().readDungeonRun(ref),
   advanceDungeonRun: async (id: string) => getRuns().advanceDungeonRun(id),
-  clearDungeonRun: async (id: string) => getRuns().clearDungeonRun(id),
+  clearDungeonRun: async (id: string) => {
+    held.clears += 1;
+
+    const answer = await getRuns().clearDungeonRun(id);
+
+    if (held.clearFailures > 0) {
+      held.clearFailures -= 1;
+      throw new Error('the answer never arrived');
+    }
+    return answer;
+  },
   leaveDungeonRun: async (id: string) => getRuns().leaveDungeonRun(id),
   claimDungeonStash: async (id: string, stash: string) => getRuns().claimDungeonStash(id, stash),
-  startDungeonFight: async (_run: string, foe: string) => {
+  startDungeonFight: async (run: string, foe: string) => {
     held.started.push(foe);
+    if (held.refuse) {
+      await getRuns().failDungeonRun(run);
+      return 'refused';
+    }
+    if (held.beaten) {
+      await getRuns().markDungeonFoeBeaten(run, foe);
+      return 'beaten';
+    }
     return Promise.resolve({ battle: `battle-${held.started.length}` });
   },
 }));
@@ -101,6 +126,10 @@ function setUp(floor: (run: DungeonRunRecord) => Floor): Harness {
 
   held.runs = runs;
   held.started = [];
+  held.beaten = false;
+  held.refuse = false;
+  held.clearFailures = 0;
+  held.clears = 0;
   registerRunFloor(REF.kind, floor);
 
   const store = createDungeonStore({
@@ -156,6 +185,13 @@ async function winFight(harness: Harness, foe: string): Promise<void> {
 }
 
 const EAST: Direction[] = [1, 1, 1, 1, 1, 1, 1];
+
+/** The corridor fixture with its trainer made the boss and no stairs */
+function createBossFloor(): Floor {
+  const floor = corridorFixture();
+
+  return { ...floor, stairs: null, foes: [{ ...floor.foes[0], tier: 'boss' }] };
+}
 
 describe('createDungeonStore', () => {
   it('opens a run and stands on the floor entry', async () => {
@@ -232,6 +268,70 @@ describe('createDungeonStore', () => {
     store.fought({ won: false, gold: 0, run: failed });
     expect(store.walk.get()).toBeNull();
     expect(harness.closed).toEqual(['failed']);
+  });
+
+  it('clears the run when a boss answers beaten on a floor with no stairs', async () => {
+    const harness = setUp(createBossFloor);
+    const { store } = harness;
+
+    await store.open(REF, ['a']);
+    held.beaten = true;
+    await walkSteps(store, EAST);
+    await settle();
+    expect(held.started).toEqual(['0:1:0']);
+    expect(store.walk.get()).toBeNull();
+    expect(harness.closed).toEqual(['cleared']);
+  });
+
+  it('asks a failed clear once more at once, then on the next step', async () => {
+    const harness = setUp(createBossFloor);
+    const { store } = harness;
+
+    await store.open(REF, ['a']);
+    held.beaten = true;
+    held.clearFailures = 2;
+    await walkSteps(store, EAST);
+    await settle();
+    expect(held.clears).toBe(2);
+    expect(store.walk.get()).not.toBeNull();
+
+    store.step(3);
+    await settle();
+    expect(held.clears).toBe(3);
+    expect(store.walk.get()).toBeNull();
+    expect(harness.closed).toEqual(['cleared']);
+  });
+
+  it('asks a pending clear once when resuming a run the server cleared', async () => {
+    const harness = setUp(createBossFloor);
+    const { store } = harness;
+
+    await store.open(REF, ['a']);
+    held.beaten = true;
+    held.clearFailures = 2;
+    await walkSteps(store, EAST);
+    await settle();
+
+    // Resumed before any action asks again: the server has the run cleared
+    expect(await store.resume(REF)).toBe(false);
+    expect(store.walk.get()).toBeNull();
+    expect(held.clears).toBe(3);
+    expect(harness.closed).toEqual(['cleared']);
+    expect(await store.resume(REF)).toBe(false);
+    expect(held.clears).toBe(3);
+  });
+
+  it('closes the layer when a refused start has ended the run', async () => {
+    const harness = setUp(corridorFixture);
+    const { store } = harness;
+
+    await store.open(REF, ['a']);
+    held.refuse = true;
+    await walkSteps(store, EAST);
+    await settle();
+    expect(store.walk.get()).toBeNull();
+    expect(harness.closed).toEqual(['failed']);
+    expect(harness.notices).toEqual([]);
   });
 
   it('engages a horde on contact', async () => {

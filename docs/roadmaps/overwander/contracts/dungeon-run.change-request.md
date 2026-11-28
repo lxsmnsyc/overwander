@@ -96,3 +96,40 @@ GATE_SHADE = 4; getGateShade(cell): number[]                     // the cells th
 
 - `getDungeonKey` callers: `test/model/dungeon-record.test.ts`, `test/model/dungeon-record.fake.test.ts`, `test/db/dungeon-runs.test.ts`, and the literal keys in `test/game/dungeon/store.test.ts` and `test/game/dungeon/entrance.test.ts`. `checkRef` in `src/server/dungeons.ts` reads the parts by name and needs no change. `test/dungeon/fake-runs.ts` never builds or reads a key, so it needs no change either. No run rows exist yet, so there is no migration.
 - `openDungeonRun` calling `findDungeonEntrance` is assigned to another node.
+
+# Change request: dungeon-run v5 to v6
+
+- From node: dungeon-fights
+- Status: open
+- Decision: left to the maintainer.
+
+## Problem
+
+In v5, `onFoeWon(run, foe)` and `onCleared(run)` take no connection. `settleDungeonFight` runs `onFoeWon` inside the transaction that marks the foe beaten and pays its purse, and that transaction holds the run row (`for update`). A hook that writes the run row, or any row the settle holds, on a connection of its own waits on the settle that is waiting on it. A hook that writes on its own connection is also not undone when the settle rolls back, so a retried settle would write it twice.
+
+## Proposed change
+
+```ts
+registerDungeonKind(kind: DungeonKind, spec: {
+  roster(run: DungeonRunRecord, foe: DungeonFoe): Spawn[];
+  rules?: FrontierRule;
+  allies?(run: DungeonRunRecord): Spawn[];
+  /** Inside the settle's transaction; writes only through `tx`, and a throw undoes the win */
+  onFoeWon?(run: DungeonRunRecord, foe: DungeonFoe, tx: Tx): Promise<void>;
+  /** In a transaction of its own after the clear commits; writes only through `tx`, idempotently */
+  onCleared?(run: DungeonRunRecord, tx: Tx): Promise<void>;
+}): void
+```
+
+- `DungeonFoe` is `FloorFoe` (`src/overworld/dungeon/fights/index.ts`).
+- `onCleared` runs again for each clear asked of a run already cleared. `clearDungeonRun` answers that run instead of `'refused'`, so a hook that threw is retried by the browser's next clear. The store keeps a pending clear when the call fails, and asks again once at once, then on the next action or resume.
+- A start that finds a win nobody settled settles it (the same mark, pay and hook transaction) and answers `'beaten'` for that foe.
+
+## Contract tests
+
+`test/db/dungeon-fights.test.ts`: the hooks write through `tx`, the run row included; a throwing `onFoeWon` undoes the win and the retry pays and hooks once; `onCleared` runs again on a clear asked after it threw. `test/game/dungeon/store.test.ts`: the pending clear.
+
+## Callers changed
+
+- No kind registers yet. `test/dungeon/test-kind.ts` takes the new arguments.
+- `src/auth/dungeon.ts`'s clear calls `clearDungeonRunAndReward` in `src/server/dungeon-fights.ts`.

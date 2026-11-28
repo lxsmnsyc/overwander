@@ -272,6 +272,14 @@ export function createFakeRuns(options: FakeRunsOptions = {}): FakeRuns {
     async clearDungeonRun(runId) {
       await waitForAnswer();
 
+      // A clear asked again of a cleared run answers it, as the server
+      // does when it runs the kind's hook again
+      const ended = readRun(runId);
+
+      if (ended.status === 'cleared') {
+        return ended;
+      }
+
       const run = readLive(runId);
 
       if (run == null) {

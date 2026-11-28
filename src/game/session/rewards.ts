@@ -1,6 +1,7 @@
 import { claimRaidReward } from '../../auth/raids';
 import { claimStopReward } from '../../auth/stops';
 import { settleGymChallenge } from '../../auth/gym-seats';
+import type { DungeonFightResult } from '../../model/dungeon-record';
 import type { EncounterRecord } from '../../model/encounter-record';
 import { type WritableStore, createStore } from '../store';
 import { type ActiveBattle, NO_SPOILS, type PendingReward, type Spoils } from './types';
@@ -32,6 +33,14 @@ export interface RewardEvents {
   paidInPassing: (paid: Spoils) => void;
   /** The first win over whoever hands out an award */
   trainerBeaten: () => void;
+  /**
+   * Settle a dungeon fight with the run the board holds, which is the
+   * interface's: resolves the answer, or null when the settle failed
+   */
+  settleDungeon: (
+    dungeon: { run: string; foe: string },
+    battle: string,
+  ) => Promise<DungeonFightResult | null>;
 }
 
 export function createRewards(events: RewardEvents): Rewards {
@@ -55,6 +64,19 @@ export function createRewards(events: RewardEvents): Rewards {
   };
 
   const claim = (owed: PendingReward): void => {
+    if (owed.dungeon != null) {
+      events
+        .settleDungeon(owed.dungeon, owed.battle)
+        .then((settled) => {
+          if (settled != null && (settled.gold > 0 || settled.prize != null)) {
+            pay({ ...NO_SPOILS, gold: settled.gold, items: settled.prize?.items ?? [] });
+          }
+        })
+        .catch(() => {
+          // The board lets the walk go when a settle fails
+        });
+      return;
+    }
     if (owed.seat != null) {
       settleGymChallenge(owed.seat)
         .then((settled) => {

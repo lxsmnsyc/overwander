@@ -1,7 +1,7 @@
 ---
 id: dungeon-frontier
 title: Battle Frontier
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

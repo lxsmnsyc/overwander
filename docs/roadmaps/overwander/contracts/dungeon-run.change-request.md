@@ -275,7 +275,7 @@ dungeon-victory-road. Any later kind may register `onClimbed`, or a start floor 
 
 # Change request: dungeon-run v9 to v10
 
-From dungeon-summit, 2026-11-29. Status: open.
+From dungeon-summit, 2026-11-29. Status: accepted (folded into the contract), 2026-11-29.
 
 ## Problem
 
@@ -299,7 +299,7 @@ interface DungeonKindSpec {
 - `startDungeonFight` asks `describeFoe` with the run's floor and writes `opponent = face.name` and `opponent_sprite = face.sprite`. Without a face, the row is written as before.
 - The Summit answers the window's legend (`LEGEND_NAMES`, their first sheet) and an ace for every other foe.
 - The League tower answers the Champion and the floor's member by name in their first sheet, and an ace for every other foe.
-- The board still stands the tower's members and Champion in an ace's sheet (`getFoeSheet`). Only the battle row names them.
+- Both hooks take the sprite from `getFoeSheet`, which now stands the tower's members and Champion in their own sheets.
 
 ## Affected nodes
 

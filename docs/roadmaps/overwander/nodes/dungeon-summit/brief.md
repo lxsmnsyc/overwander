@@ -1,7 +1,8 @@
 ---
 id: dungeon-summit
 title: The Summit, where the legends are fought
-status: active
+status: done
+spent: 484103
 priority: should
 type: feature
 story: league

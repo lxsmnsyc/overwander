@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 9
+version: 10
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -236,6 +236,17 @@ readDungeonStart(ref): Promise<number>               // requireReader, readOnly
 
 `test/db/dungeon-runs.test.ts` (`test/game/dungeon/run-floor.test.ts` holds `drawRunFloor` equal to `getRunFloor` per kind; vitest sees one bundle, so it proves the cache and the shared module, not the two bundles; and open, double and racing opens, lock refusals, medicine during a run, fail then reopen, clear once per window, racing stash claims, another player refused, sweep) and `test/model/dungeon-record.test.ts`.
 
+Named foes (v10, built by dungeon-summit):
+
+```ts
+// src/overworld/dungeon/fights/index.ts (pure)
+export interface FoeFace { name: string; sprite: string }
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec { /* ... */ describeFoe?(run: DungeonRunRecord, foe: DungeonFoe, floor: Floor): FoeFace | null }
+```
+
+- `startDungeonFight` writes `opponent = face.name` and `opponent_sprite = face.sprite`; with no face, the label and no sheet as before. A kind takes the sprite from `getFoeSheet`, so the battle row and the board show the same sheet.
+
 ## Changes
 
 - v1: initial draft, written during refinement. dungeon-runs may adjust field names before it freezes.
@@ -247,3 +258,4 @@ readDungeonStart(ref): Promise<number>               // requireReader, readOnly
 - v7 (2026-11-28): gate states (`readDungeonGates`, `GateRead`, `GateAnswer`), kind lock checks (`registerDungeonLock`, `isDungeonBarred`), and the open's `'barred'` answer. Built by dungeon-gate-states.
 - v8 (2026-11-28): lock checks take the entrance key; kinds set a start floor (`registerDungeonStart`); server registries in `dungeon-registry.ts`, loaded by `loadDungeonKinds()`; kind files export `createEntrance()`; `openDungeonRun` refuses a key where a resolving kind has no entrance. Built by dungeon-elite-four.
 - v9 (2026-11-28): `onClimbed` kind hook; `openDungeonRun(..., from?: 'start')` and `readDungeonStart`; `DungeonStartFloor` takes `Sql | Tx`. Built by dungeon-victory-road.
+- v10 (2026-11-29): `describeFoe` names a fight's opponent on the battle row, in the board's sheet. Built by dungeon-summit.

@@ -144,7 +144,7 @@ Accepted, 2026-11-28: dungeon-victory-road adds `VICTORY_ROAD_THEMES` to `src/da
 
 # Change request: dungeon-puzzle v3 to v4
 
-From dungeon-summit, 2026-11-29. Status: open.
+From dungeon-summit, 2026-11-29. Status: accepted (folded into the contract), 2026-11-29.
 
 ## Problem
 

@@ -1,7 +1,7 @@
 ---
 id: dungeon-fights
 title: Fights inside a dungeon run
-status: todo
+status: active
 priority: should
 type: feature
 outline: false

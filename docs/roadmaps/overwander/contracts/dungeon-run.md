@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 8
+version: 9
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -190,6 +190,25 @@ hasDungeonEntrance(kind: DungeonKind): boolean
 - The fights, `isDungeonBarred`, `readDungeonGates` and the start floor call `loadDungeonKinds()` before they read. A kind's server module imports only `dungeon-registry.ts`, so no import cycle forms. A new kind adds one call to `loadDungeonKinds`.
 - `entrances.ts` reads `createEntrance` from each kind file by the same eager glob as `run-floor.ts`, before the seal. `resetDungeonEntrances()` forgets the kind files too.
 
+Climb hook and start choice (v9, built by dungeon-victory-road):
+
+```ts
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec { /* ... */ onClimbed?(run: DungeonRunRecord, transaction: Tx): Promise<void> } // a throw undoes the climb
+export type DungeonStartFloor = (connection: Sql | Tx, uid: string, ref: DungeonGate) => number | Promise<number>;
+
+// src/server/dungeons.ts
+openDungeonRun(uid, ref, party, partner, now, from?: 'start')
+readDungeonStart(uid, ref: DungeonGate): Promise<number> // 0 for a kind with no start floor
+
+// src/auth/dungeon.ts (browser)
+openDungeonRun(ref, party, partner?, from?: 'start') // RUN_START: v.nullable(v.literal('start'))
+readDungeonStart(ref): Promise<number>               // requireReader, readOnly
+```
+
+- `advanceDungeonRun` calls the kind's `onClimbed` after the floor update and before the commit.
+- `from: 'start'` opens at floor 0 and skips the kind's start floor. A gate whose start floor is above 0 offers both starts.
+
 ## Behavior
 
 - A run is keyed by (player, `ref.key`, window). One active run per player and per key, and one per gate (a partial unique index; a second answers `'busy'`). A failed run may be reopened in the same window from floor 0; a cleared run refuses `open` until the window turns.
@@ -227,3 +246,4 @@ hasDungeonEntrance(kind: DungeonKind): boolean
 - v6 (2026-11-28): kind hooks take the transaction; fights settle in one transaction; an unsettled fight is settled or fails the run at the next start. Built by dungeon-fights.
 - v7 (2026-11-28): gate states (`readDungeonGates`, `GateRead`, `GateAnswer`), kind lock checks (`registerDungeonLock`, `isDungeonBarred`), and the open's `'barred'` answer. Built by dungeon-gate-states.
 - v8 (2026-11-28): lock checks take the entrance key; kinds set a start floor (`registerDungeonStart`); server registries in `dungeon-registry.ts`, loaded by `loadDungeonKinds()`; kind files export `createEntrance()`; `openDungeonRun` refuses a key where a resolving kind has no entrance. Built by dungeon-elite-four.
+- v9 (2026-11-28): `onClimbed` kind hook; `openDungeonRun(..., from?: 'start')` and `readDungeonStart`; `DungeonStartFloor` takes `Sql | Tx`. Built by dungeon-victory-road.

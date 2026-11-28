@@ -86,7 +86,7 @@ Accepted by the orchestrator, 2026-11-28, and folded into the contract as v3.
 
 # Change request: dungeon-floor v3 to v4
 
-Status: open. Raised by dungeon-victory-road, 2026-11-28, as the orchestrator asked.
+Status: accepted (v4). Raised by dungeon-victory-road, 2026-11-28, as the orchestrator asked.
 
 ## Problem
 

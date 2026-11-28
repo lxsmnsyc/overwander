@@ -1,7 +1,8 @@
 ---
 id: dungeon-victory-road
 title: Victory Road, the tower's first floors
-status: active
+status: done
+spent: 502291
 priority: should
 type: feature
 story: league

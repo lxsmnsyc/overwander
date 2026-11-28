@@ -79,3 +79,7 @@ Review found real floors whose corridors met a puzzle room at two doorways a cel
 - A room entered by its exit doorway must not be able to shut the walker in either. Each Victory Road theme checks both doorways.
 
 Generated floors change wherever a theme is requested (fine before release). Over 40 seeds for each Victory Road floor, 1 or 2 floors in 40 now fall back to the plain maze, against 0 or 1 before the rule.
+
+## Decision
+
+Accepted by the orchestrator, 2026-11-28, and folded into the contract as v3.

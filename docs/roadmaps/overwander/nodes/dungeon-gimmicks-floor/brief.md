@@ -36,7 +36,7 @@ depends_on:
     why: Registers painters in the board's registry and darkens the board's lighting
   - on: dungeon-gimmicks
     kind: hard
-    why: Ice is searched with the shared `grid-search.ts` helper, which is code in that node and not a frozen contract
+    why: Ice is searched with the shared `src/overworld/dungeon/grid-search.ts` helper (outside `puzzles/`, whose glob loads every file as a theme), which is code in that node and not a frozen contract
 ---
 
 # Lair rooms, ice, cracked floor and dark floor

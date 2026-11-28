@@ -1,7 +1,8 @@
 ---
 id: dungeon-gimmicks
 title: Victory Road rooms, boulders, ledges and rotating gates
-status: active
+status: done
+spent: 1160393
 priority: should
 type: feature
 story: league
@@ -12,7 +13,7 @@ spike: false
 gate: false
 verify: pnpm exec vitest run test/overworld/dungeon/puzzles/boulders test/overworld/dungeon/puzzles/ledges test/overworld/dungeon/puzzles/gates
 owns:
-  - src/overworld/dungeon/puzzles/grid-search.ts
+  - src/overworld/dungeon/grid-search.ts
   - src/overworld/dungeon/puzzles/boulders.ts
   - src/overworld/dungeon/puzzles/ledges.ts
   - src/overworld/dungeon/puzzles/gates.ts
@@ -49,17 +50,17 @@ The three puzzle themes of Victory Road, one per floor: boulders (floor 1), ledg
 
 ## Steps
 
-- [ ] `grid-search.ts`: breadth-first search over (cell, theme state) with a state cap, returning the shortest path length or null.
-- [ ] Boulders: build by pulling boulders away from goals from the solved room (so the solution is known), a hole or switch goal, `solve`, `step` that pushes one boulder and refuses a push into a wall or another boulder, a painter.
-- [ ] Ledges: build a room whose ledge tiles are crossed one way (down), `solve` over directed edges, `step` that hops a ledge and refuses to climb back, a painter. A ledge is never the only way back to the doorway.
-- [ ] Rotating gates: build turnstile arms, `solve` over (cell, every gate's rotation), `step` that moves, a push rotates a gate a quarter turn, a painter.
-- [ ] Register the three themes (each theme file calls `registerPuzzle`) and list them in the Victory Road theme order in `src/data/overworld/dungeon-floors.ts` (owned by dungeon-floors: write `contracts/dungeon-puzzle.change-request.md` asking for the line if the table has no per-kind hook).
+- [x] `grid-search.ts`: breadth-first search over (cell, theme state) with a state cap, returning the shortest path length or null.
+- [x] Boulders: build by pulling boulders away from goals from the solved room (so the solution is known), a hole or switch goal, `solve`, `step` that pushes one boulder and refuses a push into a wall or another boulder, a painter.
+- [x] Ledges: build a room whose ledge tiles are crossed one way (down), `solve` over directed edges, `step` that hops a ledge and refuses to climb back, a painter. A ledge is never the only way back to the doorway.
+- [x] Rotating gates: build turnstile arms, `solve` over (cell, every gate's rotation), `step` that moves, a push rotates a gate a quarter turn, a painter.
+- [x] Register the three themes (each theme file calls `registerPuzzle`) and list them in the Victory Road theme order in `src/data/overworld/dungeon-floors.ts` (owned by dungeon-floors: write `contracts/dungeon-puzzle.change-request.md` asking for the line if the table has no per-kind hook).
 
 ## Acceptance
 
-- [ ] `pnpm exec vitest run test/overworld/dungeon/puzzles/boulders test/overworld/dungeon/puzzles/ledges test/overworld/dungeon/puzzles/gates` passes: all three specs pass `expectPuzzleContract`, 200 seeds per depth 0 to 7 stay in their band, replaying the solver's moves through `step` leaves the exit door open, and gate states stay under the search cap.
-- [ ] A boulder room can never be left unsolvable by a player's pushes without leaving and re-entering (a test that the reset rebuilds it).
-- [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
+- [x] `pnpm exec vitest run test/overworld/dungeon/puzzles/boulders test/overworld/dungeon/puzzles/ledges test/overworld/dungeon/puzzles/gates` passes: all three specs pass `expectPuzzleContract`, 200 seeds per depth 0 to 7 stay in their band, replaying the solver's moves through `step` leaves the exit door open, and gate states stay under the search cap.
+- [x] A boulder room can never be left unsolvable by a player's pushes without leaving and re-entering (a test that the reset rebuilds it).
+- [x] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 
 ## Sizing
 

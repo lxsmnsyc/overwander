@@ -137,3 +137,7 @@ The brief owns `src/overworld/dungeon/puzzles/grid-search.ts`, but the contract 
 ## Floor rule (moved)
 
 The floor rule from the dungeon-gimmicks review (puzzle doorways apart, a redraw when a room misses its band, the exit-doorway check) is in [dungeon-floor.change-request.md](dungeon-floor.change-request.md).
+
+## Decision
+
+Accepted, 2026-11-28: dungeon-victory-road adds `VICTORY_ROAD_THEMES` to `src/data/overworld/dungeon-floors.ts` (added to its brief). The shared search stays at `src/overworld/dungeon/grid-search.ts`; dungeon-gimmicks-floor imports it from there. No contract change.

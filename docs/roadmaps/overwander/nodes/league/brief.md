@@ -20,7 +20,7 @@ depends_on: []
 
 ## Goal
 
-Each region's League as one building and one run, shipped whole on `feat/league`: the `EliteFour` lot is the League gate, the tower holds Victory Road (floors 1 to 3, puzzle floors) under a landing and the Elite Four and Champion ladder (floors 4 to 8) above it, and the `Champion` lot is the Hall of Fame. The single overworld fights against the members and the Champion are removed. Players never see a tower without its road, which is why the parts ship as one story.
+Each region's League as one building and one run, shipped whole on `feat/league`: the `EliteFour` lot is the League gate, the tower holds Victory Road (floors 1 to 3, puzzle floors) under a landing and the Elite Four and Champion ladder (floors 4 to 8) above it, and the `Champion` lot leaves the towns, with the Hall of Fame as a list in the gate's entrance window. The single overworld fights against the members and the Champion are removed. Players never see a tower without its road, which is why the parts ship as one story.
 
 ## Context
 

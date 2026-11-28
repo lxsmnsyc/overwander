@@ -1,7 +1,7 @@
 ---
 id: league
 title: The League tower
-status: todo
+status: done
 priority: should
 type: story
 outline: false

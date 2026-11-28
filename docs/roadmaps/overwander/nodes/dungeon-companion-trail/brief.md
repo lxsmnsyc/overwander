@@ -1,7 +1,7 @@
 ---
 id: dungeon-companion-trail
 title: Companion Trail
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

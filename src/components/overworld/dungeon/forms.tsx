@@ -3,6 +3,8 @@ import type { JSX } from '@solidjs/web';
 import type { HallOfFameEntry } from '../../../data/overworld/dungeon-elite-four';
 import { LEGEND_NAMES } from '../../../data/overworld/experts';
 import { type DungeonEntry, findSummitSeat, isSummitEntry } from '../../../game/dungeon/entry';
+import { getPartnerNpc } from '../../../overworld/npcs/partners';
+import { getSpeciesData } from '../../../data/species';
 import {
   DUNGEON_WINDOW,
   type DungeonRunRecord,
@@ -50,6 +52,40 @@ export function nameSummitSeat(entry: DungeonEntry, now: number): string | null 
   const legend = findSummitSeat(entry, now);
 
   return legend == null ? null : LEGEND_NAMES[legend];
+}
+
+/**
+ * What the partner at a Companion Trail gate says, with their name, or
+ * null at any other gate. A partner who has given their gift greets an
+ * old friend instead of promising it
+ */
+export function describePartner(entry: DungeonEntry): { name: string; line: string } | null {
+  if (entry.partner == null) {
+    return null;
+  }
+
+  const npc = getPartnerNpc(entry.partner);
+
+  return {
+    name: sayDungeon(npc.name),
+    line: sayDungeon(entry.gifted === true ? npc.again : npc.greet),
+  };
+}
+
+/** The line naming a partner's gift on the result, or null when the run was given none */
+export function describeGift(tally: DungeonTally): string | null {
+  if (tally.gift == null) {
+    return null;
+  }
+
+  const name = sayDungeon(getPartnerNpc(tally.gift.partner).name);
+  const { gift } = tally.gift;
+
+  // An egg goes to the nursery rather than the bag, so the line says where
+  if ('egg' in gift) {
+    return sayDungeon('result_gift_egg', { name, species: getSpeciesData(gift.egg).name });
+  }
+  return sayDungeon('result_gift_item', { name, item: describeItem(gift.item) });
 }
 
 export interface EntryInput {
@@ -113,6 +149,11 @@ export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
       <Status tone="alert" message={describeRefusal(props.input.entry, props.input.notice)} />
       <Show when={nameSummitSeat(props.input.entry, props.input.now)}>
         {(legend) => <Note>{sayDungeon('summit_seat', { name: legend() })}</Note>}
+      </Show>
+      <Show when={describePartner(props.input.entry)}>
+        {(partner) => (
+          <Note>{sayDungeon('partner_says', { name: partner().name, line: partner().line })}</Note>
+        )}
       </Show>
       <Show when={props.input.entry.fame}>{(fame) => <HallOfFame fame={fame()} />}</Show>
       <DialogActions>
@@ -231,6 +272,7 @@ export const DungeonResultForm = defineForm<ResultInput, never>({
               : null
           }
         />
+        <Show when={describeGift(tally())}>{(line) => <Note>{line()}</Note>}</Show>
         <Show
           when={tally().items.length > 0}
           fallback={<Note>{sayDungeon('result_nothing')}</Note>}

@@ -1,7 +1,12 @@
 import 'server-only';
 import type Awards from '../data/ids/awards';
 import type { FrontierRule } from '../data/overworld/experts';
-import type { DungeonGate, DungeonKind, DungeonRunRecord } from '../model/dungeon-record';
+import type {
+  DungeonClearPrize,
+  DungeonGate,
+  DungeonKind,
+  DungeonRunRecord,
+} from '../model/dungeon-record';
 import type { Spawn } from '../overworld/chunk-snapshot';
 import type { DungeonFoe, FoeFace } from '../overworld/dungeon/fights';
 import type { Floor } from '../overworld/dungeon/floor';
@@ -16,8 +21,12 @@ import type { Sql, Tx } from './db';
 
 /** What a kind tells the fights: who each foe fields, and what a win or a clear pays beyond gold */
 export interface DungeonKindSpec {
-  /** The foe's party */
-  roster: (run: DungeonRunRecord, foe: DungeonFoe) => Spawn[];
+  /**
+   * The foe's party, or several parties for a foe that is a group of
+   * trainers (the Companion Trail's pairs): each is staged as its own
+   * team on the foe's side
+   */
+  roster: (run: DungeonRunRecord, foe: DungeonFoe) => Spawn[] | Spawn[][];
   /** The house rule, Frontier only */
   rules?: FrontierRule;
   /** The AI partner's side, Companion Trail only */
@@ -25,16 +34,28 @@ export interface DungeonKindSpec {
   /**
    * Called on the settle that marks the foe beaten, inside its
    * transaction, which holds the run row: everything it writes goes
-   * through `transaction`, and a throw undoes the win with it
+   * through `transaction`, and a throw undoes the win with it. May
+   * resolve what it did, such as a heal, for the settle to answer
    */
-  onFoeWon?: (run: DungeonRunRecord, foe: DungeonFoe, transaction: Tx) => Promise<void>;
+  onFoeWon?: (
+    run: DungeonRunRecord,
+    foe: DungeonFoe,
+    transaction: Tx,
+    // oxlint-disable-next-line typescript/no-invalid-void-type -- the kinds that heal nothing resolve nothing
+  ) => Promise<DungeonFoeWin | void>;
   /**
    * Called after the clear that ended the run has committed, in a
    * transaction of its own, and again for each clear asked of the run
    * after: awards, marks, gifts, written through `transaction` and
-   * idempotently
+   * idempotently. `context` is read before the transaction opens.
+   * Resolves what this clear paid, for the result to name, or nothing
    */
-  onCleared?: (run: DungeonRunRecord, transaction: Tx) => Promise<void>;
+  onCleared?: (
+    run: DungeonRunRecord,
+    transaction: Tx,
+    context: DungeonClearContext,
+    // oxlint-disable-next-line typescript/no-invalid-void-type -- the kinds that name no prize resolve nothing
+  ) => Promise<DungeonClearPrize | void>;
   /**
    * Called by the climb that moved the run up one floor, inside its
    * transaction, with the run already on its new floor. A throw undoes
@@ -47,6 +68,43 @@ export interface DungeonKindSpec {
    * out, or answering null, the row keeps the foe's label and no sheet
    */
   describeFoe?: (run: DungeonRunRecord, foe: DungeonFoe, floor: Floor) => FoeFace | null;
+}
+
+/** What a won fight's hook did beyond the win, for the fight's answer to say */
+export interface DungeonFoeWin {
+  /** The party was healed, as the Companion Trail's partner does */
+  healed?: boolean;
+}
+
+/** What a clear hook is handed beside the transaction, read before it opens */
+export interface DungeonClearContext {
+  /** The player whose run it is */
+  uid: string;
+  /** A purse as the player's buddy and Luck Incense make it, keyed like every purse */
+  boostGold: (payKey: string, base: number) => number;
+}
+
+/** Whether a roster entry is one spawn rather than a whole party: a spawn starts with its species */
+function isSpawn(entry: Spawn | Spawn[]): entry is Spawn {
+  return typeof entry[0] === 'number';
+}
+
+/** A kind's party list for a foe, one party per trainer, whichever shape its roster answers */
+export function listFoeParties(roster: Spawn[] | Spawn[][]): Spawn[][] {
+  const parties: Spawn[][] = [];
+  const single: Spawn[] = [];
+
+  for (const entry of roster) {
+    if (isSpawn(entry)) {
+      single.push(entry);
+    } else if (entry.length > 0) {
+      parties.push(entry);
+    }
+  }
+  if (single.length > 0) {
+    parties.unshift(single);
+  }
+  return parties;
 }
 
 const KINDS = new Map<DungeonKind, DungeonKindSpec>();

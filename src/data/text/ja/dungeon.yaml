@@ -31,6 +31,27 @@ entry_go_in: なかに もどる
 fame_title: でんどういり
 fame_empty: 'この じかんたいに タワーを せいはした ひとは まだ いない。'
 summit_seat: 'この じかんたいは {name}が いただきで まっている。'
+partner_says: '{name}「{line}」'
+partner_cheryl: モミ
+partner_cheryl_greet: 'この もりの みちは トレーナーで いっぱい。 いっしょに あるきましょう。 ラッキーが ポケモンを みてあげるし、 さいごに わたしたい ものが あるの。'
+partner_cheryl_again: 'また もりの みちへ? うれしいわ。 ラッキーと いっしょに また あるきましょう。'
+partner_cheryl_heal: 'ラッキー、 てつだって あげて。 はい、 げんきに なったわ。'
+partner_mira: ミル
+partner_mira_greet: 'ミル どうくつで まいごに なるの。 いっしょに きて くれる? ユンゲラーが とちゅうで かいふくするよ。 さいごに プレゼントも あるよ。'
+partner_mira_again: 'また きてくれた! ミル すこし みちを おぼえたよ。 いっしょに いこう。'
+partner_mira_heal: 'ユンゲラー、 みんなを なおして! ミル できた!'
+partner_riley: ゲン
+partner_riley_greet: 'この しまの みちは トレーナーが まもっている。 ルカリオと ともに たたかい、 とちゅうで ポケモンを いやそう。 さいごに だいじな ものを わたすよ。'
+partner_riley_again: 'また あえたね。 ルカリオも きみを おぼえている。 もういちど しまを あるこう。'
+partner_riley_heal: 'ポケモンを いやそう。 ルカリオ、 てを かしてくれ。'
+partner_buck: バク
+partner_buck_greet: 'やまの うえまで いくのか? オレも いくぜ! ネンドールと いっしょに とちゅうで かいふくしてやる。 てっぺんで あつい おくりものが まってるぜ。'
+partner_buck_again: 'また きたのか! もういっかい やまに のぼるか? ネンドールも やる きだぜ!'
+partner_buck_heal: 'じっと してな、 なおしてやる! もう だいじょうぶだ!'
+partner_marley: マイ
+partner_marley_greet: '…この みちは けわしい。 いっしょに いく。 ウインディが てつだう。 …さいごに わたす ものが ある。'
+partner_marley_again: '…また きた。 …よかった。 ウインディも まってた。'
+partner_marley_heal: '…ウインディ。 たすけて あげて。 …これで いい。'
 
 foe_room: トレーナー
 foe_guard: かいだんの ばんにん
@@ -52,6 +73,8 @@ result_failed: ちょうせん しっぱい
 result_left: ちょうせんを やめた
 result_floor: '{floor}かいまで すすんだ。'
 result_gold: 'かせいだ おかね: {gold}'
+result_gift_item: '{name}から {item}を もらった!'
+result_gift_egg: '{name}から {species}の タマゴを もらった! タマゴは あずかりやで まっている。'
 result_found: 'とちゅうで みつけた もの:'
 result_nothing: 'とちゅうで みつけた ものは ない。'
 result_done: せかいに もどる

@@ -113,6 +113,20 @@ or a plate outside an item cache, and the only ordinary source of gems. The
 grotto in sixty-four holds an egg of the biome, which is the same egg a nest
 would have laid without the half-day wait.
 
+## Companion Trail gifts
+
+Each Companion Trail partner gives one gift, the first time a player clears one
+of that partner's trails, once per account. Later clears of any of their gates
+pay 2,500 to 7,500 gold instead.
+
+| Partner | Their gate stands      | Gift                   |
+| ------- | ---------------------- | ---------------------- |
+| Cheryl  | In a forest            | **Lucky Egg**          |
+| Mira    | Beside a cave mouth    | **Twisted Spoon**      |
+| Riley   | On an island           | A Riolu egg (see eggs) |
+| Buck    | On a volcano           | **Flame Orb**          |
+| Marley  | In the badlands        | **Quick Claw**         |
+
 ## Pickup
 
 The one source that is not a landmark. A buddy with **Pickup** finds something

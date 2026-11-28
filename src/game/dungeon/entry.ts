@@ -1,7 +1,14 @@
-import { readDungeonRun, readDungeonStart, readHallOfFame } from '../../auth/dungeon';
+import {
+  readDungeonRun,
+  readDungeonStart,
+  readHallOfFame,
+  readTrailGift,
+} from '../../auth/dungeon';
 import type { HallOfFameEntry } from '../../data/overworld/dungeon-elite-four';
 import { rollSummitLegend } from '../../data/overworld/dungeon-summit';
+import type { TrailPartner } from '../../data/overworld/dungeon-trail';
 import type { Legend } from '../../data/overworld/experts';
+import { findKeyPartner } from '../../overworld/npcs/partners';
 import {
   DungeonKind,
   type DungeonRef,
@@ -28,6 +35,10 @@ export interface DungeonEntry {
    * entrance offers floor 1 beside it. Left out at gates that start at 0
    */
   start?: number;
+  /** The partner who meets the player at a Companion Trail gate; left out at any other gate */
+  partner?: TrailPartner;
+  /** Whether that partner has already given the player their gift */
+  gifted?: boolean;
 }
 
 /** Whether an entrance is a Summit's, which opens only to a Champion */
@@ -62,6 +73,15 @@ async function readFame(ref: DungeonRef): Promise<HallOfFameEntry[]> {
   }
 }
 
+/** Whether a trail's partner has given their gift. A failed read greets the player as new */
+async function readGifted(ref: DungeonRef): Promise<boolean> {
+  try {
+    return await readTrailGift(ref);
+  } catch {
+    return false;
+  }
+}
+
 /** Where a fresh climb of a League tower starts. A failed read offers floor 1 alone */
 async function readStart(ref: DungeonRef): Promise<number> {
   try {
@@ -80,10 +100,12 @@ async function readStart(ref: DungeonRef): Promise<number> {
  */
 export default async function readDungeonEntry(ref: DungeonRef): Promise<DungeonEntry> {
   const league = ref.kind === DungeonKind.EliteFour;
-  const [run, fame, start] = await Promise.all([
+  const trail = ref.kind === DungeonKind.CompanionTrail;
+  const [run, fame, start, gifted] = await Promise.all([
     readDungeonRun(ref),
     league ? readFame(ref) : Promise.resolve(undefined),
     league ? readStart(ref) : Promise.resolve(0),
+    trail ? readGifted(ref) : Promise.resolve(false),
   ]);
   let state: DungeonEntryState = 'open';
 
@@ -99,6 +121,14 @@ export default async function readDungeonEntry(ref: DungeonRef): Promise<Dungeon
   }
   if (start > 0) {
     entry.start = start;
+  }
+
+  // A trail's partner is read off the gate, so the open sends the one standing there
+  const partner = trail ? findKeyPartner(ref.key) : null;
+
+  if (partner != null) {
+    entry.partner = partner;
+    entry.gifted = gifted;
   }
   return entry;
 }

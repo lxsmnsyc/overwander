@@ -1,6 +1,7 @@
 import type { DungeonEntry } from '../../../game/dungeon/entry';
 import type { DungeonNotice, DungeonStore } from '../../../game/dungeon/store';
 import type { DungeonRunRecord } from '../../../model/dungeon-record';
+import { getPartnerNpc } from '../../../overworld/npcs/partners';
 import type { FloorFoe } from '../../../overworld/dungeon/floor';
 import describeFailure from '../../../i18n/refusals';
 import type { ActionForm } from '../../forms/form';
@@ -65,11 +66,14 @@ export async function enterDungeon(entry: DungeonEntry, deps: EntryDeps): Promis
       continue;
     }
 
-    // Floor 1 when asked for, else the floor the kind starts the player on
-    const refused: Awaited<ReturnType<DungeonStore['open']>> =
-      answer === 'start'
-        ? await deps.store.open(at.ref, party, undefined, 'start')
-        : await deps.store.open(at.ref, party);
+    // Floor 1 when asked for, else the floor the kind starts the player on,
+    // with the partner who met them at a trail gate
+    const refused = await deps.store.open(
+      at.ref,
+      party,
+      at.partner,
+      answer === 'start' ? 'start' : undefined,
+    );
 
     if (refused == null) {
       return true;
@@ -121,6 +125,9 @@ export type NoticeSaid = { toast: string; tone: 'neutral' | 'ember' } | { stairs
 export function describeNotice(notice: DungeonNotice): NoticeSaid {
   if (notice.kind === 'guarded') {
     return { stairs: true };
+  }
+  if (notice.kind === 'healed') {
+    return { toast: sayDungeon(getPartnerNpc(notice.partner).heal), tone: 'neutral' };
   }
   if (notice.kind === 'taken') {
     return { toast: sayDungeon('stash_taken'), tone: 'neutral' };

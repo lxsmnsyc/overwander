@@ -6,8 +6,10 @@ import { NPC_BATTLE_LIMITS } from '../data/constants/battle-limits';
 import { FrontierRule } from '../data/overworld/experts';
 import Weather from '../data/overworld/weather';
 import {
+  type DungeonClearAnswer,
   type DungeonFightResult,
   type DungeonFightStart,
+  type DungeonFoeBeaten,
   type DungeonKind,
   type DungeonRunRecord,
   isRunLive,
@@ -46,7 +48,12 @@ import {
   readOwnRun,
 } from './dungeons';
 import loadDungeonKinds from './dungeon-kinds';
-import { type DungeonKindSpec, findDungeonKindSpec } from './dungeon-registry';
+import {
+  type DungeonClearContext,
+  type DungeonKindSpec,
+  findDungeonKindSpec,
+  listFoeParties,
+} from './dungeon-registry';
 import { recordSeenOpponents } from './pokedex';
 import { moveGoldIn } from './profile';
 import { bumpProgress } from './quest-progress';
@@ -101,6 +108,14 @@ function readEntranceSnapshot(run: DungeonRunRecord): ChunkSnapshot {
     run.ref.windowAt,
     asOffset(0),
   );
+}
+
+/** The run party's highest level, or null for a party with no rows */
+async function readPartyTop(ids: readonly string[]): Promise<number | null> {
+  const rows = await getSql()`select max(level) as top from caught where id = any(${[...ids]})`;
+  const top: unknown = rows.at(0)?.top;
+
+  return top == null ? null : asNumber(top);
 }
 
 /** One of a run's fights, read off its battle row */
@@ -163,6 +178,7 @@ async function answerUnsettledFights(
   run: DungeonRunRecord,
   foeId: string,
   now: number,
+  healed: { value: boolean },
 ): Promise<'failed' | 'refused' | 'beaten' | DungeonFightStart | null> {
   let failing = false;
   let going: DungeonFightStart | null = null;
@@ -176,8 +192,12 @@ async function answerUnsettledFights(
     if (fight.outcome === BattleOutcome.Won) {
       const foe = findFoe(run, fight.foe);
 
-      if (foe != null && (await settleWin(uid, run, foe, now)).marked !== 'refused') {
+      const settled = foe == null ? null : await settleWin(uid, run, foe, now);
+
+      if (foe != null && settled != null && settled.marked !== 'refused') {
         beaten.add(foe.id);
+        // A heal it brought is answered with the start, so the browser still says it
+        healed.value ||= settled.healed;
       }
       continue;
     }
@@ -215,7 +235,7 @@ export async function startDungeonFight(
   foeId: string,
   rented: number[],
   now: number,
-): Promise<DungeonFightStart | 'refused' | 'beaten'> {
+): Promise<DungeonFightStart | DungeonFoeBeaten | 'refused' | 'beaten'> {
   const run = await readOwnRun(getSql(), uid, runId, false);
 
   if (run.status !== 'active' || !isRunLive(run, now)) {
@@ -223,16 +243,17 @@ export async function startDungeonFight(
   }
 
   // A fight the run never settled is answered first
-  const unsettled = await answerUnsettledFights(uid, run, foeId, now);
+  const healed = { value: false };
+  const unsettled = await answerUnsettledFights(uid, run, foeId, now, healed);
 
   if (unsettled === 'failed' || unsettled === 'refused') {
     return 'refused';
   }
   if (unsettled === 'beaten') {
-    return 'beaten';
+    return healed.value ? 'beaten-healed' : 'beaten';
   }
   if (unsettled != null) {
-    return unsettled;
+    return healed.value ? { ...unsettled, healed: true } : unsettled;
   }
 
   const foe = findFoe(run, foeId);
@@ -258,27 +279,29 @@ export async function startDungeonFight(
   }
 
   const snapshot = readEntranceSnapshot(run);
-  const staging = stageDungeonFoe(run.ref.kind, foe.tier, run.floor);
+  // A kind with a partner fights at the party's own levels: the partner
+  // keeps pace with the strongest, and so do the foes
+  const partyTop = spec.allies == null ? null : await readPartyTop(run.party);
+  const staging = stageDungeonFoe(run.ref.kind, foe.tier, run.floor, partyTop ?? undefined);
   // The name and sheet the battle row keeps, so the fight reads back as who it was against
   const face = spec.describeFoe?.(run, foe, getRunFloor(run)) ?? null;
-  const roster = spec.roster(run, foe);
+  // One party per trainer the foe stands for: one for every kind but the trail's pairs
+  const foeParties: CatchSnapshot[][] = [];
 
-  if (roster.length === 0) {
+  for (const roster of listFoeParties(spec.roster(run, foe))) {
+    foeParties.push(
+      createStopParty(snapshot, roster, staging.shadow, staging.levels, staging.outfit),
+    );
+  }
+  if (foeParties.length === 0) {
     return 'refused';
   }
 
-  const foeParty = createStopParty(
-    snapshot,
-    roster,
-    staging.shadow,
-    staging.levels,
-    staging.outfit,
-  );
   const allies = createStopParty(
     snapshot,
     spec.allies?.(run) ?? [],
     false,
-    staging.levels,
+    partyTop == null ? staging.levels : [partyTop, partyTop],
     staging.outfit,
   );
 
@@ -313,9 +336,16 @@ export async function startDungeonFight(
   }
 
   const battleId = `${getFightBattlePrefix(run.id, foe.id)}${newDocId()}`;
-  const foeTeam = newDocId();
+  const foeTeams: string[] = [];
+
+  for (let at = 0; at < foeParties.length; at++) {
+    foeTeams.push(newDocId());
+  }
+
+  // The first foe first and the player second, as every fight has had
+  // them; a partner and a second foe trainer come after
   const teams = [
-    { battle_id: battleId, position: 0, snapshot_id: foeTeam, player: null as string | null },
+    { battle_id: battleId, position: 0, snapshot_id: foeTeams[0], player: null as string | null },
     { battle_id: battleId, position: 1, snapshot_id: party, player: uid as string | null },
   ];
 
@@ -326,11 +356,14 @@ export async function startDungeonFight(
         values (${party}, ${uid}, ${PLAYER_ALLIANCE}, ${jsonOf(transaction, rentedParty)})
       `;
     }
-    // The foe's party belongs to nobody, the way a stop's does
-    await transaction`
-      insert into team_snapshots (id, player, alliance, catches)
-      values (${foeTeam}, null, ${STOP_ALLIANCE}, ${jsonOf(transaction, foeParty)})
-    `;
+    // Each foe's party belongs to nobody, the way a stop's does, and all
+    // stand on one side, so the fight is won only once every one is down
+    for (const [at, foeParty] of foeParties.entries()) {
+      await transaction`
+        insert into team_snapshots (id, player, alliance, catches)
+        values (${foeTeams[at]}, null, ${STOP_ALLIANCE}, ${jsonOf(transaction, foeParty)})
+      `;
+    }
     // And so does the partner's, on the player's side
     if (allies.length > 0) {
       const allyTeam = newDocId();
@@ -339,13 +372,21 @@ export async function startDungeonFight(
         insert into team_snapshots (id, player, alliance, catches)
         values (${allyTeam}, null, ${PLAYER_ALLIANCE}, ${jsonOf(transaction, allies)})
       `;
-      teams.push({ battle_id: battleId, position: 2, snapshot_id: allyTeam, player: null });
+      teams.push({
+        battle_id: battleId,
+        position: teams.length,
+        snapshot_id: allyTeam,
+        player: null,
+      });
+    }
+    for (const team of foeTeams.slice(1)) {
+      teams.push({ battle_id: battleId, position: teams.length, snapshot_id: team, player: null });
     }
     // Underground, out of the world's sky
     await transaction`
       insert into battles (id, raid_id, species, outcome, started_at, biome, weather, limits,
                            rules, opponent, opponent_sprite)
-      values (${battleId}, null, ${foeParty[0].species}, ${BattleOutcome.Unfinished}, ${now},
+      values (${battleId}, null, ${foeParties[0][0].species}, ${BattleOutcome.Unfinished}, ${now},
               ${snapshot.biomeAt(run.ref.cell)}, ${Weather.Clear}, ${NPC_BATTLE_LIMITS},
               ${rules}, ${face?.name ?? foe.label}, ${face?.sprite ?? ''})
     `;
@@ -360,7 +401,7 @@ export async function startDungeonFight(
   });
 
   await recordSeenOpponents(battleId, [uid]);
-  return { battle: battleId };
+  return healed.value ? { battle: battleId, healed: true } : { battle: battleId };
 }
 
 /**
@@ -410,7 +451,9 @@ export async function settleDungeonFight(
   if (settled.marked === 'refused') {
     return { won, gold: 0, run: await readOwnRun(getSql(), uid, run.id, false) };
   }
-  return { won, gold: settled.paid, run: settled.marked.run };
+  return settled.healed
+    ? { won, gold: settled.paid, run: settled.marked.run, healed: true }
+    : { won, gold: settled.paid, run: settled.marked.run };
 }
 
 /**
@@ -426,7 +469,11 @@ async function settleWin(
   run: DungeonRunRecord,
   foe: DungeonFoe,
   now: number,
-): Promise<{ marked: { run: DungeonRunRecord; added: boolean } | 'refused'; paid: number }> {
+): Promise<{
+  marked: { run: DungeonRunRecord; added: boolean } | 'refused';
+  paid: number;
+  healed: boolean;
+}> {
   // Rolled before the transaction, which holds the run row: the buddy
   // read is a question of its own
   const purse = rollFightPurse(run, getRunFloor(run), foe, uid);
@@ -438,7 +485,7 @@ async function settleWin(
     const marked = await markDungeonFoeBeatenIn(transaction, uid, run.id, foe.id, now);
 
     if (marked === 'refused' || !marked.added) {
-      return { marked, paid: 0 };
+      return { marked, paid: 0, healed: false };
     }
 
     let paid = 0;
@@ -460,8 +507,9 @@ async function settleWin(
     }
     // Before the commit and on this transaction, so a hook that throws
     // undoes the win with it
-    await hook?.(marked.run, foe, transaction);
-    return { marked, paid };
+    const answered = await hook?.(marked.run, foe, transaction);
+
+    return { marked, paid, healed: answered?.healed === true };
   });
 
   if (settled.paid > 0) {
@@ -481,7 +529,7 @@ export async function clearDungeonRunAndReward(
   uid: string,
   runId: string,
   now: number,
-): Promise<DungeonRunRecord | 'refused'> {
+): Promise<DungeonClearAnswer | 'refused'> {
   let cleared = await clearDungeonRun(uid, runId, now);
 
   if (cleared === 'refused') {
@@ -495,8 +543,21 @@ export async function clearDungeonRunAndReward(
   const hook = getKindSpec(cleared.ref.kind)?.onCleared;
   const done = cleared;
 
-  if (hook != null) {
-    await tx(async (transaction) => hook(done, transaction));
+  if (hook == null) {
+    return cleared;
   }
-  return cleared;
+
+  // The buddy is a question of its own, asked before the hook's
+  // transaction opens, as a fight's purse is
+  const overworld = createOverworld(uid, await resolveBuddy(uid));
+  const context: DungeonClearContext = {
+    uid,
+    boostGold: (payKey, base) => overworld.checkGoldReward(payKey, base),
+  };
+  const prize = await tx(async (transaction) => hook(done, transaction, context));
+
+  if (prize != null && prize.gold > 0) {
+    await bumpProgress(uid, [[Metric.GoldEarned, 0, prize.gold]]);
+  }
+  return prize == null ? cleared : { ...cleared, prize };
 }

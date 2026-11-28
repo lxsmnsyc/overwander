@@ -2,6 +2,8 @@
 // assertions that tsc requires but tsgolint (resolving const enums to
 // number) considers unnecessary
 // oxlint-disable typescript/no-unnecessary-type-assertion
+import type { Items } from '../data/ids/items';
+import type { Species } from '../data/ids/species';
 import type { ItemStack } from '../data/overworld/item-pool';
 import { Depth } from '../overworld/depth';
 import type { Generation } from '../overworld/world';
@@ -102,18 +104,40 @@ export interface DungeonStashPrize {
 /** What a fight start answers. Filled in by dungeon-fights */
 export interface DungeonFightStart {
   battle: string;
+  /** A win nobody settled was settled by this start, and its kind healed the party */
+  healed?: boolean;
 }
+
+/**
+ * A start's `'beaten'` when the win nobody settled, settled by this
+ * start, also healed the party: said so the browser can say it
+ */
+export type DungeonFoeBeaten = 'beaten-healed';
 
 /** What a won fight pays beyond gold. Filled in by dungeon-fights */
 export interface DungeonPrize {
   items: ItemStack[];
 }
 
+/**
+ * What a kind's clear paid beyond the fights, for the result to name:
+ * gold, and a gift handed over (an item, or an egg laid in the nursery)
+ */
+export interface DungeonClearPrize {
+  gold: number;
+  gift?: { item: Items } | { egg: Species };
+}
+
+/** A cleared run as the clear answers it, with what this clear paid when it paid anything */
+export type DungeonClearAnswer = DungeonRunRecord & { prize?: DungeonClearPrize };
+
 export interface DungeonFightResult {
   won: boolean;
   gold: number;
   run: DungeonRunRecord;
   prize?: DungeonPrize;
+  /** The kind healed the party after this win (the Companion Trail's partner) */
+  healed?: boolean;
 }
 
 /**

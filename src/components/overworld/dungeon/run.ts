@@ -2,12 +2,19 @@ import { settleDungeonFight } from '../../../auth/dungeon';
 import type { ItemStack } from '../../../data/overworld/item-pool';
 import createDungeonStore, {
   type DungeonDeps,
+  type DungeonNotice,
   type DungeonStore,
   type DungeonWalk,
 } from '../../../game/dungeon/store';
 import type { ActiveBattle } from '../../../game/session/types';
 import { createStore } from '../../../game/store';
-import type { DungeonFightResult, DungeonRunRecord } from '../../../model/dungeon-record';
+import type {
+  DungeonClearAnswer,
+  DungeonFightResult,
+  DungeonRunRecord,
+} from '../../../model/dungeon-record';
+import { findKeyPartner } from '../../../overworld/npcs/partners';
+import type { TrailGift, TrailPartner } from '../../../data/overworld/dungeon-trail';
 import type { FloorDoorKind, FloorFoe } from '../../../overworld/dungeon/floor';
 
 /**
@@ -31,6 +38,8 @@ export interface DungeonTally {
   items: ItemStack[];
   /** The highest floor stood on, 0 the first */
   floor: number;
+  /** What a Companion Trail partner handed over at the exit, on the first clear */
+  gift?: { partner: TrailPartner; gift: TrailGift };
 }
 
 const EMPTY_TALLY: DungeonTally = { run: null, gold: 0, items: [], floor: 0 };
@@ -48,7 +57,34 @@ let board: DungeonBoard | null = null;
  * battle screen ends the run there), kept so the next board to mount
  * still says how it ended
  */
-let unsaid: DungeonRunRecord | null = null;
+let unsaid: DungeonClearAnswer | null = null;
+
+/**
+ * Notices given while no board was mounted (the heal after a fight),
+ * said by the next board, and only for the run they were given in
+ */
+let unheard: { run: string; notice: DungeonNotice }[] = [];
+
+/** Say a notice on the mounted board, or keep it for the next one */
+function sayNotice(run: string, notice: DungeonNotice): void {
+  if (board == null) {
+    unheard.push({ run, notice });
+    return;
+  }
+  board.notify(notice);
+}
+
+/** Drop the kept notices of every run but this one, or all of them */
+function dropUnheard(keep: string | null): void {
+  const kept: { run: string; notice: DungeonNotice }[] = [];
+
+  for (const held of unheard) {
+    if (held.run === keep) {
+      kept.push(held);
+    }
+  }
+  unheard = kept;
+}
 
 export const dungeonTally = createStore<DungeonTally>(EMPTY_TALLY);
 
@@ -58,6 +94,7 @@ function addToTally(run: DungeonRunRecord, gold: number, items: ItemStack[]): vo
   const base = current.run === run.id ? current : { ...EMPTY_TALLY, run: run.id };
 
   dungeonTally.set({
+    ...base,
     run: run.id,
     gold: base.gold + gold,
     items: [...base.items, ...items],
@@ -82,8 +119,17 @@ export const dungeonRun: DungeonStore = createDungeonStore({
   notify: (notice) => {
     board?.notify(notice);
   },
-  closed: (run: DungeonRunRecord) => {
-    addToTally(run, 0, []);
+  closed: (run: DungeonClearAnswer) => {
+    // A run that ended says nothing more on a later board
+    dropUnheard(null);
+    addToTally(run, run.prize?.gold ?? 0, []);
+    // The partner's gift, named on the result
+    const gift = run.prize?.gift;
+    const partner = gift == null ? null : findKeyPartner(run.ref.key);
+
+    if (gift != null && partner != null) {
+      dungeonTally.set({ ...dungeonTally.get(), gift: { partner, gift } });
+    }
     if (board == null) {
       unsaid = run;
       return;
@@ -95,6 +141,11 @@ export const dungeonRun: DungeonStore = createDungeonStore({
 // Every floor stood on counts toward the floor the result names
 dungeonRun.walk.subscribe((walk) => {
   const current = dungeonTally.get();
+
+  // Notices kept for another run are not this one's to say
+  if (walk != null) {
+    dropUnheard(walk.run.id);
+  }
 
   if (walk != null && (current.run !== walk.run.id || current.floor < walk.run.floor)) {
     addToTally(walk.run, 0, []);
@@ -117,6 +168,13 @@ export function attachDungeonBoard(next: DungeonBoard): () => void {
   const pending = unsaid;
 
   unsaid = null;
+  // And the notices nobody heard, before it
+  const notices = unheard;
+
+  unheard = [];
+  for (const held of notices) {
+    next.notify(held.notice);
+  }
   if (pending != null) {
     next.closed(pending);
   }
@@ -134,6 +192,13 @@ export function attachDungeonBoard(next: DungeonBoard): () => void {
  */
 export function settleDungeonWalk(result: DungeonFightResult): void {
   addToTally(result.run, result.gold, result.prize?.items ?? []);
+
+  // The trail's partner healed the party after this win: said where it happened
+  const partner = result.healed === true ? findKeyPartner(result.run.ref.key) : null;
+
+  if (partner != null) {
+    sayNotice(result.run.id, { kind: 'healed', partner });
+  }
   dungeonRun.fought(result);
 }
 

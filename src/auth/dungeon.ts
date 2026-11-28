@@ -25,10 +25,13 @@ import {
 } from '../server/dungeon-fights';
 import { readDungeonGates as gatesOnServer } from '../server/dungeon-gates';
 import { readHallOfFame as fameOnServer } from '../server/dungeon-elite-four';
+import { hasTrailGift as giftOnServer } from '../server/dungeon-trail';
 import type { HallOfFameEntry } from '../data/overworld/dungeon-elite-four';
 import type {
+  DungeonClearAnswer,
   DungeonFightResult,
   DungeonFightStart,
+  DungeonFoeBeaten,
   DungeonGate,
   DungeonRef,
   DungeonRunRecord,
@@ -39,6 +42,7 @@ import { readOnly } from './server-calls';
 import getIdToken from './session';
 
 export type {
+  DungeonClearAnswer,
   DungeonFightResult,
   DungeonFightStart,
   DungeonRef,
@@ -163,6 +167,22 @@ async function readFameOnServer(token: string, ref: DungeonGate): Promise<HallOf
 }
 readOnly(readFameOnServer);
 
+/**
+ * Whether the partner at a Companion Trail gate has already given the
+ * player their gift, so the gate greets them as an old friend
+ */
+export async function readTrailGift(ref: DungeonRef): Promise<boolean> {
+  return readGiftOnServer(await getIdToken(), toGate(ref));
+}
+
+async function readGiftOnServer(token: string, ref: DungeonGate): Promise<boolean> {
+  'use server';
+  check(TOKEN, token);
+  check(DUNGEON_GATE, ref);
+  return giftOnServer(await requireReader(token), ref.key);
+}
+readOnly(readGiftOnServer);
+
 /** Climb one floor, once the stairs' guard is beaten */
 export async function advanceDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'> {
   return advanceRunOnServer(await getIdToken(), runId);
@@ -191,14 +211,14 @@ async function failRunOnServer(token: string, runId: string): Promise<DungeonRun
 }
 
 /** Clear a run, once the boss on its last floor is beaten */
-export async function clearDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'> {
+export async function clearDungeonRun(runId: string): Promise<DungeonClearAnswer | 'refused'> {
   return clearRunOnServer(await getIdToken(), runId);
 }
 
 async function clearRunOnServer(
   token: string,
   runId: string,
-): Promise<DungeonRunRecord | 'refused'> {
+): Promise<DungeonClearAnswer | 'refused'> {
   'use server';
   check(TOKEN, token);
   check(ID, runId);
@@ -245,7 +265,7 @@ export async function startDungeonFight(
   runId: string,
   foeId: string,
   rented?: number[],
-): Promise<DungeonFightStart | 'refused' | 'beaten'> {
+): Promise<DungeonFightStart | DungeonFoeBeaten | 'refused' | 'beaten'> {
   return startFightOnServer(await getIdToken(), runId, foeId, rented ?? []);
 }
 
@@ -254,7 +274,7 @@ async function startFightOnServer(
   runId: string,
   foeId: string,
   rented: number[],
-): Promise<DungeonFightStart | 'refused' | 'beaten'> {
+): Promise<DungeonFightStart | DungeonFoeBeaten | 'refused' | 'beaten'> {
   'use server';
   check(TOKEN, token);
   check(ID, runId);

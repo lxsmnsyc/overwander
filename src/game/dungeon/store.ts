@@ -7,11 +7,18 @@ import {
   readDungeonRun,
   startDungeonFight,
 } from '../../auth/dungeon';
+import type { TrailPartner } from '../../data/overworld/dungeon-trail';
 import type { Direction } from '../../data/overworld/dungeon-floors';
 import type { ItemStack } from '../../data/overworld/item-pool';
-import type { DungeonFightResult, DungeonRef, DungeonRunRecord } from '../../model/dungeon-record';
+import type {
+  DungeonClearAnswer,
+  DungeonFightResult,
+  DungeonRef,
+  DungeonRunRecord,
+} from '../../model/dungeon-record';
 import type { FloorDoorKind, FloorFoe, FloorStash } from '../../overworld/dungeon/floor';
 import { drawRunFloor } from '../../overworld/dungeon/run-floor';
+import { findKeyPartner } from '../../overworld/npcs/partners';
 import type { ActiveBattle } from '../session/types';
 import { type Store, createStore } from '../store';
 import {
@@ -48,6 +55,8 @@ export type DungeonNotice =
   /** The stairs are shut until the floor's guard is beaten */
   | { kind: 'guarded' }
   | { kind: 'taken'; stash: string }
+  /** The Companion Trail's partner healed the party after a win */
+  | { kind: 'healed'; partner: TrailPartner }
   | { kind: 'failed'; error: unknown };
 
 export interface DungeonDeps {
@@ -65,7 +74,7 @@ export interface DungeonDeps {
   found: (items: ItemStack[]) => void;
   notify: (notice: DungeonNotice) => void;
   /** The run ended or was left: the board goes back to the world */
-  closed: (run: DungeonRunRecord) => void;
+  closed: (run: DungeonClearAnswer) => void;
 }
 
 /** What one step did, for the board to animate */
@@ -211,7 +220,16 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
       deps.notify({ kind: 'refused', action: 'fight' });
       return;
     }
-    if (answer === 'beaten') {
+    // A win nobody settled, settled by this start, healed the party on the trail
+    const partner =
+      answer === 'beaten-healed' || (typeof answer !== 'string' && answer.healed === true)
+        ? findKeyPartner(current.run.ref.key)
+        : null;
+
+    if (partner != null) {
+      deps.notify({ kind: 'healed', partner });
+    }
+    if (answer === 'beaten' || answer === 'beaten-healed') {
       update(runId, (value) => ({ ...value, beaten: new Set(value.beaten).add(foe.id) }));
       // The boss was beaten by a settle whose answer never arrived: the
       // clear it would have asked for is asked now

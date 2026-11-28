@@ -23,6 +23,7 @@ import getWorld, { WORLD_GENERATION } from '../overworld/current';
 import { findDungeonEntrance, hasDungeonEntrance } from '../overworld/dungeon/entrances';
 import type { Floor, FloorStash } from '../overworld/dungeon/floor';
 import { drawRunFloor, getRunFloorVersion } from '../overworld/dungeon/run-floor';
+import { findKeyPartner } from '../overworld/npcs/partners';
 import { WORLD_MAX, WORLD_MIN } from '../overworld/world';
 import { isEggRecord, isGuardedRecord } from './catch-fields';
 import { readCaughtMany } from './caught-io';
@@ -258,6 +259,10 @@ export async function openDungeonRun(
 
   // A kind that resolves its entrances opens only where one stands
   if (hasDungeonEntrance(ref.kind) && findDungeonEntrance(getWorld(), ref) == null) {
+    throw refuse('invalid');
+  }
+  // A trail opens only with the partner who stands at its gate
+  if (ref.kind === DungeonKind.CompanionTrail && findKeyPartner(ref.key) !== partner) {
     throw refuse('invalid');
   }
 

@@ -170,12 +170,13 @@ describe('generation fingerprint', () => {
   it('pins where the placed gates stand, apart from the rolled world', () => {
     registerGameData();
 
-    // Moved on 2026-11-29 on purpose: the Summit's gates. A gate cell
+    // Moved on 2026-11-29 on purpose: the Summit's gates, then the
+    // Companion Trail's (about 2% of chunks), placed first by kind order. A gate cell
     // closes spawns, so wild spawns and phenomena in a gate's chunk may
     // shift; every rolled landmark, scenery cell, town and start stays
     for (const [generation, surface, cave] of [
-      [Generation.First, '3eb5c587', '811c9dc5'],
-      [Generation.Second, 'a38cd7c0', '811c9dc5'],
+      [Generation.First, '9d1cb4ad', '811c9dc5'],
+      [Generation.Second, '99482f16', '811c9dc5'],
     ] as const) {
       const world = new World('fingerprint-seed', Depth.Surface, generation);
 

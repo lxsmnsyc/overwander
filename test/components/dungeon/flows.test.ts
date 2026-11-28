@@ -165,7 +165,7 @@ describe('walking up to an entrance', () => {
     expect(asked[0].form).toBe(DungeonEntryForm);
     expect(readEntryInput(asked[0]).notice).toBeNull();
     expect(readEntryInput(asked[1]).notice).toBe('locked');
-    expect(store.open).toHaveBeenLastCalledWith(REF, ['b', 'c']);
+    expect(store.open).toHaveBeenLastCalledWith(REF, ['b', 'c'], undefined, undefined);
   });
 
   it('shuts the entrance when the server says the gate is cleared', async () => {

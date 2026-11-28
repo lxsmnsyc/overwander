@@ -308,3 +308,57 @@ dungeon-summit and dungeon-elite-four (registered here). Later kinds may registe
 ## Contract tests
 
 `test/db/dungeon-summit.test.ts` ("keeps who each fight was against on the battle row") and `test/db/dungeon-elite-four.test.ts` ("keeps the member's name and sheet on the battle row").
+
+# Change request: dungeon-run v10 to v11
+
+From dungeon-companion-trail, 2026-11-29. Status: open.
+
+## Problem
+
+- A Companion Trail fight is a tag battle: the player and the partner against a trainer pair. `roster` answers one party, and `startDungeonFight` stages one foe team.
+- A clear's prize cannot be named. `onCleared` resolves nothing, so the result cannot say the partner gave a Lucky Egg or that an egg went to the nursery.
+- The browser cannot tell the party was healed after a win. The trail's partner heals after every second won fight of the run, which only the server counts.
+- A clear hook that pays gold has to ask the player's buddy for Luck Incense inside its transaction. `settleWin` reads the buddy before its transaction opens.
+
+## Change
+
+```ts
+// src/model/dungeon-record.ts
+export interface DungeonClearPrize { gold: number; gift?: { item: Items } | { egg: Species } }
+export type DungeonClearAnswer = DungeonRunRecord & { prize?: DungeonClearPrize };
+
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec {
+  roster(run: DungeonRunRecord, foe: DungeonFoe): Spawn[] | Spawn[][]; // one party, or one per trainer
+  onFoeWon?(run: DungeonRunRecord, foe: DungeonFoe, transaction: Tx): Promise<DungeonFoeWin | void>;
+  onCleared?(
+    run: DungeonRunRecord,
+    transaction: Tx,
+    context: DungeonClearContext,
+  ): Promise<DungeonClearPrize | void>;
+}
+export interface DungeonFoeWin { healed?: boolean }
+// DungeonFightResult and DungeonFightStart gain healed?: boolean
+export type DungeonFoeBeaten = 'beaten-healed'
+startDungeonFight(...): Promise<DungeonFightStart | DungeonFoeBeaten | 'refused' | 'beaten'>
+export interface DungeonClearContext { uid: string; boostGold(payKey: string, base: number): number }
+listFoeParties(roster: Spawn[] | Spawn[][]): Spawn[][]
+
+// src/server/dungeon-fights.ts and src/auth/dungeon.ts
+clearDungeonRunAndReward(uid, runId, now): Promise<DungeonClearAnswer | 'refused'>
+clearDungeonRun(runId): Promise<DungeonClearAnswer | 'refused'>  // browser
+```
+
+- `startDungeonFight` stages each party of the roster as its own team of nobody's on `STOP_ALLIANCE`. Positions keep the first foe at 0 and the player at 1; the partner and any further foe teams follow. All foe teams share one alliance, so the fight is won only once every one of them is down. A roster that answers one party stages exactly as before.
+- `settleDungeonFight` answers `healed: true` when the kind's `onFoeWon` resolved it. A start that settles a win nobody settled and was healed answers `'beaten-healed'` for that foe, or `healed: true` on the battle it starts.
+- `clearDungeonRunAndReward` reads the buddy before the hook's transaction and hands the hook `context`. It bumps `GoldEarned` by `prize.gold` after the commit, and answers the run with `prize` when the hook resolved one. A clear asked again whose hook pays nothing answers the run without `prize`.
+- The Summit's and the League tower's hooks are unchanged: they take two arguments and resolve nothing.
+- `openDungeonRun` throws `invalid` for a Companion Trail run whose partner is not the one at its gate (`findKeyPartner`).
+
+## Affected nodes
+
+dungeon-companion-trail (built here). dungeon-summit and dungeon-elite-four keep their behaviour. Later kinds may answer several parties or a prize.
+
+## Contract tests
+
+`test/db/dungeon-trail.test.ts`: "heals after every second win of the run, across a climb", "fields a trainer pair against the party and the partner", "opens only with the partner who stands at the gate", "pays the gift once per account and partner" (the named prize), "pays once for two clears racing". `test/overworld/dungeon/trail/battle.test.ts`: "is won only once both trainers of the pair are down".

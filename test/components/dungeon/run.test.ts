@@ -25,9 +25,11 @@ vi.mock('../../../src/auth/dungeon', () => ({
   startDungeonFight: async () => Promise.resolve('refused'),
 }));
 
-const { attachDungeonBoard, dungeonRun, readCovered } = await import(
-  '../../../src/components/overworld/dungeon/run'
-);
+// Every run here walks one partner's trail, so a heal has someone to say it
+vi.mock('../../../src/overworld/npcs/partners', () => ({ findKeyPartner: () => 2 }));
+
+const { attachDungeonBoard, dungeonRun, readCovered, settleDungeonWalk } =
+  await import('../../../src/components/overworld/dungeon/run');
 
 const REF = { kind: DungeonKind.EliteFour, key: '1:3:0:0,0:5', cell: 5, windowAt: 0 };
 
@@ -44,12 +46,17 @@ const RUN: DungeonRunRecord = {
   beaten: [],
 };
 
-function createBoard(closed: DungeonRunRecord[], failed: unknown[]): DungeonBoard {
+function createBoard(
+  closed: DungeonRunRecord[],
+  failed: unknown[],
+  heard: string[] = [],
+): DungeonBoard {
   return {
     engage: async () => Promise.resolve(false),
     fight: () => {},
     found: () => {},
     notify: (notice) => {
+      heard.push(notice.kind);
       if (notice.kind === 'failed') {
         failed.push(notice.error);
       }
@@ -98,5 +105,27 @@ describe('the dungeon run', () => {
     answers.failOpen = false;
     await expect(dungeonRun.open(REF, ['a'])).resolves.toBe('busy');
     detach();
+  });
+
+  it('says a heal kept off the board only to the same run, never a later one', () => {
+    const heal = { won: true, gold: 0, run: RUN, healed: true };
+
+    // Kept while the battle screen has the page, said when the board comes back
+    dungeonRun.enter(RUN);
+    settleDungeonWalk(heal);
+
+    const heard: string[] = [];
+
+    attachDungeonBoard(createBoard([], [], heard))();
+    expect(heard).toEqual(['healed']);
+
+    // A heal kept for another run is dropped once this one is walked
+    settleDungeonWalk({ ...heal, run: { ...RUN, id: 'other' } });
+    dungeonRun.enter(RUN);
+
+    const later: string[] = [];
+
+    attachDungeonBoard(createBoard([], [], later))();
+    expect(later).toEqual([]);
   });
 });

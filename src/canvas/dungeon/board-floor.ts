@@ -3,7 +3,9 @@ import { SPRITE_DIRECTIONS } from '../sprites/sheet';
 import Biome from '../../data/ids/biome';
 import Decoration from '../../data/overworld/decoration';
 import Landmark from '../../data/overworld/landmark';
-import type { Direction } from '../../data/overworld/dungeon-floors';
+import { type Direction, moveCell, turnBack } from '../../data/overworld/dungeon-floors';
+import { DungeonKind } from '../../model/dungeon-record';
+import { findKeyPartner, getPartnerNpc } from '../../overworld/npcs/partners';
 import type { DungeonWalk } from '../../game/dungeon/store';
 import type { BoardGround } from '../../overworld/board/ground';
 import { PuzzleTheme } from '../../overworld/dungeon/puzzles/index';
@@ -252,5 +254,45 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
       board.foes.set(foe.id, seat);
     }
   }
+  placePartner(walk, board, seatOf);
   return board;
+}
+
+/**
+ * The Companion Trail's partner, one step behind the player and facing
+ * the way they face, so the two walk the trail together. Left out where
+ * that cell is rock, off the grid, or taken by a foe or a landmark
+ */
+function placePartner(
+  walk: DungeonWalk,
+  board: FloorBoard,
+  seatOf: (cell: number) => number | null,
+): void {
+  const { floor, run } = walk;
+
+  if (run.ref.kind !== DungeonKind.CompanionTrail) {
+    return;
+  }
+
+  // The gate's own partner, which the server checked the run was opened with
+  const partner = findKeyPartner(run.ref.key);
+
+  if (partner == null) {
+    return;
+  }
+
+  // The cell behind, on the same row or column: a step back that wraps a row is no step
+  const behind = moveCell(walk.cell, turnBack(walk.facing), floor.width);
+  const sameRow = Math.floor(behind / floor.width) === Math.floor(walk.cell / floor.width);
+  const straight = walk.facing === 0 || walk.facing === 2 || sameRow;
+  const x = behind % floor.width;
+  const y = Math.floor(behind / floor.width);
+  const seat = behind < 0 || !straight || isRock(floor, x, y) ? null : seatOf(behind);
+
+  if (seat == null || board.landmarks.has(seat)) {
+    return;
+  }
+  board.landmarks.set(seat, Landmark.Trainer);
+  board.coats.set(seat, getPartnerNpc(partner).sheet);
+  board.facings.set(seat, WORLD_FACING[walk.facing]);
 }

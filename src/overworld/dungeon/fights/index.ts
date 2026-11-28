@@ -154,6 +154,9 @@ export function isFightBattle(battleId: string, runId: string, foeId: string): b
   );
 }
 
+/** How far under the run party's strongest a trail trainer may stand */
+export const TRAIL_LEVEL_SPREAD = 5;
+
 const PLAIN: FoeStaging = { levels: TYPE_TRAINER_LEVELS, outfit: PLAIN_OUTFIT, shadow: false };
 const ACE: FoeStaging = { levels: ACE_TRAINER_LEVELS, outfit: ACE_OUTFIT, shadow: false };
 const ELITE: FoeStaging = { levels: ELITE_PARTY_LEVELS, outfit: ELITE_OUTFIT, shadow: false };
@@ -178,9 +181,24 @@ const FRONTIER: FoeStaging = {
  * How a foe's party is raised, by the stop it stands for: a hideout's
  * grunts, executive and boss are Team Rocket's ranks, the League's room
  * trainers are aces, its guards the Elite Four and its boss the
- * Champion, and so on. A kind node may refine its own
+ * Champion, and so on. A kind node may refine its own. `partyTop` is
+ * the run party's highest level, read for a kind with a partner
  */
-export function stageDungeonFoe(kind: DungeonKind, tier: FoeTier, floor: number): FoeStaging {
+export function stageDungeonFoe(
+  kind: DungeonKind,
+  tier: FoeTier,
+  floor: number,
+  partyTop?: number,
+): FoeStaging {
+  // The Companion Trail is the easy kind: its trainers stand just under
+  // the run party's strongest, so a low filler does not drag them down
+  if (kind === DungeonKind.CompanionTrail) {
+    return {
+      ...PLAIN,
+      levels:
+        partyTop == null ? PLAIN.levels : [Math.max(1, partyTop - TRAIL_LEVEL_SPREAD), partyTop],
+    };
+  }
   if (kind === DungeonKind.Hideout) {
     if (tier === 'boss') {
       return { levels: GIOVANNI_PARTY_LEVELS, outfit: BOSS_OUTFIT, shadow: true };

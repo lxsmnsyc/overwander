@@ -18,6 +18,7 @@ export const enum GateStyle {
   // 1 was the Hall of Fame, retired with the Champion lot
   LegendaryLair = 2,
   Summit = 3,
+  CompanionTrail = 4,
 }
 
 /** What a gate shows about the player's standing with its dungeon */

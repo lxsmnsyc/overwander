@@ -1,7 +1,7 @@
 ---
 id: dungeon-board
 title: Drawing a floor on the board
-status: todo
+status: active
 priority: should
 type: feature
 outline: false

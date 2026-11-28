@@ -2,7 +2,7 @@
 id: dungeon-gimmicks
 title: Victory Road rooms, boulders, ledges and rotating gates
 status: done
-spent: 1160393
+spent: 750802
 priority: should
 type: feature
 story: league

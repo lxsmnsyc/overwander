@@ -1,6 +1,6 @@
 ---
 name: dungeon-puzzle
-version: 2
+version: 3
 status: frozen
 defined_by: dungeon-floors
 ---
@@ -56,7 +56,33 @@ searchRoom(built, step, key: (state) => string, cap?): Direction[] | null
 
 Each `src/overworld/dungeon/puzzles/<theme>.ts` default-exports a function that returns its spec (`export default function createIcePuzzle(): PuzzleRoomSpec`). The registry loads the folder by eager glob and calls these on first use. A theme file never calls `registerPuzzle` at import (the registry does not exist yet when the glob runs), and the folder holds no helper files.
 
-Painters for the theme's tiles are registered in `src/canvas/dungeon/painters.ts` by the puzzle-room node (written by dungeon-board as an empty registry).
+Painters for the theme's tiles (written by dungeon-board as an empty registry; each puzzle-room node adds its file):
+
+```ts
+// src/canvas/dungeon/painters.ts
+export interface PaintedCell {
+  floor: Floor; cell: number; tile: FloorTile;
+  corners: ProjectedPoint[];     // CSS pixels on the canvas over the board, clockwise from the far left
+                                 // corner, lying flat on the cell's own level (the board hands them up)
+  light: number;                 // 0 to 1, the board's light at the cell: lamp falloff over the floor's dim,
+                                 // or the cave's black past the lamp without WebGL
+  puzzle: InPuzzle | null;       // the room the walker stands in and its theme's state
+  clock: number;
+}
+export type TilePainter = (target: CanvasRenderingContext2D, at: PaintedCell) => void;
+export interface TilePainterSpec { tile: FloorTile; paint: TilePainter }
+registerPainter(tile, paint): void  // tests and stubs
+getPainter(tile): TilePainter       // its own, or paintUnknownTile (a crossed magenta square)
+hasPainter(tile): boolean
+isBoardTile(tile): boolean          // Wall and Floor: drawn by the board from the terrain sheet
+
+// src/canvas/dungeon/painters/<theme>.ts, loaded by eager glob and called on first use
+export default function createIcePainters(): TilePainterSpec[]
+```
+
+Two files painting one tile throw. The folder holds no helper files. The board lays the ground under every non-board tile before its painter runs, so a painter draws only what stands on or replaces the floor.
+
+Painters draw on a 2D canvas over the board's chunk view, after it. The overlay draws each painter through its cell's light (a `brightness` filter), so a painter does not light itself; it reads `light` only for something that should not dim. There is no depth: a painter draws over everything the board drew, walls and sprites included. A painter that stands something up (a boulder, a barrier) accepts that a wall or a sprite in front of it does not hide it, and that it draws over the walker and foes standing in front of it (a boulder north of the walker covers their head).
 
 ## Behavior
 
@@ -80,3 +106,4 @@ Painters for the theme's tiles are registered in `src/canvas/dungeon/painters.ts
 - v1: initial draft, written during refinement.
 - v1 (2026-11-23): `Ledges = 9` appended, since Victory Road's ledge floor is a theme of its own; the puzzle nodes are regrouped by the dungeon that uses them (Victory Road: Boulders, Ledges, Gates; lairs: Ice, Cracked, Dark; hideouts: Pads, Conveyors, Barriers). Still draft, so no version bump.
 - v2 (2026-11-28): frozen by dungeon-floors. `build` takes a `PuzzleRoom` with its doorways; `solve` returns the moves; `BuiltRoom`, `PuzzleStep`, `searchRoom`, `hasPuzzle` defined; theme files default-export a factory; two doorway cells guaranteed. See [the change request](dungeon-puzzle.change-request.md).
+- v3 (2026-11-28): painter files default-export factories loaded by glob; `PaintedCell` carries flat CSS-pixel corners on the cell's own level and the cell's light; painters draw over everything, with no depth. Built by dungeon-board. See [the change request](dungeon-puzzle.change-request.md).

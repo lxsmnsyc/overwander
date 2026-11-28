@@ -1,7 +1,8 @@
 ---
 id: dungeon-board
 title: Drawing a floor on the board
-status: active
+status: done
+spent: 3350000
 priority: should
 type: feature
 outline: false

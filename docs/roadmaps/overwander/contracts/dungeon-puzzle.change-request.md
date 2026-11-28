@@ -60,7 +60,7 @@ Accepted on 2026-11-28 after two review rounds; folded into v2.
 
 # Change request: painter files (v2 to v3), from dungeon-board
 
-Status: open. Raised 2026-11-28 by dungeon-board.
+Status: accepted. Raised 2026-11-28 by dungeon-board; accepted the same day after two review rounds and folded into v3.
 
 ## What is wrong
 
@@ -92,7 +92,7 @@ export default function createIcePainters(): TilePainterSpec[]
 
 Two files painting one tile throw. The folder holds no helper files. The board lays the ground under every non-board tile before its painter runs, so a painter draws only what stands on or replaces the floor.
 
-Painters draw on a 2D canvas over the board's chunk view, after it. The overlay draws each painter through its cell's light (a `brightness` filter), so a painter does not light itself; it reads `light` only for something that should not dim. There is no depth: a painter draws over everything the board drew, walls and sprites included. A painter that stands something up (a boulder, a barrier) accepts that a wall or a sprite in front of it does not hide it.
+Painters draw on a 2D canvas over the board's chunk view, after it. The overlay draws each painter through its cell's light (a `brightness` filter), so a painter does not light itself; it reads `light` only for something that should not dim. There is no depth: a painter draws over everything the board drew, walls and sprites included. A painter that stands something up (a boulder, a barrier) accepts that a wall or a sprite in front of it does not hide it, and that it draws over the walker and foes standing in front of it (a boulder north of the walker covers their head).
 
 ## Affected nodes
 

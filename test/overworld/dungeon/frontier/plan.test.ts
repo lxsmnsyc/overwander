@@ -13,11 +13,11 @@ import {
   drawRentalParty,
   getFrontierPartyLimit,
   getFrontierRule,
-  getFrontierSymbol,
   holdsFrontierCrown,
   isCounterRule,
   listFrontierFoes,
 } from '../../../../src/data/overworld/dungeon-frontier';
+import { getFrontierSymbol } from '../../../../src/data/overworld/dungeon-prizes';
 import {
   ArcadePanel,
   FRONTIER_BRAINS,

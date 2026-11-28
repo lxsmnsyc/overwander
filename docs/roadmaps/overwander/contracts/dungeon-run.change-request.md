@@ -442,3 +442,55 @@ dungeon-frontier (built here). No other kind registers `rules` or `partyLimit`; 
 ## Contract tests
 
 `test/db/dungeon-frontier.test.ts`: "takes three a side, and one at the Hall", "stores the rule on every fight of the run", "lends the Factory's three off the fight's table and takes nothing else", "answers what the player brings at the Dome", "pays silver on the first clear, then the gold party and the gold symbol".
+
+# Change request: dungeon-run v13 to v14
+
+Raised by dungeon-standings on 2026-11-29. Status: open.
+
+## Problem
+
+- A League member's mark, the Champion's title, the Summit legend's mark and the Frontier's symbols are paid inside the kinds' hooks, and the browser never learns of them. The single fights toasted each award the first time it was granted ("Yours, for good."). The dungeons said nothing.
+- `DungeonFoeWin` carries only `healed`, and `DungeonClearPrize` only gold and a gift.
+
+## Proposed change
+
+```ts
+// src/model/dungeon-record.ts
+export interface DungeonFightStart { battle: string; healed?: boolean; award?: Awards }
+export interface DungeonFightResult { /* ... */ award?: Awards }  // the award this win granted
+export interface DungeonClearPrize { gold: number; gift?: ...; award?: Awards } // the award this clear granted
+export interface DungeonFoeBeatenAward { beaten: 'beaten' | 'beaten-healed'; award: Awards }
+export type DungeonFoeBeaten = 'beaten-healed' | DungeonFoeBeatenAward;
+export type DungeonStartAnswer = DungeonFightStart | DungeonFoeBeaten | 'refused' | 'beaten';
+isFightStart(answer: DungeonStartAnswer): answer is DungeonFightStart
+
+// src/server/dungeon-registry.ts
+export interface DungeonFoeWin { healed?: boolean; award?: Awards }
+
+// src/server/dungeon-party.ts
+grantAwardIn(transaction, uid, award, now): Promise<boolean>   // true only for the grant (wins = 1)
+noteClearAwardIn(transaction, uid, payKey, award, windowAt): Promise<void>
+readClearAwardIn(transaction, uid, payKey): Promise<Awards | undefined>
+
+// src/game/dungeon/store.ts
+type DungeonNotice = /* ... */ | { kind: 'award'; award: Awards }
+```
+
+- A kind names an award only when it is granted: the award insert answers `returning wins`, and a hook names it only when `wins` is 1, as `recordAwardWin` does for the single fights. A later window's win or clear counts on the shelf and names nothing.
+- `settleDungeonFight` answers `award` when the kind's `onFoeWon` resolved one.
+- `startDungeonFight` answers the award of a win nobody settled, which it settles first, as it answers the heal. A start that hands back a fight carries it on `DungeonFightStart.award`. A start for the foe it settled answers `{ beaten, award }` in place of `'beaten'` or `'beaten-healed'`.
+- `clearDungeonRunAndReward` answers `prize.award` when the kind's `onCleared` resolved one. A prize of `{ gold: 0, award }` bumps no `GoldEarned`.
+- A clear that grants an award also writes `${payKey}:award:${award}` in `dungeon_paid`, beside the clear's own marker. A clear of the same run asked again (an answer lost) reads it and names the award again. A clear in another window has another pay key, so it names nothing.
+- The League tower resolves each member's mark from `onFoeWon` and the title from `onCleared`. The Summit and the Frontier resolve the legend's mark and the symbol from `onCleared`.
+- The browser says an `award` notice as the single fights did: the award's name over `toast_award_won`, tone `leaf`. A notice given while the battle screen has the page is said when the board comes back.
+
+## Affected nodes
+
+dungeon-elite-four, dungeon-summit and dungeon-frontier (their hooks resolve the award, built here). Kinds that resolve nothing take the old path. Callers that narrowed a start with `typeof answer === 'string'` narrow with `isFightStart`.
+
+## Contract tests
+
+- `test/db/dungeon-standings.test.ts`: "pays gold only as a dungeon reward or a Stair milestone, and names each award it hangs" (the League's marks and title in order, a clear asked again, a second window naming none) and "names a mark won by a fight the next start settled".
+- `test/components/dungeon/run.test.ts`: "says an award won on the battle screen once the board comes back".
+- `test/components/dungeon/flows.test.ts`: "words an award as the single fights did: its name over the line".
+- `test/game/dungeon/store.test.ts`: "says the award of a win a start settled, and marks the foe beaten".

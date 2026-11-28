@@ -3,6 +3,7 @@ import BATTLE_TIMEOUT from '../model/battle-lock';
 import BattleOutcome from '../model/battle-outcome';
 import type { CatchSnapshot } from '../model/catch-snapshot';
 import { NPC_BATTLE_LIMITS } from '../data/constants/battle-limits';
+import type Awards from '../data/ids/awards';
 import AleaRNG from '../core/alea';
 import { isCounterRule } from '../data/overworld/dungeon-frontier';
 import {
@@ -186,6 +187,25 @@ async function readRunFights(uid: string, runId: string): Promise<RunFight[]> {
   return fights;
 }
 
+/** What the wins a start settled did beyond the purse, for the start to answer */
+interface WinsSaid {
+  healed: boolean;
+  award?: Awards;
+}
+
+/** A start's answer with what the wins it settled did */
+function addWinsSaid(start: DungeonFightStart, said: WinsSaid): DungeonFightStart {
+  const answer: DungeonFightStart = { ...start };
+
+  if (said.healed) {
+    answer.healed = true;
+  }
+  if (said.award != null) {
+    answer.award = said.award;
+  }
+  return answer;
+}
+
 /**
  * Answer the run's fights nobody settled before another starts: a
  * loss or a draw fails the run, and so does a fight still going,
@@ -200,7 +220,7 @@ async function answerUnsettledFights(
   run: DungeonRunRecord,
   foeId: string,
   now: number,
-  healed: { value: boolean },
+  said: WinsSaid,
 ): Promise<'failed' | 'refused' | 'beaten' | DungeonFightStart | null> {
   let failing = false;
   let going: DungeonFightStart | null = null;
@@ -219,7 +239,8 @@ async function answerUnsettledFights(
       if (foe != null && settled != null && settled.marked !== 'refused') {
         beaten.add(foe.id);
         // A heal it brought is answered with the start, so the browser still says it
-        healed.value ||= settled.healed;
+        said.healed ||= settled.healed;
+        said.award ??= settled.award;
       }
       continue;
     }
@@ -265,17 +286,20 @@ export async function startDungeonFight(
   }
 
   // A fight the run never settled is answered first
-  const healed = { value: false };
-  const unsettled = await answerUnsettledFights(uid, run, foeId, now, healed);
+  const said: WinsSaid = { healed: false };
+  const unsettled = await answerUnsettledFights(uid, run, foeId, now, said);
 
   if (unsettled === 'failed' || unsettled === 'refused') {
     return 'refused';
   }
   if (unsettled === 'beaten') {
-    return healed.value ? 'beaten-healed' : 'beaten';
+    const beaten = said.healed ? 'beaten-healed' : 'beaten';
+
+    // An award the win hung rides along, so the browser still toasts it
+    return said.award == null ? beaten : { beaten, award: said.award };
   }
   if (unsettled != null) {
-    return healed.value ? { ...unsettled, healed: true } : unsettled;
+    return addWinsSaid(unsettled, said);
   }
 
   const foe = findFoe(run, foeId);
@@ -466,7 +490,7 @@ export async function startDungeonFight(
   });
 
   await recordSeenOpponents(battleId, [uid]);
-  return healed.value ? { battle: battleId, healed: true } : { battle: battleId };
+  return addWinsSaid({ battle: battleId }, said);
 }
 
 /**
@@ -516,9 +540,16 @@ export async function settleDungeonFight(
   if (settled.marked === 'refused') {
     return { won, gold: 0, run: await readOwnRun(getSql(), uid, run.id, false) };
   }
-  return settled.healed
-    ? { won, gold: settled.paid, run: settled.marked.run, healed: true }
-    : { won, gold: settled.paid, run: settled.marked.run };
+  const result: DungeonFightResult = { won, gold: settled.paid, run: settled.marked.run };
+
+  // What the kind's hook did beyond the purse, for the run screen to say
+  if (settled.healed) {
+    result.healed = true;
+  }
+  if (settled.award != null) {
+    result.award = settled.award;
+  }
+  return result;
 }
 
 /**
@@ -538,6 +569,7 @@ async function settleWin(
   marked: { run: DungeonRunRecord; added: boolean } | 'refused';
   paid: number;
   healed: boolean;
+  award?: Awards;
 }> {
   // Rolled before the transaction, which holds the run row: the buddy
   // read is a question of its own
@@ -574,7 +606,7 @@ async function settleWin(
     // undoes the win with it
     const answered = await hook?.(marked.run, foe, transaction);
 
-    return { marked, paid, healed: answered?.healed === true };
+    return { marked, paid, healed: answered?.healed === true, award: answered?.award };
   });
 
   if (settled.paid > 0) {

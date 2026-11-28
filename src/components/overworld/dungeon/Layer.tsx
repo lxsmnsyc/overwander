@@ -132,7 +132,7 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
           showStairs(openForm).catch(() => undefined);
           return;
         }
-        toast.push({ message: said.toast, tone: said.tone });
+        toast.push({ title: said.title, message: said.toast, tone: said.tone });
       },
       closed: (run) => {
         stopKeys();

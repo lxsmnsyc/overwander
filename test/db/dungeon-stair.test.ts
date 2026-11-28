@@ -5,10 +5,11 @@ import { Items } from '../../src/data/ids/items';
 import { getStairLevels } from '../../src/data/overworld/dungeon-stair';
 import { LEGENDS, LEGEND_HONORS } from '../../src/data/overworld/experts';
 import BattleOutcome from '../../src/model/battle-outcome';
-import type {
-  DungeonClearAnswer,
-  DungeonGate,
-  DungeonRunRecord,
+import {
+  type DungeonClearAnswer,
+  type DungeonGate,
+  type DungeonRunRecord,
+  isFightStart,
 } from '../../src/model/dungeon-record';
 import { readRefusal } from '../../src/model/refusal';
 import getWorld, { WORLD_GENERATION } from '../../src/overworld/current';
@@ -83,8 +84,8 @@ async function fight(
   const foe = findGuard(run);
   const started = await startDungeonFight(who.uid, run.id, foe.id, [], NOW);
 
-  if (typeof started === 'string') {
-    throw new Error(`expected a battle for ${foe.id}, got ${started}`);
+  if (!isFightStart(started)) {
+    throw new Error(`expected a battle for ${foe.id}, got ${JSON.stringify(started)}`);
   }
   await finishBattle(who.uid, started.battle, outcome);
 
@@ -159,8 +160,8 @@ function readLevel(caught: unknown): number {
 async function readFoeLevels(run: DungeonRunRecord): Promise<number[]> {
   const started = await startDungeonFight(player.uid, run.id, findGuard(run).id, [], NOW);
 
-  if (typeof started === 'string') {
-    throw new Error(`expected a battle, got ${started}`);
+  if (!isFightStart(started)) {
+    throw new Error(`expected a battle, got ${JSON.stringify(started)}`);
   }
 
   const rows = await sql`

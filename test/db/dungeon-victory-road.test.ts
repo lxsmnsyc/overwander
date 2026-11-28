@@ -16,6 +16,7 @@ import {
   DungeonKind,
   type DungeonRunRecord,
   getDungeonKey,
+  isFightStart,
 } from '../../src/model/dungeon-record';
 import getWorld, { WORLD_GENERATION } from '../../src/overworld/current';
 import { Depth } from '../../src/overworld/depth';
@@ -100,8 +101,8 @@ async function fight(
 ): Promise<number> {
   const started = await startDungeonFight(player.uid, run.id, foe.id, [], now);
 
-  if (typeof started === 'string') {
-    throw new Error(`expected a battle for ${foe.id}, got ${started}`);
+  if (!isFightStart(started)) {
+    throw new Error(`expected a battle for ${foe.id}, got ${JSON.stringify(started)}`);
   }
   await finishBattle(player.uid, started.battle, outcome);
 

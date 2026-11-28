@@ -9,7 +9,6 @@ import { Items } from '../../../../src/data/ids/items';
 import { getDungeonPurse } from '../../../../src/data/overworld/dungeon';
 import {
   STAIR_ACE_LABEL,
-  STAIR_MILESTONE_GOLD,
   countStairParty,
   getStairLevels,
   getStairMilestone,
@@ -17,6 +16,7 @@ import {
   isStairHealFloor,
   isStairMilestone,
 } from '../../../../src/data/overworld/dungeon-stair';
+import { STAIR_MILESTONE_GOLD } from '../../../../src/data/overworld/dungeon-prizes';
 import { drawSummitAce } from '../../../../src/data/overworld/dungeon-summit';
 import { CHAMPION_TITLES, LEGENDS, LEGEND_HONORS } from '../../../../src/data/overworld/experts';
 import { TRAINER_CHARSETS } from '../../../../src/data/overworld/trainers/classes';

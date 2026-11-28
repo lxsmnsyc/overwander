@@ -2,6 +2,7 @@
 // assertions that tsc requires but tsgolint (resolving const enums to
 // number) considers unnecessary
 // oxlint-disable typescript/no-unnecessary-type-assertion
+import type Awards from '../data/ids/awards';
 import type { Items } from '../data/ids/items';
 import type { Species } from '../data/ids/species';
 import type { ItemStack } from '../data/overworld/item-pool';
@@ -106,13 +107,30 @@ export interface DungeonFightStart {
   battle: string;
   /** A win nobody settled was settled by this start, and its kind healed the party */
   healed?: boolean;
+  /** A win nobody settled was settled by this start, and it hung this award */
+  award?: Awards;
 }
 
 /**
  * A start's `'beaten'` when the win nobody settled, settled by this
- * start, also healed the party: said so the browser can say it
+ * start, also healed the party or hung an award: said so the browser
+ * can say it
  */
-export type DungeonFoeBeaten = 'beaten-healed';
+export type DungeonFoeBeaten = 'beaten-healed' | DungeonFoeBeatenAward;
+
+/** A start's `'beaten'` or `'beaten-healed'` when the win it settled also hung an award */
+export interface DungeonFoeBeatenAward {
+  beaten: 'beaten' | 'beaten-healed';
+  award: Awards;
+}
+
+/** What a fight start answers, every shape */
+export type DungeonStartAnswer = DungeonFightStart | DungeonFoeBeaten | 'refused' | 'beaten';
+
+/** Whether a start answered a fight to play, not a refusal or a win it settled */
+export function isFightStart(answer: DungeonStartAnswer): answer is DungeonFightStart {
+  return typeof answer !== 'string' && 'battle' in answer;
+}
 
 /** What a won fight pays beyond gold. Filled in by dungeon-fights */
 export interface DungeonPrize {
@@ -121,11 +139,14 @@ export interface DungeonPrize {
 
 /**
  * What a kind's clear paid beyond the fights, for the result to name:
- * gold, and a gift handed over (an item, or an egg laid in the nursery)
+ * gold, a gift handed over (an item, or an egg laid in the nursery),
+ * and an award hung (a title, a mark or a symbol)
  */
 export interface DungeonClearPrize {
   gold: number;
   gift?: { item: Items } | { egg: Species };
+  /** Named only by the clear that hung it; a clear asked again names none */
+  award?: Awards;
 }
 
 /** A cleared run as the clear answers it, with what this clear paid when it paid anything */
@@ -138,6 +159,8 @@ export interface DungeonFightResult {
   prize?: DungeonPrize;
   /** The kind healed the party after this win (the Companion Trail's partner) */
   healed?: boolean;
+  /** The award this win hung, such as a League member's mark */
+  award?: Awards;
 }
 
 /**

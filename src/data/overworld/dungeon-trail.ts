@@ -1,9 +1,9 @@
 import AleaRNG from '../../core/alea';
 import type { FoeSpec } from '../../overworld/dungeon/floor';
 import Biome, { isOpenSea } from '../ids/biome';
-import { Items } from '../ids/items';
 import { Species } from '../ids/species';
 import TrainerClass from '../ids/trainers';
+import { TRAIL_GIFTS, type TrailGift, type TrailPartnerLabel } from './dungeon-prizes';
 import Landmark from './landmark';
 import { TRAINER_CHARSETS } from './trainers/classes';
 
@@ -34,13 +34,12 @@ export const TRAIL_PARTNERS: readonly TrailPartner[] = [
   TrailPartner.Marley,
 ];
 
-/** What the partner gives at the exit on the first clear: an item, or an egg of a species */
-export type TrailGift = { item: Items } | { egg: Species };
+export type { TrailGift } from './dungeon-prizes';
 
 /** One partner: who they bring, what they give, the sheet they walk in and who stands on their trail */
 export interface TrailPartnerData {
-  /** Their gate's draws and their words, by name */
-  label: string;
+  /** Their gate's draws, their words and their gift, by name */
+  label: TrailPartnerLabel;
   species: Species;
   gift: TrailGift;
   sheet: string;
@@ -51,8 +50,8 @@ export interface TrailPartnerData {
 }
 
 /**
- * The five partners. Buck's Flame Orb and Marley's Quick Claw are this
- * game's own picks; the mainline gives none.
+ * The five partners. Their gifts are kept in the prize table
+ * (`dungeon-prizes.ts`).
  *
  * The chances aim at about 2% of the surface's chunks holding a trail
  * gate, all five partners together, close to the Summit's 1 in 40.
@@ -67,7 +66,7 @@ export const PARTNERS: Record<TrailPartner, TrailPartnerData> = {
   [TrailPartner.Cheryl]: {
     label: 'cheryl',
     species: Species.Chansey,
-    gift: { item: Items.LuckyEgg },
+    gift: TRAIL_GIFTS.cheryl,
     sheet: 'characters/dppt/cheryl',
     trainers: [
       TrainerClass.SinnohBugCatcher,
@@ -80,7 +79,7 @@ export const PARTNERS: Record<TrailPartner, TrailPartnerData> = {
   [TrailPartner.Mira]: {
     label: 'mira',
     species: Species.Kadabra,
-    gift: { item: Items.TwistedSpoon },
+    gift: TRAIL_GIFTS.mira,
     sheet: 'characters/dppt/mira',
     trainers: [TrainerClass.SinnohHiker, TrainerClass.SinnohRuinManiac, TrainerClass.SinnohPsychic],
     chance: 1 / 28,
@@ -88,7 +87,7 @@ export const PARTNERS: Record<TrailPartner, TrailPartnerData> = {
   [TrailPartner.Riley]: {
     label: 'riley',
     species: Species.Lucario,
-    gift: { egg: Species.Riolu },
+    gift: TRAIL_GIFTS.riley,
     sheet: 'characters/dppt/riley',
     trainers: [
       TrainerClass.Worker,
@@ -101,7 +100,7 @@ export const PARTNERS: Record<TrailPartner, TrailPartnerData> = {
   [TrailPartner.Buck]: {
     label: 'buck',
     species: Species.Claydol,
-    gift: { item: Items.FlameOrb },
+    gift: TRAIL_GIFTS.buck,
     sheet: 'characters/dppt/buck',
     trainers: [
       TrainerClass.SinnohHiker,
@@ -114,7 +113,7 @@ export const PARTNERS: Record<TrailPartner, TrailPartnerData> = {
   [TrailPartner.Marley]: {
     label: 'marley',
     species: Species.Arcanine,
-    gift: { item: Items.QuickClaw },
+    gift: TRAIL_GIFTS.marley,
     sheet: 'characters/dppt/marley',
     trainers: [
       TrainerClass.Cyclist,

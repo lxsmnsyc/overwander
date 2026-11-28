@@ -6,9 +6,9 @@ import {
   drawRentalParty,
   getFrontierPartyLimit,
   getFrontierRule,
-  getFrontierSymbol,
   holdsFrontierCrown,
 } from '../data/overworld/dungeon-frontier';
+import { getFrontierSymbol } from '../data/overworld/dungeon-prizes';
 import {
   FRONTIER_BRAIN_NAMES,
   FRONTIER_BRAIN_SYMBOLS,
@@ -17,6 +17,7 @@ import {
 } from '../data/overworld/experts';
 import { getFoeSheet } from '../canvas/dungeon/look';
 import {
+  type DungeonClearPrize,
   DungeonKind,
   type DungeonRunRecord,
   RUN_PARTY_LIMIT,
@@ -29,7 +30,7 @@ import { type DungeonFoe, type FoeFace, describeAceFoe } from '../overworld/dung
 import type { Floor } from '../overworld/dungeon/floor';
 import { type Tx, getSql } from './db';
 import { registerDungeonKind, registerDungeonLock } from './dungeon-registry';
-import { readRunPlayer } from './dungeon-party';
+import { grantAwardIn, noteClearAwardIn, readClearAwardIn, readRunPlayer } from './dungeon-party';
 
 /**
  * The Battle Frontier on the server: who each floor fields, the house
@@ -107,20 +108,27 @@ async function holdsAwardIn(transaction: Tx, uid: string, award: Awards): Promis
  * A cleared run pays the house's symbol. The marker makes each clear
  * count once per house and window, however often the clear is asked:
  * written first, so a retry after the silver symbol landed never reads
- * that silver as a reason to pay the gold one
+ * that silver as a reason to pay the gold one. Resolves the symbol
+ * only when this clear granted it, and again for a clear of the same
+ * run asked after a lost answer
  */
-async function paySymbol(run: DungeonRunRecord, transaction: Tx): Promise<void> {
+async function paySymbol(
+  run: DungeonRunRecord,
+  transaction: Tx,
+): Promise<DungeonClearPrize | undefined> {
   const uid = await readRunPlayer(transaction, run.id);
+  const payKey = `${run.ref.key}:${run.ref.windowAt}:symbol`;
   const marked = await transaction`
     insert into dungeon_paid (generation, player, pay_key, window_at)
-    values (${WORLD_GENERATION}, ${uid}, ${`${run.ref.key}:${run.ref.windowAt}:symbol`},
-            ${run.ref.windowAt})
+    values (${WORLD_GENERATION}, ${uid}, ${payKey}, ${run.ref.windowAt})
     on conflict do nothing
     returning 1
   `;
 
   if (marked.length === 0) {
-    return;
+    const granted = await readClearAwardIn(transaction, uid, payKey);
+
+    return granted == null ? undefined : { gold: 0, award: granted };
   }
 
   // Silver for taking the house, gold for taking it again with silver on the shelf
@@ -128,17 +136,19 @@ async function paySymbol(run: DungeonRunRecord, transaction: Tx): Promise<void> 
   const silver = await holdsAwardIn(transaction, uid, FRONTIER_BRAIN_SYMBOLS[brain][0]);
   const award = getFrontierSymbol(brain, silver);
 
-  await transaction`
-    insert into awards (player, award, earned_at, wins)
-    values (${uid}, ${award}, ${run.updatedAt}, 1)
-    on conflict (player, award) do update set wins = awards.wins + 1
-  `;
+  const granted = await grantAwardIn(transaction, uid, award, run.updatedAt);
+
   // A Brain counts as a trainer beaten, as every expert does
   await transaction`
     insert into quest_progress (player, metric, param, count)
     values (${uid}, ${Metric.BattleWins}, ${Foe.Trainer}, 1)
     on conflict (player, metric, param) do update set count = quest_progress.count + 1
   `;
+  if (!granted) {
+    return undefined;
+  }
+  await noteClearAwardIn(transaction, uid, payKey, award, run.ref.windowAt);
+  return { gold: 0, award };
 }
 
 /** The house rule of the Brain whose house a run climbs */
@@ -171,7 +181,5 @@ export default function registerFrontier(): void {
     describeFoe: describeFrontierFoe,
     onCleared: paySymbol,
   });
-  registerDungeonLock(DungeonKind.Frontier, (account, key) =>
-    holdsHouseCrown(account.awards, key),
-  );
+  registerDungeonLock(DungeonKind.Frontier, (account, key) => holdsHouseCrown(account.awards, key));
 }

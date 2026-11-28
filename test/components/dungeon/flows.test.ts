@@ -1,3 +1,5 @@
+import { AWARD_NAMES } from '../../../src/data/awards';
+import Awards from '../../../src/data/ids/awards';
 import { Items } from '../../../src/data/ids/items';
 import { type Mock, afterEach, describe, expect, it, vi } from 'vitest';
 import type * as LocaleModule from '../../../src/i18n/locale';
@@ -304,6 +306,14 @@ describe('the challenge, the stairs and leaving', () => {
 
     expect(said).toMatchObject({ tone: 'neutral' });
     expect('toast' in said ? said.toast : '').toContain('Floor 8 for the first time');
+  });
+
+  it('words an award as the single fights did: its name over the line', () => {
+    expect(describeNotice({ kind: 'award', award: Awards.LoreleiDefeated })).toEqual({
+      title: AWARD_NAMES[Awards.LoreleiDefeated],
+      toast: 'Yours, for good.',
+      tone: 'leaf',
+    });
   });
 });
 

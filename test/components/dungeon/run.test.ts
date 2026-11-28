@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DungeonBoard } from '../../../src/components/overworld/dungeon/run';
+import Awards from '../../../src/data/ids/awards';
 import { Items } from '../../../src/data/ids/items';
 import { DungeonKind, type DungeonRunRecord } from '../../../src/model/dungeon-record';
 
@@ -134,6 +135,18 @@ describe('the dungeon run', () => {
 
     attachDungeonBoard(createBoard([], [], later))();
     expect(later).toEqual([]);
+  });
+
+  it('says an award won on the battle screen once the board comes back', () => {
+    const run = { ...RUN, id: 'award-run' };
+
+    dungeonRun.enter(run);
+    settleDungeonWalk({ won: true, gold: 0, run, award: Awards.LoreleiDefeated });
+
+    const heard: string[] = [];
+
+    attachDungeonBoard(createBoard([], [], heard))();
+    expect(heard).toEqual(['award']);
   });
 
   it('counts a milestone’s gold and cap toward the result', () => {

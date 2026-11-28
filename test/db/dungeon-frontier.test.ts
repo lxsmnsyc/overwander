@@ -29,6 +29,7 @@ import {
   DUNGEON_WINDOW,
   type DungeonGate,
   type DungeonRunRecord,
+  isFightStart,
 } from '../../src/model/dungeon-record';
 import { readRefusal } from '../../src/model/refusal';
 import getWorld from '../../src/overworld/current';
@@ -117,8 +118,8 @@ async function fight(
   const foe = findFoe(run);
   const started = await startDungeonFight(player.uid, run.id, foe.id, rented, now);
 
-  if (typeof started === 'string') {
-    throw new Error(`expected a battle for ${foe.id}, got ${started}`);
+  if (!isFightStart(started)) {
+    throw new Error(`expected a battle for ${foe.id}, got ${JSON.stringify(started)}`);
   }
   await finishBattle(player.uid, started.battle, outcome);
 

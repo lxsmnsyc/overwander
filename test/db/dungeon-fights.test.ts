@@ -10,6 +10,7 @@ import {
   DungeonKind,
   type DungeonRunRecord,
   getDungeonKey,
+  isFightStart,
 } from '../../src/model/dungeon-record';
 import { readRefusal } from '../../src/model/refusal';
 import { WORLD_GENERATION } from '../../src/overworld/current';
@@ -94,8 +95,8 @@ async function open(party: string[], who: Actor = player, cell = 1): Promise<Dun
 async function start(run: DungeonRunRecord, foe: string, who: Actor = player): Promise<string> {
   const started = await startDungeonFight(who.uid, run.id, foe, [], NOW);
 
-  if (typeof started === 'string') {
-    throw new Error(`expected a battle, got ${started}`);
+  if (!isFightStart(started)) {
+    throw new Error(`expected a battle, got ${JSON.stringify(started)}`);
   }
   return started.battle;
 }

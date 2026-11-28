@@ -8,11 +8,16 @@ import {
   holdsChampionTitle,
   rollSummitLegend,
 } from '../data/overworld/dungeon-summit';
-import { LEGEND_HONORS, LEGEND_NAMES } from '../data/overworld/experts';
+import { LEGEND_NAMES } from '../data/overworld/experts';
+import { getLegendMark } from '../data/overworld/dungeon-prizes';
 import type { TrainerClass } from '../data/overworld/trainers/classes';
 import { trainerNameIn } from '../data/overworld/trainers/names';
 import { ACE_PARTY_SIZE, getTrainerPool } from '../data/overworld/trainers/parties';
-import { DungeonKind, type DungeonRunRecord } from '../model/dungeon-record';
+import {
+  type DungeonClearPrize,
+  DungeonKind,
+  type DungeonRunRecord,
+} from '../model/dungeon-record';
 import { Foe, Metric } from '../model/quest-record';
 import type { Spawn } from '../overworld/chunk-snapshot';
 import { WORLD_GENERATION } from '../overworld/current';
@@ -21,7 +26,7 @@ import type { DungeonFoe, FoeFace } from '../overworld/dungeon/fights';
 import type { Floor } from '../overworld/dungeon/floor';
 import type { Tx } from './db';
 import { registerDungeonKind, registerDungeonLock } from './dungeon-registry';
-import { readRunPlayer } from './dungeon-party';
+import { grantAwardIn, noteClearAwardIn, readClearAwardIn, readRunPlayer } from './dungeon-party';
 
 /**
  * The Summit on the server: who each floor fields, what the legend's
@@ -92,35 +97,43 @@ function describeSummitFoe(run: DungeonRunRecord, foe: DungeonFoe, floor: Floor)
  * A cleared Summit pays the legend's mark. The marker makes each clear
  * count once per Summit and window, however often the clear is asked.
  * The mark itself is granted once per account: a later window's clear
- * counts a win on the shelf rather than granting it again
+ * counts a win on the shelf rather than granting it again. Resolves
+ * the mark only when this clear granted it, and again for a clear of
+ * the same run asked after a lost answer
  */
-async function payLegendMark(run: DungeonRunRecord, transaction: Tx): Promise<void> {
+async function payLegendMark(
+  run: DungeonRunRecord,
+  transaction: Tx,
+): Promise<DungeonClearPrize | undefined> {
   const uid = await readRunPlayer(transaction, run.id);
+  const payKey = `${run.ref.key}:${run.ref.windowAt}:mark`;
   const marked = await transaction`
     insert into dungeon_paid (generation, player, pay_key, window_at)
-    values (${WORLD_GENERATION}, ${uid}, ${`${run.ref.key}:${run.ref.windowAt}:mark`},
-            ${run.ref.windowAt})
+    values (${WORLD_GENERATION}, ${uid}, ${payKey}, ${run.ref.windowAt})
     on conflict do nothing
     returning 1
   `;
 
   if (marked.length === 0) {
-    return;
+    const granted = await readClearAwardIn(transaction, uid, payKey);
+
+    return granted == null ? undefined : { gold: 0, award: granted };
   }
 
-  const award = LEGEND_HONORS[rollSummitLegend(run.seedKey)];
+  const award = getLegendMark(rollSummitLegend(run.seedKey));
+  const granted = await grantAwardIn(transaction, uid, award, run.updatedAt);
 
-  await transaction`
-    insert into awards (player, award, earned_at, wins)
-    values (${uid}, ${award}, ${run.updatedAt}, 1)
-    on conflict (player, award) do update set wins = awards.wins + 1
-  `;
   // The counter the legend's fight in the Champion's seat moved
   await transaction`
     insert into quest_progress (player, metric, param, count)
     values (${uid}, ${Metric.BattleWins}, ${Foe.Champion}, 1)
     on conflict (player, metric, param) do update set count = quest_progress.count + 1
   `;
+  if (!granted) {
+    return undefined;
+  }
+  await noteClearAwardIn(transaction, uid, payKey, award, run.ref.windowAt);
+  return { gold: 0, award };
 }
 
 /** Register the Summit's roster, its clear and its lock. Called once, by `dungeon-kinds.ts` */

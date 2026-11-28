@@ -22,6 +22,7 @@ import {
   type DungeonRunRecord,
   getDungeonKey,
   getSharedWindow,
+  isFightStart,
 } from '../../src/model/dungeon-record';
 import { Foe, Metric } from '../../src/model/quest-record';
 import { readRefusal } from '../../src/model/refusal';
@@ -102,8 +103,8 @@ async function open(who: Actor = player, party = ['e4-a', 'e4-b']): Promise<Dung
 async function fight(run: DungeonRunRecord, foe: string, outcome: BattleOutcome): Promise<void> {
   const started = await startDungeonFight(player.uid, run.id, foe, [], NOW);
 
-  if (typeof started === 'string') {
-    throw new Error(`expected a battle for ${foe}, got ${started}`);
+  if (!isFightStart(started)) {
+    throw new Error(`expected a battle for ${foe}, got ${JSON.stringify(started)}`);
   }
   await finishBattle(player.uid, started.battle, outcome);
   await settleDungeonFight(player.uid, run.id, foe, started.battle, NOW);
@@ -255,8 +256,8 @@ describe('the climb', () => {
     const member = tower.members[0];
     const started = await startDungeonFight(player.uid, run.id, getGuardId(LANDING_FLOOR), [], NOW);
 
-    if (typeof started === 'string') {
-      throw new Error(`expected a battle, got ${started}`);
+    if (!isFightStart(started)) {
+      throw new Error(`expected a battle, got ${JSON.stringify(started)}`);
     }
 
     const rows =

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Direction } from '../../../src/data/overworld/dungeon-floors';
+import Awards from '../../../src/data/ids/awards';
 import { Items } from '../../../src/data/ids/items';
 import {
   type DungeonClearPrize,
@@ -23,6 +24,8 @@ const held = vi.hoisted(() => ({
   clears: 0,
   /** What a climb answers it paid, as an Endless Stair milestone does */
   prize: null as DungeonClearPrize | null,
+  /** The award a `'beaten'` start answers its settled win hung */
+  award: null as Awards | null,
 }));
 
 function getRuns(): FakeRuns {
@@ -62,7 +65,7 @@ vi.mock('../../../src/auth/dungeon', () => ({
     }
     if (held.beaten) {
       await getRuns().markDungeonFoeBeaten(run, foe);
-      return 'beaten';
+      return held.award == null ? 'beaten' : { beaten: 'beaten' as const, award: held.award };
     }
     return Promise.resolve({ battle: `battle-${held.started.length}` });
   },
@@ -142,6 +145,7 @@ function setUp(floor: (run: DungeonRunRecord) => Floor): Harness {
   held.clearFailures = 0;
   held.clears = 0;
   held.prize = null;
+  held.award = null;
   registerRunFloor(REF.kind, floor);
 
   const store = createDungeonStore({
@@ -295,6 +299,19 @@ describe('createDungeonStore', () => {
     await settle();
     expect(held.started).toEqual(['0:1:0']);
     expect(store.walk.get()).toBeNull();
+    expect(harness.closed).toEqual(['cleared']);
+  });
+
+  it('says the award of a win a start settled, and marks the foe beaten', async () => {
+    const harness = setUp(createBossFloor);
+    const { store } = harness;
+
+    await store.open(REF, ['a']);
+    held.beaten = true;
+    held.award = Awards.LoreleiDefeated;
+    await walkSteps(store, EAST);
+    await settle();
+    expect(harness.notices).toContain('award');
     expect(harness.closed).toEqual(['cleared']);
   });
 

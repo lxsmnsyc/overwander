@@ -7,15 +7,17 @@ import {
   readDungeonRun,
   startDungeonFight,
 } from '../../auth/dungeon';
+import type Awards from '../../data/ids/awards';
 import type { TrailPartner } from '../../data/overworld/dungeon-trail';
 import type { Direction } from '../../data/overworld/dungeon-floors';
 import type { ItemStack } from '../../data/overworld/item-pool';
-import type {
-  DungeonClearAnswer,
-  DungeonClearPrize,
-  DungeonFightResult,
-  DungeonRef,
-  DungeonRunRecord,
+import {
+  type DungeonClearAnswer,
+  type DungeonClearPrize,
+  type DungeonFightResult,
+  type DungeonRef,
+  type DungeonRunRecord,
+  isFightStart,
 } from '../../model/dungeon-record';
 import type { FloorDoorKind, FloorFoe, FloorStash } from '../../overworld/dungeon/floor';
 import { drawRunFloor } from '../../overworld/dungeon/run-floor';
@@ -64,6 +66,8 @@ export type DungeonNotice =
   | { kind: 'healed'; partner: TrailPartner | null }
   /** The climb reached an Endless Stair milestone for the first time, and it paid */
   | { kind: 'milestone'; floor: number; prize: DungeonClearPrize }
+  /** A win or a clear hung an award: a League member's mark, a title, a legend's mark or a symbol */
+  | { kind: 'award'; award: Awards }
   | { kind: 'failed'; error: unknown };
 
 export interface DungeonDeps {
@@ -235,11 +239,25 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
       deps.notify({ kind: 'refused', action: 'fight' });
       return;
     }
-    // A win nobody settled, settled by this start, healed the party
-    if (answer === 'beaten-healed' || (typeof answer !== 'string' && answer.healed === true)) {
+    // A win nobody settled, settled by this start, may have healed the party or hung an award
+    const started = isFightStart(answer) ? answer : null;
+    let beaten: 'beaten' | 'beaten-healed' | null = null;
+
+    if (typeof answer === 'string') {
+      beaten = answer;
+    } else if ('beaten' in answer) {
+      beaten = answer.beaten;
+    }
+
+    const award = typeof answer === 'string' ? undefined : answer.award;
+
+    if (beaten === 'beaten-healed' || started?.healed === true) {
       deps.notify({ kind: 'healed', partner: findKeyPartner(current.run.ref.key) });
     }
-    if (answer === 'beaten' || answer === 'beaten-healed') {
+    if (award != null) {
+      deps.notify({ kind: 'award', award });
+    }
+    if (started == null) {
       update(runId, (value) => ({ ...value, beaten: new Set(value.beaten).add(foe.id) }));
       // The boss was beaten by a settle whose answer never arrived: the
       // clear it would have asked for is asked now
@@ -247,7 +265,7 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
       return;
     }
     update(runId, (value) => ({ ...value, fighting: foe.id }));
-    deps.fight({ id: answer.battle, replay: false, dungeon: { run: runId, foe: foe.id } });
+    deps.fight({ id: started.battle, replay: false, dungeon: { run: runId, foe: foe.id } });
   }
 
   async function claim(current: DungeonWalk, stash: FloorStash): Promise<void> {

@@ -11,14 +11,11 @@ import {
   createTrainerParty,
   getFloorMember,
 } from '../data/overworld/dungeon-elite-four';
-import {
-  CHAMPION_NAMES,
-  CHAMPION_TITLES,
-  ELITE_MEMBER_HONORS,
-  ELITE_MEMBER_NAMES,
-} from '../data/overworld/experts';
+import { CHAMPION_NAMES, ELITE_MEMBER_NAMES } from '../data/overworld/experts';
+import { getChampionTitle, getMemberMark } from '../data/overworld/dungeon-prizes';
 import { getFoeSheet } from '../canvas/dungeon/look';
 import {
+  type DungeonClearPrize,
   DungeonKind,
   type DungeonRunRecord,
   getSharedWindow,
@@ -36,8 +33,13 @@ import {
 import type { Floor } from '../overworld/dungeon/floor';
 import findKeyTower from '../overworld/dungeon/towers';
 import { type Tx, getSql } from './db';
-import { registerDungeonKind, registerDungeonLock, registerDungeonStart } from './dungeon-registry';
-import { readRunPlayer } from './dungeon-party';
+import {
+  type DungeonFoeWin,
+  registerDungeonKind,
+  registerDungeonLock,
+  registerDungeonStart,
+} from './dungeon-registry';
+import { grantAwardIn, noteClearAwardIn, readClearAwardIn, readRunPlayer } from './dungeon-party';
 import { readTowerStartFloor, recordVictoryRoad } from './dungeon-victory-road';
 import { asNumber, asString } from './read';
 
@@ -126,20 +128,19 @@ async function markOnce(
   return rows.length > 0;
 }
 
-/** Pay an award and count the win, as a stop's claim does, on the hook's transaction */
+/**
+ * Pay an award and count the win, as a stop's claim does, on the hook's
+ * transaction. True when this call granted the award
+ */
 async function payAward(
   transaction: Tx,
   uid: string,
   award: Awards,
   foe: Foe,
   now: number,
-): Promise<void> {
+): Promise<boolean> {
   // The first win grants the award, and every later one counts on the shelf
-  await transaction`
-    insert into awards (player, award, earned_at, wins)
-    values (${uid}, ${award}, ${now}, 1)
-    on conflict (player, award) do update set wins = awards.wins + 1
-  `;
+  const granted = await grantAwardIn(transaction, uid, award, now);
 
   // The same counter the single fights moved
   await transaction`
@@ -147,16 +148,20 @@ async function payAward(
     values (${uid}, ${Metric.BattleWins}, ${foe}, 1)
     on conflict (player, metric, param) do update set count = quest_progress.count + 1
   `;
+  return granted;
 }
 
-/** A member beaten on their floor pays their mark, once per tower and window */
+/**
+ * A member beaten on their floor pays their mark, once per tower and
+ * window. Resolves the mark only when this win granted it, for the toast
+ */
 async function payMemberMark(
   run: DungeonRunRecord,
   foe: DungeonFoe,
   transaction: Tx,
-): Promise<void> {
+): Promise<DungeonFoeWin | undefined> {
   if (foe.label !== MEMBER_LABEL) {
-    return;
+    return undefined;
   }
 
   const member = getFloorMember(readRunTower(run), run.floor);
@@ -166,32 +171,44 @@ async function payMemberMark(
     member == null ||
     !(await markOnce(transaction, uid, `${getFightPayKey(run, foe)}:mark`, run.ref.windowAt))
   ) {
-    return;
+    return undefined;
   }
-  await payAward(transaction, uid, ELITE_MEMBER_HONORS[member], Foe.EliteFour, run.updatedAt);
+
+  const award = getMemberMark(member);
+
+  return (await payAward(transaction, uid, award, Foe.EliteFour, run.updatedAt))
+    ? { award }
+    : undefined;
 }
 
 /**
  * A cleared tower pays the Champion's title, once per tower and window.
  * A clear needs the Champion beaten on the top floor, and every climb
  * starts at floor 1 or at the landing, so a clear is always the top of
- * a full climb
+ * a full climb. Resolves the title when this clear granted it, and
+ * again for a clear of the same run asked after a lost answer
  */
-async function payChampionTitle(run: DungeonRunRecord, transaction: Tx): Promise<void> {
+async function payChampionTitle(
+  run: DungeonRunRecord,
+  transaction: Tx,
+): Promise<DungeonClearPrize | undefined> {
   const tower = readRunTower(run);
   const uid = await readRunPlayer(transaction, run.id);
+  const payKey = `${run.ref.key}:${run.ref.windowAt}:title`;
 
-  if (
-    !(await markOnce(
-      transaction,
-      uid,
-      `${run.ref.key}:${run.ref.windowAt}:title`,
-      run.ref.windowAt,
-    ))
-  ) {
-    return;
+  if (!(await markOnce(transaction, uid, payKey, run.ref.windowAt))) {
+    const granted = await readClearAwardIn(transaction, uid, payKey);
+
+    return granted == null ? undefined : { gold: 0, award: granted };
   }
-  await payAward(transaction, uid, CHAMPION_TITLES[tower.champion], Foe.Champion, run.updatedAt);
+
+  const award = getChampionTitle(tower.champion);
+
+  if (!(await payAward(transaction, uid, award, Foe.Champion, run.updatedAt))) {
+    return undefined;
+  }
+  await noteClearAwardIn(transaction, uid, payKey, award, run.ref.windowAt);
+  return { gold: 0, award };
 }
 
 /** Whether the player holds the whole badge case of the region whose tower stands at the key */

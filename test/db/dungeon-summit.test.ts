@@ -23,6 +23,7 @@ import {
   DungeonKind,
   type DungeonRunRecord,
   getSharedWindow,
+  isFightStart,
 } from '../../src/model/dungeon-record';
 import { Foe, Metric } from '../../src/model/quest-record';
 import { readRefusal } from '../../src/model/refusal';
@@ -96,8 +97,8 @@ async function fight(
 ): Promise<number> {
   const started = await startDungeonFight(player.uid, run.id, foe.id, [], now);
 
-  if (typeof started === 'string') {
-    throw new Error(`expected a battle for ${foe.id}, got ${started}`);
+  if (!isFightStart(started)) {
+    throw new Error(`expected a battle for ${foe.id}, got ${JSON.stringify(started)}`);
   }
   await finishBattle(player.uid, started.battle, outcome);
 
@@ -320,8 +321,8 @@ describe('the climb', () => {
     const run = await open();
     const started = await startDungeonFight(player.uid, run.id, findFoe(run, 'guard').id, [], NOW);
 
-    if (typeof started === 'string') {
-      throw new Error(`expected a battle, got ${started}`);
+    if (!isFightStart(started)) {
+      throw new Error(`expected a battle, got ${JSON.stringify(started)}`);
     }
 
     const [aceName, aceSheet] = await readOpponent(started.battle);
@@ -347,8 +348,8 @@ describe('the climb', () => {
     const legend = rollSummitLegend(top.seedKey);
     const boss = await startDungeonFight(player.uid, top.id, findFoe(top, 'boss').id, [], NOW);
 
-    if (typeof boss === 'string') {
-      throw new Error(`expected a battle, got ${boss}`);
+    if (!isFightStart(boss)) {
+      throw new Error(`expected a battle, got ${JSON.stringify(boss)}`);
     }
     expect(await readOpponent(boss.battle)).toEqual([
       LEGEND_NAMES[legend],

@@ -3,7 +3,9 @@ import type { DungeonNotice, DungeonStore } from '../../../game/dungeon/store';
 import type { DungeonClearPrize, DungeonRunRecord } from '../../../model/dungeon-record';
 import { getPartnerNpc } from '../../../overworld/npcs/partners';
 import type { FloorFoe } from '../../../overworld/dungeon/floor';
+import { AWARD_NAMES } from '../../../data/awards';
 import describeFailure from '../../../i18n/refusals';
+import { m } from '../../../i18n/paraglide/messages.js';
 import { formatNumber } from '../../../i18n/format';
 import { describeItem } from '../../details';
 import type { ActionForm } from '../../forms/form';
@@ -131,7 +133,9 @@ export async function showResult(
 }
 
 /** What the board says for a notice: a toast line, or the stairs' own dialog */
-export type NoticeSaid = { toast: string; tone: 'neutral' | 'ember' } | { stairs: true };
+export type NoticeSaid =
+  | { toast: string; tone: 'neutral' | 'ember' | 'leaf'; title?: string }
+  | { stairs: true };
 
 /**
  * A store notice in words. A stash had before reads as a plain fact,
@@ -149,6 +153,10 @@ export function describeNotice(notice: DungeonNotice): NoticeSaid {
   }
   if (notice.kind === 'milestone') {
     return { toast: describeMilestone(notice.floor, notice.prize), tone: 'neutral' };
+  }
+  // An award hung by a win or a clear, said as the single fights said it
+  if (notice.kind === 'award') {
+    return { title: AWARD_NAMES[notice.award], toast: m.toast_award_won(), tone: 'leaf' };
   }
   if (notice.kind === 'taken') {
     return { toast: sayDungeon('stash_taken'), tone: 'neutral' };

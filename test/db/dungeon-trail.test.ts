@@ -10,6 +10,7 @@ import {
   type DungeonClearAnswer,
   type DungeonGate,
   type DungeonRunRecord,
+  isFightStart,
 } from '../../src/model/dungeon-record';
 import { readRefusal } from '../../src/model/refusal';
 import getWorld from '../../src/overworld/current';
@@ -89,8 +90,8 @@ async function fight(
 ): Promise<{ battle: string; gold: number; healed: boolean }> {
   const started = await startDungeonFight(player.uid, run.id, foe.id, [], now);
 
-  if (typeof started === 'string') {
-    throw new Error(`expected a battle for ${foe.id}, got ${started}`);
+  if (!isFightStart(started)) {
+    throw new Error(`expected a battle for ${foe.id}, got ${JSON.stringify(started)}`);
   }
   await finishBattle(player.uid, started.battle, outcome);
 
@@ -362,8 +363,8 @@ describe('a trail fight', () => {
     // The second win is stamped but its settle never lands
     const unsettled = await startDungeonFight(player.uid, run.id, two.id, [], NOW);
 
-    if (typeof unsettled === 'string') {
-      throw new Error(`expected a battle, got ${unsettled}`);
+    if (!isFightStart(unsettled)) {
+      throw new Error(`expected a battle, got ${JSON.stringify(unsettled)}`);
     }
     await finishBattle(player.uid, unsettled.battle, BattleOutcome.Won);
 

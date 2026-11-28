@@ -2,7 +2,13 @@ import { MAX_LEVEL } from '../constants/levels';
 import type { FoeSpec } from '../../overworld/dungeon/floor';
 import type { LevelBand } from '../../overworld/stop/levels';
 import type Awards from '../ids/awards';
-import { Items } from '../ids/items';
+import type { Items } from '../ids/items';
+import {
+  GOLDEN_CAP_FROM,
+  STAIR_CAP,
+  STAIR_GOLDEN_CAP,
+  STAIR_MILESTONE_GOLD,
+} from './dungeon-prizes';
 import { LEGENDS, LEGEND_HONORS } from './experts';
 
 /**
@@ -23,12 +29,6 @@ import { LEGENDS, LEGEND_HONORS } from './experts';
 
 /** Every this many floors, a milestone: a prize on the first reach and a heal once beaten */
 export const STAIR_MILESTONE_EVERY = 8;
-
-/** The first milestone that pays a Golden Bottle Cap; those below pay a Bottle Cap */
-export const GOLDEN_CAP_FROM = 48;
-
-/** What a milestone pays in gold for each floor climbed */
-export const STAIR_MILESTONE_GOLD = 2500;
 
 /** The label of the ace trainer on each floor's stairs */
 export const STAIR_ACE_LABEL = 'stair-ace';
@@ -75,7 +75,7 @@ export function getStairMilestone(floor: number): { item: Items; gold: number } 
     return null;
   }
   return {
-    item: floor >= GOLDEN_CAP_FROM ? Items.GoldenBottleCap : Items.BottleCap,
+    item: floor >= GOLDEN_CAP_FROM ? STAIR_GOLDEN_CAP : STAIR_CAP,
     gold: STAIR_MILESTONE_GOLD * floor,
   };
 }

@@ -99,6 +99,8 @@ export interface DungeonKindSpec {
 export interface DungeonFoeWin {
   /** The party was healed, as the Companion Trail's partner does */
   healed?: boolean;
+  /** The award the win hung, as a League member's mark */
+  award?: Awards;
 }
 
 /** What a clear hook is handed beside the transaction, read before it opens */

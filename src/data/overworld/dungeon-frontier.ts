@@ -6,7 +6,6 @@ import type { Species } from '../ids/species';
 import {
   FRONTIER_BRAINS,
   FRONTIER_BRAIN_RULES,
-  FRONTIER_BRAIN_SYMBOLS,
   FRONTIER_BRAIN_TITLES,
   FRONTIER_TEAM_SIZE,
   type FrontierBrain,
@@ -119,9 +118,3 @@ export function holdsFrontierCrown(awards: ReadonlySet<Awards>, brain: FrontierB
   return awards.has(FRONTIER_BRAIN_TITLES[brain]);
 }
 
-/** The symbol a clear pays: silver the first time, gold once the silver one is held */
-export function getFrontierSymbol(brain: FrontierBrain, holdsSilver: boolean): Awards {
-  const [silver, gold] = FRONTIER_BRAIN_SYMBOLS[brain];
-
-  return holdsSilver ? gold : silver;
-}

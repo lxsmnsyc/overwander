@@ -152,6 +152,12 @@ export const dungeonRun: DungeonStore = createDungeonStore({
     if (gift != null && partner != null) {
       dungeonTally.set({ ...dungeonTally.get(), gift: { partner, gift } });
     }
+    // A title, a legend's mark or a symbol the clear hung, said before the result
+    const award = run.prize?.award;
+
+    if (award != null) {
+      sayNotice(run.id, { kind: 'award', award });
+    }
     if (board == null) {
       unsaid = run;
       return;
@@ -218,6 +224,10 @@ export function settleDungeonWalk(result: DungeonFightResult): void {
   // The trail's partner, or the Endless Stair, healed the party after this win: said where it happened
   if (result.healed === true) {
     sayNotice(result.run.id, { kind: 'healed', partner: findKeyPartner(result.run.ref.key) });
+  }
+  // A League member's mark, said where it was won
+  if (result.award != null) {
+    sayNotice(result.run.id, { kind: 'award', award: result.award });
   }
   dungeonRun.fought(result);
 }

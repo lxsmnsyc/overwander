@@ -1,7 +1,8 @@
 ---
 id: dungeon-gate-model
 title: Dungeon gate model, registry and states
-status: active
+status: done
+spent: 1202000
 priority: should
 type: feature
 outline: false
@@ -54,7 +55,7 @@ One shared model for every dungeon entrance, on one tile, as real geometry in th
 
 ## Acceptance
 
-- [ ] `pnpm exec vitest run test/canvas/gate-model.test.ts` passes: `gateParts` for every registered style and state has the dais, stairwell, four pillars with their caps, the lintel and an emblem rect, nothing outside one tile plus the pillars' overhang, a cleared gate has a grey emblem and caps and no beam, a locked gate has the padlock and no beam, and a style registered twice throws.
+- [ ] `pnpm exec vitest run test/canvas/gate-model.test.ts` passes: `gateParts` for every registered style and state has the dais, stairwell, four pillars with their caps, the lintel and an emblem rect, nothing outside one tile plus the pillars' overhang and the emblem (1.3 cells wide, enlarged at the maintainer's request on 2026-11-28, so it reaches 0.15 cells into each side cell), a cleared gate has a grey emblem and caps and no beam, a locked gate has the padlock and no beam, and a style registered twice throws.
 - [ ] Screenshots from `/demo/board` match the approved mockup (the maintainer approved it, so this is the worker's own check, not a gate): several camera angles, both board modes (laid back and flat), day and night, each style in each state.
 - [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 

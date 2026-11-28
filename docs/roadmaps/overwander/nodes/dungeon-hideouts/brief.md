@@ -23,6 +23,9 @@ shared:
   - src/data/text/*/dungeon.yaml
 provides: []
 depends_on:
+  - on: dungeon-gate-states
+    kind: hard
+    why: A kind ships only once its gate shows cleared and locked, never a beam on a cleared gate
   - on: dungeon-board
     kind: hard
     why: The first kind with puzzle floors: its acceptance is a played hideout

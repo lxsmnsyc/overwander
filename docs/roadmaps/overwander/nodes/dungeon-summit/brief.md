@@ -25,6 +25,9 @@ shared:
   - src/data/text/*/dungeon.yaml
 provides: []
 depends_on:
+  - on: dungeon-gate-states
+    kind: hard
+    why: A kind ships only once its gate shows cleared and locked, never a beam on a cleared gate
   - on: dungeon-elite-four
     kind: hard
     why: That node retires the Champion lot's fight, legend seat included; this node gives the legends their new home in the same story, so no release leaves them unreachable

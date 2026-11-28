@@ -26,6 +26,9 @@ shared:
 reserves: [migration 0014]
 provides: []
 depends_on:
+  - on: dungeon-gate-states
+    kind: hard
+    why: A kind ships only once its gate shows cleared and locked, never a beam on a cleared gate
   - on: dungeon-walking
     kind: hard
     why: Needs the floor layer end to end

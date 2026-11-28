@@ -29,6 +29,9 @@ shared:
   - src/overworld/dungeon/kinds/**
 provides: []
 depends_on:
+  - on: dungeon-gate-states
+    kind: hard
+    why: A kind ships only once its gate shows cleared and locked, never a beam on a cleared gate
   - on: dungeon-walking
     kind: hard
     why: Needs the floor layer and its actions end to end

@@ -1,7 +1,8 @@
 ---
 id: dungeon-gate-fallback
 title: Dungeon gate on the canvas fallback
-status: active
+status: done
+spent: 1180000
 priority: should
 type: feature
 outline: false

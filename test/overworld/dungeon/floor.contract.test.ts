@@ -210,7 +210,7 @@ describe('the floor generator', () => {
     }
     // The fallback maze is a last resort, not the usual floor
     expect(mazes).toBeLessThan(DEPTHS * SEEDS * 0.02);
-  });
+  }, 60_000); // 4000 floors: about 10 s alone, longer when other suites share the machine
 
   it('gives the same floor byte for byte for the same input', () => {
     for (let depth = 0; depth < DEPTHS; depth++) {

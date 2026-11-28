@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 10
+version: 11
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -247,6 +247,27 @@ interface DungeonKindSpec { /* ... */ describeFoe?(run: DungeonRunRecord, foe: D
 
 - `startDungeonFight` writes `opponent = face.name` and `opponent_sprite = face.sprite`; with no face, the label and no sheet as before. A kind takes the sprite from `getFoeSheet`, so the battle row and the board show the same sheet.
 
+Tag battles, prizes and heals (v11, built by dungeon-companion-trail):
+
+```ts
+// src/model/dungeon-record.ts
+export interface DungeonClearPrize { gold: number; gift?: { item: Items } | { egg: Species } }
+export type DungeonClearAnswer = DungeonRunRecord & { prize?: DungeonClearPrize };
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec {
+  roster(run, foe): Spawn[] | Spawn[][];                                        // one party, or one per trainer
+  onFoeWon?(run, foe, transaction): Promise<DungeonFoeWin | void>;               // DungeonFoeWin { healed?: boolean }
+  onCleared?(run, transaction, context: DungeonClearContext): Promise<DungeonClearPrize | void>;
+}
+export interface DungeonClearContext { uid: string; boostGold(payKey: string, base: number): number }
+startDungeonFight(...): Promise<DungeonFightStart | 'beaten-healed' | 'refused' | 'beaten'> // DungeonFightStart and DungeonFightResult carry healed?
+clearDungeonRunAndReward(uid, runId, now): Promise<DungeonClearAnswer | 'refused'>
+```
+
+- Each party of a roster is its own foe team on `STOP_ALLIANCE`; the first foe stays at 0 and the player at 1, then the partner and further foe teams. The fight is won once every foe team is down. One party stages as before.
+- `clearDungeonRunAndReward` reads the buddy before the hook's transaction, bumps `GoldEarned` by `prize.gold` after the commit, and answers `prize` when the hook resolved one (again on a retry of the clear that paid it).
+- `openDungeonRun` throws `invalid` for a Companion Trail run whose partner is not the one at its gate.
+
 ## Changes
 
 - v1: initial draft, written during refinement. dungeon-runs may adjust field names before it freezes.
@@ -259,3 +280,4 @@ interface DungeonKindSpec { /* ... */ describeFoe?(run: DungeonRunRecord, foe: D
 - v8 (2026-11-28): lock checks take the entrance key; kinds set a start floor (`registerDungeonStart`); server registries in `dungeon-registry.ts`, loaded by `loadDungeonKinds()`; kind files export `createEntrance()`; `openDungeonRun` refuses a key where a resolving kind has no entrance. Built by dungeon-elite-four.
 - v9 (2026-11-28): `onClimbed` kind hook; `openDungeonRun(..., from?: 'start')` and `readDungeonStart`; `DungeonStartFloor` takes `Sql | Tx`. Built by dungeon-victory-road.
 - v10 (2026-11-29): `describeFoe` names a fight's opponent on the battle row, in the board's sheet. Built by dungeon-summit.
+- v11 (2026-11-29): rosters of several foe parties (tag battles), clear prizes and the clear context, `healed` on wins, the trail's partner check on open. Built by dungeon-companion-trail.

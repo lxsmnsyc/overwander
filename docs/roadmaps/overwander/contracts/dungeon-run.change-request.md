@@ -311,7 +311,7 @@ dungeon-summit and dungeon-elite-four (registered here). Later kinds may registe
 
 # Change request: dungeon-run v10 to v11
 
-From dungeon-companion-trail, 2026-11-29. Status: open.
+From dungeon-companion-trail, 2026-11-29. Status: accepted (folded into the contract as v11), 2026-11-29.
 
 ## Problem
 

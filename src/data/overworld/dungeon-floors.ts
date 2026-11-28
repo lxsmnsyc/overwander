@@ -1,4 +1,5 @@
 import { DungeonKind } from '../../model/dungeon-record';
+import type { PuzzleTheme } from '../../overworld/dungeon/puzzles/index';
 
 /**
  * The numbers the dungeon floor generator draws within. A floor is laid out on a grid of
@@ -65,6 +66,22 @@ export const ROOM_FIGHTS_MAX = 2;
 /** A room's size in cells: [min width, max width, min height, max height]. */
 export const PLAIN_ROOM: readonly [number, number, number, number] = [5, 9, 5, 7];
 export const PUZZLE_ROOM: readonly [number, number, number, number] = [8, 11, 7, 9];
+
+/**
+ * How far apart a puzzle room's two doorways stand at least, in cells
+ * across or down the room. A trench, a wall of turnstiles or a ring of
+ * holes needs that much room between them, and a room drawn with its
+ * doorways closer is drawn again
+ */
+export const PUZZLE_DOORS_APART = 5;
+
+/**
+ * Victory Road's puzzle theme on each of its floors, floor 1 first:
+ * Boulders, Ledges, then Gates. Written as the enum's numbers, because
+ * the theme files load this module while the puzzle registry that
+ * declares `PuzzleTheme` is still loading. A test pins each to its name
+ */
+export const VICTORY_ROAD_THEMES: readonly PuzzleTheme[] = [2, 9, 3];
 
 /** The smallest leaf the binary partition leaves, in blocks: a 3-block room and a block of rock each side. */
 export const LEAF_MIN = 5;

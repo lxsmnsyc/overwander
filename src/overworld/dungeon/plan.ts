@@ -40,6 +40,11 @@ export interface PlanOptions {
   branchPuzzle: boolean;
   /** Room fights that may stand at a branch's end. */
   trainers: number;
+  /**
+   * Every side branch ends in one of the room fights: no stash or key,
+   * and no more branches than `trainers`, the branch puzzle's room included
+   */
+  trainerEnds?: boolean;
 }
 
 const FIELD_MOVES: FloorDoorKind[] = ['cut', 'smash', 'surf'];
@@ -90,8 +95,15 @@ export function planFloor(
       hosts.push(index);
     }
   }
-  if (options.branchPuzzle) {
+  // With trainer ends, the room behind the branch puzzle takes one of the fights
+  let trainers = options.trainers;
+  if (options.branchPuzzle && (!options.trainerEnds || trainers > 0)) {
+    const before = rooms.length;
     addPuzzleBranch(rng, leaves, neighbours, rooms, links, used, hosts);
+    if (options.trainerEnds && rooms.length > before) {
+      rooms[rooms.length - 1].end = 'trainer';
+      trainers--;
+    }
   }
 
   // One or two loops, between rooms with no gate between them. They take their leaves before
@@ -104,7 +116,8 @@ export function planFloor(
 
   // Side branches off the path, each a single room
   const branches: PlanLink[] = [];
-  const wanted = rollInt(rng, shape.branches[0], shape.branches[1]);
+  const rolled = rollInt(rng, shape.branches[0], shape.branches[1]);
+  const wanted = options.trainerEnds ? Math.min(rolled, trainers) : rolled;
   for (const host of shuffle(rng, [...hosts, ...hosts])) {
     if (branches.length >= wanted) {
       break;
@@ -119,7 +132,11 @@ export function planFloor(
     links.push(link);
     rooms.push({ leaf, role: 'branch', gate: false, end: 'stash' });
   }
-  fillBranchEnds(rng, rooms, branches, options.trainers);
+  if (options.trainerEnds) {
+    fillTrainerEnds(rng, rooms, branches);
+  } else {
+    fillBranchEnds(rng, rooms, branches, trainers);
+  }
   links.push(...loops);
   return { rooms, links, path };
 }
@@ -219,6 +236,16 @@ function addPuzzleBranch(
       links.push({ a: host, b: puzzle, kind: 'branch', door: null, key: null });
       links.push({ a: puzzle, b: puzzle + 1, kind: 'branch', door: null, key: null });
       return;
+    }
+  }
+}
+
+/** Branch ends when every branch holds a fight: a trainer at each, and field-move blocks on some */
+function fillTrainerEnds(rng: AleaRNG, rooms: PlanRoom[], branches: PlanLink[]): void {
+  for (const link of branches) {
+    rooms[link.b].end = 'trainer';
+    if (rng.random() < 0.3) {
+      link.door = FIELD_MOVES[Math.floor(rng.random() * FIELD_MOVES.length)];
     }
   }
 }

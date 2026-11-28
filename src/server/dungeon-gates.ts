@@ -9,7 +9,16 @@ import {
 } from '../model/dungeon-record';
 import { WORLD_GENERATION } from '../overworld/current';
 import { type Sql, type Tx, getSql } from './db';
+import loadDungeonKinds from './dungeon-kinds';
+import { type DungeonAccount, findDungeonLock } from './dungeon-registry';
 import { asNumberArray, asStringArray } from './read';
+
+export {
+  type DungeonAccount,
+  type DungeonLockCheck,
+  registerDungeonLock,
+  resetDungeonLocks,
+} from './dungeon-registry';
 
 /**
  * How the gates on a board stand for one player, read with admin
@@ -21,33 +30,6 @@ import { asNumberArray, asStringArray } from './read';
  * window's gate open. The same lock checks bar `openDungeonRun`, so a
  * gate shown locked never opens
  */
-
-/** What a kind's lock check is told about the player */
-export interface DungeonAccount {
-  /** Every award the player holds: badges, Elite Four marks, titles */
-  awards: ReadonlySet<Awards>;
-}
-
-/** Whether the player may enter a kind's dungeon; false shows its gates locked */
-export type DungeonLockCheck = (account: DungeonAccount) => boolean;
-
-const LOCKS = new Map<DungeonKind, DungeonLockCheck>();
-
-/**
- * Lock a kind's gates behind a check on the player's account, such as
- * the League's badge case. One check per kind
- */
-export function registerDungeonLock(kind: DungeonKind, check: DungeonLockCheck): void {
-  if (LOCKS.has(kind)) {
-    throw new Error(`dungeon kind ${kind} already has a lock check`);
-  }
-  LOCKS.set(kind, check);
-}
-
-/** Forget every lock check, for tests */
-export function resetDungeonLocks(): void {
-  LOCKS.clear();
-}
 
 /** The player's account as the lock checks read it, from the rows a query returned */
 function readAccount(awards: unknown): DungeonAccount {
@@ -63,8 +45,11 @@ export async function isDungeonBarred(
   sql: Sql | Tx,
   uid: string,
   kind: DungeonKind,
+  key: string,
 ): Promise<boolean> {
-  const check = LOCKS.get(kind);
+  loadDungeonKinds();
+
+  const check = findDungeonLock(kind);
 
   if (check == null) {
     return false;
@@ -72,7 +57,7 @@ export async function isDungeonBarred(
 
   const rows = await sql`select array(select award from awards where player = ${uid}) as awards`;
 
-  return !check(readAccount(rows.at(0)?.awards));
+  return !check(readAccount(rows.at(0)?.awards), key);
 }
 
 /**
@@ -88,6 +73,8 @@ export async function readDungeonGates(
   keys: string[],
   now: number,
 ): Promise<GateRead> {
+  loadDungeonKinds();
+
   const windowAt = getSharedWindow(now);
   const kinds = new Map<string, DungeonKind>();
 
@@ -105,7 +92,7 @@ export async function readDungeonGates(
   let locked = false;
 
   for (const kind of kinds.values()) {
-    if (LOCKS.has(kind)) {
+    if (findDungeonLock(kind) != null) {
       locked = true;
     }
   }
@@ -130,9 +117,9 @@ export async function readDungeonGates(
   const answers: [string, GateAnswer][] = [];
 
   for (const [key, kind] of kinds) {
-    const check = LOCKS.get(kind);
+    const check = findDungeonLock(kind);
 
-    if (check != null && !check(account)) {
+    if (check != null && !check(account, key)) {
       answers.push([key, 'locked']);
     } else if (cleared.has(key)) {
       answers.push([key, 'cleared']);

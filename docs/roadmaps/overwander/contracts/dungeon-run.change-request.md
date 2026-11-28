@@ -181,3 +181,130 @@ openDungeonRun(...): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 
 
 - No kind registers a lock yet.
 - `src/game/dungeon/store.ts` and `src/components/overworld/dungeon/forms.tsx` take `'barred'` and say it (`entry_barred` in en, ja and es).
+
+# Change request: dungeon-run v7 to v8
+
+- From node: dungeon-elite-four
+- Status: accepted (v8)
+
+## Problem
+
+- **A lock check cannot tell one gate of a kind from another.** `DungeonLockCheck` takes the account alone. Every town's `EliteFour` lot is a League tower of one league, fixed for the lot, and each tower asks for its own region's badge case. A kind-wide check can only ask for "some league's badges", so a gate would show Open to a player who may not enter it.
+- **A run always opens on floor 0.** The League tower starts at the landing (floor index 3) until dungeon-victory-road fills floors 1 to 3, and later starts a road-walker at the landing for good. The contract has no way for a kind to say where its run starts.
+- **Kind files have no frozen way to register entrances.** v5 says the first kind node builds the loader; the shape it reads is not written down.
+
+## Proposed change
+
+```ts
+// src/server/dungeon-gates.ts
+export type DungeonLockCheck = (account: DungeonAccount, key: string) => boolean; // key: the entrance's key
+isDungeonBarred(sql: Sql | Tx, uid, kind, key: string): Promise<boolean>
+
+// src/server/dungeons.ts
+export type DungeonStartFloor = (transaction: Tx, uid: string, ref: DungeonGate) => number | Promise<number>;
+registerDungeonStart(kind: DungeonKind, start: DungeonStartFloor): void // floor 0 for a kind with none
+
+// src/overworld/dungeon/entrances.ts
+export interface KindEntrance { kind: DungeonKind; resolve: EntranceResolver; plan?: GatePlan; style?: GateStyle }
+hasDungeonEntrance(kind: DungeonKind): boolean
+// src/overworld/dungeon/kinds/<kind>.ts may also export:
+export function createEntrance(): KindEntrance
+```
+
+- `openDungeonRun` asks the kind's start floor inside the open's transaction and writes it as the run's `floor`.
+- `openDungeonRun` throws `invalid` when the kind resolves its entrances (`hasDungeonEntrance`) and `findDungeonEntrance(getWorld(), gate)` is null. A kind with no resolver is not checked: the dungeon-fights db suite registers a Hideout roster and opens runs at made-up keys, and a stricter rule (refuse a kind with a roster but no resolver) would break it.
+- The rule that closes that gap: a kind node registers its entrance resolver no later than its roster (`registerDungeonKind`). A kind with a roster and no resolver could otherwise open at made-up keys.
+- The server registries move to `src/server/dungeon-registry.ts` (`registerDungeonKind`, `registerDungeonLock`, `resetDungeonLocks`, `registerDungeonStart` and their types). `dungeon-fights.ts`, `dungeon-gates.ts` and `dungeons.ts` re-export them, so callers keep their imports.
+- Server registrations load through `src/server/dungeon-kinds.ts`. `loadDungeonKinds()` registers every kind's roster, lock and start floor once. The fights, `isDungeonBarred`, `readDungeonGates` and the start floor in `openDungeonRun` call it before they read. A kind module imports only `dungeon-registry.ts`, so there is no import cycle (oxlint's `import/no-cycle` refuses one). A new kind adds one call to `loadDungeonKinds`.
+- `entrances.ts` reads `createEntrance` from each kind file by the same eager glob as `run-floor.ts`, on the first registration, read or placement, so it is in before the seal. `resetDungeonEntrances()` forgets the kind files too and does not load them again.
+
+## Affected nodes
+
+dungeon-victory-road (fills `registerDungeonStart` for the League), dungeon-lairs, dungeon-summit, dungeon-frontier, dungeon-endless-stair, dungeon-companion-trail, dungeon-hideouts (each kind registers its entrance through `createEntrance`; any key-dependent lock uses the new `key` argument).
+
+## Workaround in place
+
+Built as proposed on `feat/dungeon-elite-four`. Existing checks of one argument still type-check.
+
+## Decision
+
+Accepted by the orchestrator, 2026-11-28, and folded into the contract as v8.
+
+# Change request: dungeon-run v8 to v9
+
+Status: accepted by the orchestrator, 2026-11-28, and built on `feat/dungeon-victory-road`. Raised by dungeon-victory-road.
+
+## Problem
+
+- The brief asks that a player with Victory Road walked may still choose to start at floor 1. `openDungeonRun(ref, party, partner?)` carries no choice, and the gate form has no way to know a second start exists.
+- The road is recorded when the player reaches the landing. `advanceDungeonRun` called no kind hook, so a kind could not write on the climb itself.
+
+## Change
+
+```ts
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec {
+  // ...
+  /** Called by the climb inside its transaction, with the run already on its new floor. A throw undoes the climb */
+  onClimbed?(run: DungeonRunRecord, transaction: Tx): Promise<void>;
+}
+export type DungeonStartFloor = (connection: Sql | Tx, uid: string, ref: DungeonGate) => number | Promise<number>;
+
+// src/server/dungeons.ts
+openDungeonRun(uid, ref, party, partner, now, from?: 'start')
+readDungeonStart(uid, ref: DungeonGate): Promise<number> // the kind's start floor, 0 for a kind with none
+
+// src/auth/dungeon.ts (browser)
+openDungeonRun(ref, party, partner?, from?: 'start') // sent as 'start' or null, checked by RUN_START
+readDungeonStart(ref): Promise<number>               // requireReader, readOnly
+```
+
+- `advanceDungeonRun` calls `loadDungeonKinds()` and then the kind's `onClimbed`, after the floor update and before the commit.
+- `from: 'start'` makes the open write floor 0 and skips the kind's start floor.
+- `RUN_START` in `src/server/validate.ts` is `v.nullable(v.literal('start'))`.
+- `DungeonStartFloor` takes `Sql | Tx`, so `readDungeonStart` asks it on the plain connection outside a transaction.
+- The League gate's entrance window reads the start floor. When it is above 0, the window offers "Start from floor 1" and "Start at the landing" (the primary) in place of "Choose a party".
+
+## Affected nodes
+
+dungeon-victory-road. Any later kind may register `onClimbed`, or a start floor that the form then offers beside floor 1.
+
+## Contract tests
+
+`test/db/dungeon-victory-road.test.ts`: the road is written by the climb and not by the stairs win, `'start'` opens at floor 1 for a road holder, and `readDungeonStart` answers 0 then the landing.
+
+# Change request: dungeon-run v9 to v10
+
+From dungeon-summit, 2026-11-29. Status: accepted (folded into the contract), 2026-11-29.
+
+## Problem
+
+A dungeon fight's battle row writes `opponent = foe.label` and an empty `opponent_sprite`. A fight read back later shows `legend` or `champion` where the old single fights showed the person's name and sheet.
+
+## Change
+
+```ts
+// src/overworld/dungeon/fights/index.ts (pure)
+export interface FoeFace { name: string; sprite: string }
+describeAceFoe(kind: DungeonKind, floor: Floor, foe: FloorFoe): FoeFace // the board's sheet, named for the Ace class that wears it
+
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec {
+  // ...
+  /** Who the foe is on the battle row. Left out or null: the label and no sheet, as before */
+  describeFoe?(run: DungeonRunRecord, foe: DungeonFoe, floor: Floor): FoeFace | null;
+}
+```
+
+- `startDungeonFight` asks `describeFoe` with the run's floor and writes `opponent = face.name` and `opponent_sprite = face.sprite`. Without a face, the row is written as before.
+- The Summit answers the window's legend (`LEGEND_NAMES`, their first sheet) and an ace for every other foe.
+- The League tower answers the Champion and the floor's member by name in their first sheet, and an ace for every other foe.
+- Both hooks take the sprite from `getFoeSheet`, which now stands the tower's members and Champion in their own sheets.
+
+## Affected nodes
+
+dungeon-summit and dungeon-elite-four (registered here). Later kinds may register their own.
+
+## Contract tests
+
+`test/db/dungeon-summit.test.ts` ("keeps who each fight was against on the battle row") and `test/db/dungeon-elite-four.test.ts` ("keeps the member's name and sheet on the battle row").

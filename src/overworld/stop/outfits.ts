@@ -104,7 +104,6 @@ export const FRONTIER_OUTFIT: StopOutfit = {
 export function stopOutfit(
   landmark: Landmark,
   rank: RocketRank,
-  legend = false,
   duellist?: TrainerClass,
 ): StopOutfit {
   if (landmark === Landmark.Trainer && duellist != null && isAceTrainer(duellist)) {
@@ -112,12 +111,6 @@ export function stopOutfit(
   }
   if (landmark === Landmark.GymLeader) {
     return GYM_OUTFIT;
-  }
-  if (landmark === Landmark.EliteFour) {
-    return ELITE_OUTFIT;
-  }
-  if (landmark === Landmark.Champion) {
-    return legend ? LEGEND_OUTFIT : CHAMPION_OUTFIT;
   }
   if (landmark === Landmark.FrontierBrain) {
     return FRONTIER_OUTFIT;

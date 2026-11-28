@@ -4,6 +4,7 @@ import {
   type Direction,
   FLOOR_TRIES,
   FloorTile,
+  PUZZLE_DOORS_APART,
   ROOM_FIGHTS_MAX,
   getCorridorStyle,
   getFloorShape,
@@ -39,6 +40,11 @@ export interface FloorRequest {
   foes: FoeSpec[];
   /** Overrides the kind's corridors: straight (hideout) or wandering (lair). */
   style?: CorridorStyle;
+  /**
+   * `'trainers'`: every side branch ends in one of the floor's room
+   * fights, so the floor has no stash, no key and no empty dead end
+   */
+  branchEnds?: 'trainers';
 }
 
 export interface FoeSpec {
@@ -140,6 +146,17 @@ export function generateFloor(request: FloorRequest): Floor {
   return buildMaze(request);
 }
 
+/**
+ * Whether a puzzle room's doorways stand `PUZZLE_DOORS_APART` cells or
+ * more apart across or down the room, so a theme has room between them
+ */
+export function isPuzzleDoorApart(entry: number, exit: number, width: number): boolean {
+  const across = Math.abs((entry % width) - (exit % width));
+  const down = Math.abs(Math.floor(entry / width) - Math.floor(exit / width));
+
+  return entry >= 0 && exit >= 0 && Math.max(across, down) >= PUZZLE_DOORS_APART;
+}
+
 function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | null {
   const rng = new AleaRNG(seed);
   const shape = getFloorShape(request.floor);
@@ -158,6 +175,7 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
     puzzles: theme !== null,
     branchPuzzle: theme !== null && request.floor >= 2,
     trainers: fights.length,
+    trainerEnds: request.branchEnds === 'trainers',
   });
   if (!plan) {
     return null;
@@ -223,6 +241,11 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
         exit = corridors[index].a.cell;
       }
     }
+    // Doorways close together leave a room no space for its puzzle, so the floor is drawn again
+    if (!isPuzzleDoorApart(entry, exit, width)) {
+      return null;
+    }
+
     const spec = getPuzzle(theme);
     const rect = { x: room.x, y: room.y, w: room.w, h: room.h, entry, exit };
     const built = spec.build(
@@ -232,6 +255,14 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
       tiles,
       width,
     );
+
+    // A room whose best solution misses its depth's band is drawn again with the floor
+    const moves = spec.solve(built);
+    const [least, most] = spec.band(request.floor);
+
+    if (moves == null || moves.length < least || moves.length > most) {
+      return null;
+    }
     puzzles.push({
       room: room.id,
       theme,

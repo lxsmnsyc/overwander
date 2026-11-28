@@ -19,7 +19,14 @@ import {
   getIslandDecorations,
 } from '../data/overworld/decoration';
 import Landmark, { LANDMARKS, LANDMARK_WEIGHTS } from '../data/overworld/landmark';
-import { TOWN_LANDMARKS, getTownLots, isTownAt, portalCellIn, townOverChunk } from './town';
+import {
+  RETIRED_LANDMARKS,
+  TOWN_LANDMARKS,
+  getTownLots,
+  isTownAt,
+  portalCellIn,
+  townOverChunk,
+} from './town';
 import { caveMouthCellIn } from './cave';
 import { placeDungeonGates } from './dungeon/entrances';
 import { isFace, isSeam } from './terrain/cliff';
@@ -121,7 +128,8 @@ function carvedFrom(kind: Landmark, within: number, depth: Depth): Landmark | nu
  * cut them into rather than rolled anywhere, and the carved ones
  */
 const WILD_LANDMARKS = ((): Landmark[] => {
-  const town = new Set(TOWN_LANDMARKS);
+  // A retired landmark is laid nowhere, out here included
+  const town = new Set([...TOWN_LANDMARKS, ...RETIRED_LANDMARKS]);
   const carved = new Set<Landmark>();
   const wild: Landmark[] = [];
 

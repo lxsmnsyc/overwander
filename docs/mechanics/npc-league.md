@@ -1,14 +1,12 @@
 # Gyms and the league
 
-Five kinds of landmark fight rather than help, and each is worth something that
-is kept for good.
+Three kinds of landmark fight rather than help, and each is worth something
+that is kept for good.
 
 | Who                | What they field                                     | What beating them is worth                                            |
 | ------------------ | --------------------------------------------------- | --------------------------------------------------------------------- |
 | **Gym leader**     | Five of their gym's type and their signature, 45-65 | Their badge, a purse of 20,000 to 50,000, and a machine of their type |
-| **Elite Four**     | Five of their seat's type and their signature, 65-85 | Their mark, a stash of items, and a purse of 50,000 to 110,000        |
-| **Champion**       | Their own named six, 85-100                         | Their league's title, a stash of items, and 150,000 to 300,000        |
-| **Legend**         | Their own named six at level 100                    | Their mark, a purse of 250,000 to 500,000, and a stash of items         |
+| **League tower**   | Each Elite Four member's own six on their floor, then the Champion's named six | Each member's mark and 50,000 to 110,000, the Champion's title and 150,000 to 300,000 at the top, and 25,000 to 60,000 for each trainer on the way |
 | **Frontier Brain** | Their own three at level 100, or one at the Hall    | A symbol or a print, silver or gold, and a purse of 200,000 to 400,000 |
 
 What a beaten expert leaves is a **stash**, rolled the way an item cache is: one
@@ -18,28 +16,75 @@ the rest no better. A special is only ever one piece.
 | Who               | Scarce | Rare  | Prized | Special   |
 | ----------------- | ------ | ----- | ------ | --------- |
 | **Executive**     | 70%    | 25%   | 5%     | -         |
-| **Elite Four**    | 25%    | 45%   | 30%    | -         |
-| **Champion**      | -      | 39.5% | 60%    | 1 in 200  |
-| **Legend**        | -      | 25%   | 65%    | 1 in 10   |
+
+The League tower leaves no stash.
 
 A gym leader's sixth is always the one pokemon they are known for, whatever the
 other five roll. The five are drawn from every region rather than from the one
 their gym stands in. The Elite Four are built the same way, down to the
 signature.
 
-## The legends
+## The League tower
 
-One window in sixty-four, a **legend** has walked into the champion's seat and
-is standing there instead. There are two: Red, and Steven, who kept Hoenn's
-crown before Wallace did.
+The Elite Four and the Champion are no longer single fights in town. Each
+town's Elite Four lot is the **League gate**, the door of that region's League
+tower, and the Champion's lot is gone from the towns. The tower belongs to one
+league for good. It opens only to a player holding that league's whole badge
+case, and shows locked to anybody else.
 
-A legend keeps no league. No badge case is asked for and no title is won. What
-is left behind is their own mark, the largest purse in the game, and the richest
-stash any fight leaves: a special item one time in ten. The mark is worth the
-**Legend Breaker** title and the other coats that legend is drawn in.
+- **The climb.** The tower is one run of eight floors. Floors 1 to 3 are Victory
+  Road, and above them is the landing. Floors 4 to 7 hold one Elite Four member
+  each, in the league's order, with two of their trainers on the floor. Floor 8
+  is the Champion alone.
+- **Victory Road.** Each road floor has one puzzle theme: boulders on floor 1,
+  ledges on floor 2 and rotating gates on floor 3. Two ace trainers stand in
+  its rooms and one on its stairs. It holds no stash, and each side branch
+  ends in one of those two trainers.
+- **Where a climb starts.** A player's first climb of a region's tower starts
+  at floor 1, whatever titles they hold. Climbing from floor 3 onto the
+  landing records the road for that region, for good. After that the gate
+  offers two starts: the landing, which it picks by default, or floor 1.
+- **The run rules.** The party is locked at the gate, only the player's own
+  medicine heals it, and a lost fight ends the run. The next climb starts at
+  floor 1 again until the road is recorded, and at the landing after.
+- **The pay.** Each member pays their mark and 50,000 to 110,000. Each trainer
+  pays 25,000 to 60,000, Victory Road's aces included. The Champion pays
+  150,000 to 300,000 and the league's title, at the top of the climb. Badges,
+  marks and titles are kept for good. Each mark, the title and each trainer's
+  purse are paid once per tower in each three-hour window, and the tower is
+  cleared once per window. No item stash is paid.
+- **The Hall of Fame.** The gate's entrance window lists who has cleared the
+  tower this window, first clear first.
 
-Under one of the four skies that favour every type at once, the rarest weather
-there is, the seat is a legend's for certain.
+## The Summit
+
+The legends no longer take the Champion's seat. They are fought at the
+**Summit**, a dungeon of their own.
+
+- **The gate.** A Summit is a gate out in the country, about as rare as a
+  Battle Frontier facility: roughly one chunk in seventy holds one. None stands
+  underground. The gate shows a peak with a flag in a slate-blue trim.
+- **The lock.** A Summit opens only to a player who holds any region's
+  Champion title. To anybody else it shows locked, and the entrance says "Only
+  a Champion may climb."
+- **The seated legend.** Each Summit seats one legend per three-hour window,
+  rolled from the gate and the window. The entrance window names who waits at
+  the top before the player picks a party. A run keeps the legend of the window
+  it opened in.
+- **The climb.** One run of five floors. Floors 1 to 4 are puzzle floors, each
+  with a different theme, drawn from every theme the game has, so no theme
+  comes twice in a run. While fewer than four themes exist, the floor left over
+  has plain rooms. Two ace trainers stand in each floor's rooms and one on its
+  stairs, raised at the legend's own level. The floors hold no stash, and each
+  side branch ends in a trainer. Floor 5 is one room with the legend alone,
+  fielding their own six.
+- **The run rules.** The party is locked at the gate, only the player's own
+  medicine heals it, and a lost fight ends the run. The next climb starts at
+  floor 1. A Summit is cleared once per window.
+- **The pay.** Each ace pays 25,000 to 60,000, once per Summit and window. The
+  legend pays 250,000 to 500,000 once per window, and their mark. The mark is
+  granted once per account. A later clear of the same legend counts a win on
+  the shelf. Any legend's mark counts toward the Legend Breaker title.
 
 ## The Battle Frontier
 
@@ -133,8 +178,8 @@ kind.
 
 Below the league the gear is chosen the way it always was, off the species' own
 table, so a gym leader's party still reads as that leader's rather than as the
-best answer to a question. Building reaches the Elite Four, the Champions, the
-legends, Giovanni and his executives, and every Frontier house in both regions,
+best answer to a question. Building reaches the Elite Four and the Champions in
+the League tower, Giovanni and his executives, and every Frontier house in both regions,
 the Factory's rented crate included. A gym leader and everybody below still
 field what they levelled into, which is most of what separates a badge from a
 crown.
@@ -149,11 +194,11 @@ different fights rather than one fight scored twice. Brandon is the only Brain
 who fields the same three either time. Noland and Tucker name nobody either
 time, since both of their houses draw a party rather than keeping one.
 
-A member of the **Elite Four** will not fight anybody who is not carrying all
-eight of their own league's badges, and a **Champion** asks for all four of
-their own league's marks first. Bruno keeps a seat in each league and each is
-its own fight, so a challenger who has only walked one region meets only that
-region's Bruno.
+The **League gate** opens only to a player carrying the whole badge case of the
+league its tower belongs to. Inside, the members are fought in order on the way
+up, so the Champion is reached only after all four. Bruno keeps a seat in each
+of two leagues and each is its own fight, so a challenger who has only walked
+one region meets only that region's Bruno.
 
 An award is earned once. Every later win over the same leader counts on the
 shelf and pays its purse again, and a gym leader's machine is rolled per winner,

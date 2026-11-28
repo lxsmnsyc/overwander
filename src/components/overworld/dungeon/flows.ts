@@ -10,6 +10,7 @@ import {
   DungeonLeaveForm,
   DungeonResultForm,
   DungeonStairsForm,
+  type EntryAnswer,
   type EntryNotice,
 } from './forms';
 import type { DungeonTally } from './run';
@@ -43,7 +44,11 @@ export async function enterDungeon(entry: DungeonEntry, deps: EntryDeps): Promis
   let notice: EntryNotice = null;
 
   for (;;) {
-    const answer = await deps.ask(DungeonEntryForm, { entry: at, notice, now: deps.now() });
+    const answer: EntryAnswer | null = await deps.ask(DungeonEntryForm, {
+      entry: at,
+      notice,
+      now: deps.now(),
+    });
 
     if (answer == null) {
       return false;
@@ -60,7 +65,11 @@ export async function enterDungeon(entry: DungeonEntry, deps: EntryDeps): Promis
       continue;
     }
 
-    const refused = await deps.store.open(at.ref, party);
+    // Floor 1 when asked for, else the floor the kind starts the player on
+    const refused: Awaited<ReturnType<DungeonStore['open']>> =
+      answer === 'start'
+        ? await deps.store.open(at.ref, party, undefined, 'start')
+        : await deps.store.open(at.ref, party);
 
     if (refused == null) {
       return true;

@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 7
+version: 10
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -154,10 +154,10 @@ export interface GateRead { windowAt: number; gates: [key: string, answer: GateA
 
 // src/server/dungeon-gates.ts (server only)
 export interface DungeonAccount { awards: ReadonlySet<Awards> }   // may widen (a legend's mark)
-export type DungeonLockCheck = (account: DungeonAccount) => boolean;
+export type DungeonLockCheck = (account: DungeonAccount, key: string) => boolean; // key: the entrance's key
 registerDungeonLock(kind: DungeonKind, check: DungeonLockCheck): void   // one per kind, a second throws
 resetDungeonLocks(): void                                            // tests only
-isDungeonBarred(sql: Sql | Tx, uid, kind): Promise<boolean>        // false with no query when the kind has no check
+isDungeonBarred(sql: Sql | Tx, uid, kind, key: string): Promise<boolean> // false with no query when the kind has no check
 readDungeonGates(uid, keys: string[], now): Promise<GateRead>       // windowAt is getSharedWindow(now)
 
 // src/auth/dungeon.ts (browser)
@@ -167,6 +167,47 @@ openDungeonRun(...): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 
 
 - A gate reads Cleared when the player cleared a run at its key in the current window (the run's own window, 0 for the Endless Stair), Locked when its kind's lock check refuses the player (a lock wins over a clear), else Open. One read per board build, merged per key and window in the browser; a failed read leaves gates as they stood and is asked again after 30 s; the next read is scheduled from the answer's `windowAt` against `serverNow()`.
 - `openDungeonRun` runs `isDungeonBarred` after its shape checks and before any write, and answers `'barred'`.
+
+Start floors, kind registration and entrances (v8, built by dungeon-elite-four):
+
+```ts
+// src/server/dungeon-registry.ts (server only; re-exported by dungeon-fights.ts, dungeon-gates.ts and dungeons.ts)
+export type DungeonStartFloor = (transaction: Tx, uid: string, ref: DungeonGate) => number | Promise<number>;
+registerDungeonStart(kind: DungeonKind, start: DungeonStartFloor): void // floor 0 for a kind with none
+// registerDungeonKind, registerDungeonLock and resetDungeonLocks live here too
+
+// src/server/dungeon-kinds.ts
+loadDungeonKinds(): void // registers every kind's roster, lock and start floor, once
+
+// src/overworld/dungeon/entrances.ts
+export interface KindEntrance { kind: DungeonKind; resolve: EntranceResolver; plan?: GatePlan; style?: GateStyle }
+hasDungeonEntrance(kind: DungeonKind): boolean
+// a kind file in src/overworld/dungeon/kinds/ may export createEntrance(): KindEntrance
+```
+
+- `openDungeonRun` asks the kind's start floor inside the open's transaction and writes it as the run's `floor`.
+- `openDungeonRun` throws `invalid` when the kind resolves its entrances and `findDungeonEntrance(getWorld(), gate)` is null. A kind node registers its entrance resolver no later than its roster.
+- The fights, `isDungeonBarred`, `readDungeonGates` and the start floor call `loadDungeonKinds()` before they read. A kind's server module imports only `dungeon-registry.ts`, so no import cycle forms. A new kind adds one call to `loadDungeonKinds`.
+- `entrances.ts` reads `createEntrance` from each kind file by the same eager glob as `run-floor.ts`, before the seal. `resetDungeonEntrances()` forgets the kind files too.
+
+Climb hook and start choice (v9, built by dungeon-victory-road):
+
+```ts
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec { /* ... */ onClimbed?(run: DungeonRunRecord, transaction: Tx): Promise<void> } // a throw undoes the climb
+export type DungeonStartFloor = (connection: Sql | Tx, uid: string, ref: DungeonGate) => number | Promise<number>;
+
+// src/server/dungeons.ts
+openDungeonRun(uid, ref, party, partner, now, from?: 'start')
+readDungeonStart(uid, ref: DungeonGate): Promise<number> // 0 for a kind with no start floor
+
+// src/auth/dungeon.ts (browser)
+openDungeonRun(ref, party, partner?, from?: 'start') // RUN_START: v.nullable(v.literal('start'))
+readDungeonStart(ref): Promise<number>               // requireReader, readOnly
+```
+
+- `advanceDungeonRun` calls the kind's `onClimbed` after the floor update and before the commit.
+- `from: 'start'` opens at floor 0 and skips the kind's start floor. A gate whose start floor is above 0 offers both starts.
 
 ## Behavior
 
@@ -195,6 +236,17 @@ openDungeonRun(...): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 
 
 `test/db/dungeon-runs.test.ts` (`test/game/dungeon/run-floor.test.ts` holds `drawRunFloor` equal to `getRunFloor` per kind; vitest sees one bundle, so it proves the cache and the shared module, not the two bundles; and open, double and racing opens, lock refusals, medicine during a run, fail then reopen, clear once per window, racing stash claims, another player refused, sweep) and `test/model/dungeon-record.test.ts`.
 
+Named foes (v10, built by dungeon-summit):
+
+```ts
+// src/overworld/dungeon/fights/index.ts (pure)
+export interface FoeFace { name: string; sprite: string }
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec { /* ... */ describeFoe?(run: DungeonRunRecord, foe: DungeonFoe, floor: Floor): FoeFace | null }
+```
+
+- `startDungeonFight` writes `opponent = face.name` and `opponent_sprite = face.sprite`; with no face, the label and no sheet as before. A kind takes the sprite from `getFoeSheet`, so the battle row and the board show the same sheet.
+
 ## Changes
 
 - v1: initial draft, written during refinement. dungeon-runs may adjust field names before it freezes.
@@ -204,3 +256,6 @@ openDungeonRun(...): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 
 - v5 (2026-11-28): the dungeon key carries the layer; gate placement (`registerDungeonGate`, `GateSite`, `GatePlan`), styles, `findDungeonEntrance`, `GATE_SHADE`; registries seal on the first chunk read; optional `now` on `dungeonAt`. Built by dungeon-entrances.
 - v6 (2026-11-28): kind hooks take the transaction; fights settle in one transaction; an unsettled fight is settled or fails the run at the next start. Built by dungeon-fights.
 - v7 (2026-11-28): gate states (`readDungeonGates`, `GateRead`, `GateAnswer`), kind lock checks (`registerDungeonLock`, `isDungeonBarred`), and the open's `'barred'` answer. Built by dungeon-gate-states.
+- v8 (2026-11-28): lock checks take the entrance key; kinds set a start floor (`registerDungeonStart`); server registries in `dungeon-registry.ts`, loaded by `loadDungeonKinds()`; kind files export `createEntrance()`; `openDungeonRun` refuses a key where a resolving kind has no entrance. Built by dungeon-elite-four.
+- v9 (2026-11-28): `onClimbed` kind hook; `openDungeonRun(..., from?: 'start')` and `readDungeonStart`; `DungeonStartFloor` takes `Sql | Tx`. Built by dungeon-victory-road.
+- v10 (2026-11-29): `describeFoe` names a fight's opponent on the battle row, in the board's sheet. Built by dungeon-summit.

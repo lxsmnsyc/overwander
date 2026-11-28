@@ -11,7 +11,7 @@ import {
   getRunFloorKinds,
   registerRunFloor,
 } from '../../../src/overworld/dungeon/run-floor';
-import { ladderFloor } from '../../../src/overworld/dungeon/floor';
+import { type Floor, ladderFloor } from '../../../src/overworld/dungeon/floor';
 import { getRunFloor } from '../../../src/server/dungeons';
 
 function createRun(kind: DungeonKind, seed: number, floor: number): DungeonRunRecord {
@@ -31,13 +31,28 @@ function createRun(kind: DungeonKind, seed: number, floor: number): DungeonRunRe
   };
 }
 
+/** A floor without its puzzles' `solved` closures, which are fresh on every draw */
+function readFloorData(floor: Floor): unknown {
+  const puzzles: unknown[] = [];
+
+  for (const puzzle of floor.puzzles) {
+    puzzles.push({
+      room: puzzle.room,
+      theme: puzzle.theme,
+      gate: puzzle.gate,
+      built: puzzle.built,
+    });
+  }
+  return { ...floor, puzzles };
+}
+
 function expectSameFloors(kinds: Iterable<DungeonKind>): void {
   for (const kind of kinds) {
     for (let seed = 0; seed < 3; seed++) {
       for (let floor = 0; floor < 3; floor++) {
         const run = createRun(kind, seed, floor);
 
-        expect(drawRunFloor(run)).toEqual(getRunFloor(run));
+        expect(readFloorData(drawRunFloor(run))).toEqual(readFloorData(getRunFloor(run)));
       }
     }
   }

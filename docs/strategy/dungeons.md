@@ -60,7 +60,7 @@ Each region's League tower replaces the single overworld fights against the Elit
 - **The `EliteFour` lot is the League gate**, the door of the League tower. Entering needs the region's full badge case.
 - **The League tower is one building and one run of eight floors.** Floors 1 to 3 are Victory Road, with puzzle themes boulders (floor 1), ledges (floor 2) and rotating gates (floor 3), ace trainers in the rooms and an ace on each staircase. Above them is a landing, then floors 4 to 7, one Elite Four member each with their trainers on the floor, and floor 8, the Champion. The party is locked, only the player's own medicine heals, and the tower is cleared once per window.
 - **Victory Road is cleared once per region, for good.** Reaching the landing records it. A player's first climb starts at floor 1. Every climb after that starts at the landing, and a loss above the landing restarts there, not at floor 1. There are no exceptions: players who already hold Champion titles start at floor 1 too, because the Champion purse is among the most valuable money in the game.
-- **Pay.** Victory Road's room fights pay ace-trainer gold once per window (380k to 640k a run), also for a player who chooses to start at floor 1 again. Each member pays 50k to 110k plus their mark. The Champion pays 150k to 300k, only at the top of a climb that reaches floor 8.
+- **Pay.** Victory Road's room fights pay ace-trainer gold once per window (225k to 540k a run: nine aces, two in the rooms and one on the stairs of each floor), also for a player who chooses to start at floor 1 again. Each member pays 50k to 110k plus their mark. The Champion pays 150k to 300k, only at the top of a climb that reaches floor 8.
 - **The Hall of Fame is a list in the League gate's entrance window.** It shows who cleared that region's tower this window. It has no lot, gate or emblem of its own.
 - Badges, marks, Champion titles, standings and the `Foe.EliteFour` and `Foe.Champion` quest counters move from the old single fights to the tower.
 
@@ -153,7 +153,7 @@ Settled in [docs/debates/dungeon-gold/debate.md](../debates/dungeon-gold/debate.
 | --- | --- | --- | --- | --- |
 | Hideout, 3 to 5 floors | Grunt, 5k to 15k | Executive, 40k to 90k | Boss, 120k to 250k | 440k to 610k |
 | Legendary lair, 3 to 7 floors | Horde, 10k to 25k | Horde, 25k to 60k | Legendary, 80k | 310k to 620k |
-| League: Victory Road, 3 floors | Ace trainer, 25k to 60k | Ace trainer, 25k to 60k | Nothing: the landing | 380k to 640k |
+| League: Victory Road, 3 floors | Ace trainer, 25k to 60k | Ace trainer, 25k to 60k | Nothing: the landing | 225k to 540k |
 | League: tower, 5 floors | Ace trainer on the floor, 25k to 60k | Member, 50k to 110k plus their mark | Champion, 150k to 300k, only at the top of a full climb | about 885k |
 | Summit, 5 floors | Ace trainer, 25k to 60k | Ace trainer, 25k to 60k | Legend, 250k to 500k | about 820k |
 | Battle Frontier, 7 floors | None | Factory trainer, 25k to 60k | Brain, 200k to 400k | about 600k |

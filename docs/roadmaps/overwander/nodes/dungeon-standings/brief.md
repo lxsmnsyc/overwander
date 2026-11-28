@@ -59,6 +59,7 @@ A dungeon entrance shows as cleared on the board for the window, like a cleared 
 
 - [ ] `pnpm test:db test/db/dungeon-standings` covers: a cleared run marks only its own entrance, only for the cleared window, only for the player who cleared it; a failed run does not.
 - [ ] `pnpm exec vitest run test/overworld/dungeon/prizes` covers the table: every item id exists, every kind has a row.
+- [ ] A fight that pays a mark or a title says so: `DungeonFightResult` carries the award, and the run screen toasts it as the old single fights did (left out by dungeon-elite-four, which pays League marks and titles with no toast).
 - [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 
 ## Sizing

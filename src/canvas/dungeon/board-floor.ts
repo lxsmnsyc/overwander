@@ -1,9 +1,19 @@
 import { BOARD_CELLS, BOARD_CENTER } from '../overworld/board';
 import { SPRITE_DIRECTIONS } from '../sprites/sheet';
+import Biome from '../../data/ids/biome';
+import Decoration from '../../data/overworld/decoration';
 import Landmark from '../../data/overworld/landmark';
 import type { Direction } from '../../data/overworld/dungeon-floors';
 import type { DungeonWalk } from '../../game/dungeon/store';
 import type { BoardGround } from '../../overworld/board/ground';
+import { PuzzleTheme } from '../../overworld/dungeon/puzzles/index';
+import {
+  isBarrierShut,
+  readBoulderRoom,
+  readBoulderState,
+} from '../../overworld/dungeon/puzzles/boulders';
+import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
+import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
 import { type FloorLook, getFoeSheet, isRock } from './look';
 
 /**
@@ -23,7 +33,24 @@ import { type FloorLook, getFoeSheet, isRock } from './look';
  * once it is had), and each foe still standing is a trainer in its own
  * coat, facing the way the floor says. A beaten foe is left out: it no
  * longer stands in anybody's way.
+ *
+ * What a puzzle room stands up goes through the terrain too, never as a
+ * picture laid over it. A ledge room's trench is ground half a level
+ * down in another country's earth, so its rims are the sheet's cliffs,
+ * its edge is the sheet's blend, and its ramps are seams the board draws
+ * as slopes. A boulder is the board's own scenery, standing
+ * where the walker's state puts it, so it sorts behind walls and people
+ * and takes the board's light. A boulder room's holes, switches and
+ * barriers are marks laid into the floor itself, under everything that
+ * stands, each inside its own cell.
  */
+
+/**
+ * How far a ledge drops, in terrace levels. Half a level, so a ledge's
+ * cliff stands half as tall as the rock walls and reads as a lip in the
+ * floor rather than as another wall
+ */
+const LEDGE_DROP = 0.5;
 
 /** Cells of ground read past the board's edge, as the world's window reads them */
 export const FLOOR_BOARD_MARGIN = 4;
@@ -66,6 +93,8 @@ export interface FloorBoard {
   dug: Set<number>;
   /** The board cell of each foe, for marking one that calls out */
   foes: Map<string, number>;
+  /** The boulders in the puzzle rooms, as scenery by board cell */
+  decorations: Map<number, Decoration>;
 }
 
 /** The world facing a floor direction is, as an index into `SPRITE_DIRECTIONS` */
@@ -75,6 +104,51 @@ const WORLD_FACING: Record<Direction, number> = {
   2: SPRITE_DIRECTIONS.indexOf('Down'),
   3: SPRITE_DIRECTIONS.indexOf('Left'),
 };
+
+/**
+ * How each hole, switch and barrier of the boulder rooms shows now: the
+ * walker's state in the room they stand in, how it was built in the rest.
+ * Named as a whole, so the board repaints its floor when one changes
+ */
+function readBoulderMarks(walk: DungeonWalk): {
+  looks: Map<number, BoulderMarkLook>;
+  name: string;
+} {
+  const looks = new Map<number, BoulderMarkLook>();
+  const names: string[] = [];
+
+  for (const [index, puzzle] of walk.floor.puzzles.entries()) {
+    if (puzzle.theme !== PuzzleTheme.Boulders || puzzle.built.extra == null) {
+      continue;
+    }
+
+    const layout = readBoulderRoom(puzzle.built);
+    const state = readBoulderState(
+      puzzle.built,
+      walk.puzzle?.index === index ? walk.puzzle.state : null,
+    );
+    const shut = isBarrierShut(layout, state.boulders);
+
+    for (const pit of layout.pits) {
+      looks.set(pit, state.filled.includes(pit) ? 'pit-filled' : 'pit');
+    }
+    const pressed: number[] = [];
+
+    for (const held of layout.switches) {
+      const down = state.boulders.includes(held);
+
+      looks.set(held, down ? 'switch-held' : 'switch');
+      if (down) {
+        pressed.push(held);
+      }
+    }
+    for (const barrier of layout.barriers) {
+      looks.set(barrier, shut ? 'barrier-shut' : 'barrier-open');
+    }
+    names.push(`${index}:${state.filled.join(',')}:${pressed.join(',')}:${shut ? 's' : 'o'}`);
+  }
+  return { looks, name: names.join('|') };
+}
 
 /** Read a walk into what the board draws */
 export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
@@ -91,17 +165,34 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
     return x < 0 || y < 0 || x >= BOARD_CELLS || y >= BOARD_CELLS ? null : y * BOARD_CELLS + x;
   };
   const rock = (x: number, y: number): boolean => isRock(floor, originX + x, originY + y);
+  // A board cell's floor cell; off the grid it is rock, which nothing below asks about
+  const cellAt = (x: number, y: number): number => (originY + y) * floor.width + originX + x;
+  const terraces = readLedgeGround(floor);
+  // A trench floor is another country's ground, so the sheet blends its edge and it reads as low ground
+  const trench = look.ground === Biome.Volcano ? Biome.Mountain : Biome.Volcano;
+  const marks = readBoulderMarks(walk);
   const ground: BoardGround = {
     margin: FLOOR_BOARD_MARGIN,
     role: (x, y) => (rock(x, y) ? 'wall' : 'ground'),
-    biome: (x, y) => (rock(x, y) ? look.rock : look.ground),
+    biome: (x, y) => {
+      if (rock(x, y)) {
+        return look.rock;
+      }
+      return terraces.levels.has(cellAt(x, y)) ? trench : look.ground;
+    },
     shelf: () => false,
     road: (x, y) => look.paved && !rock(x, y),
     route: () => false,
     town: () => false,
-    level: (x, y) => (rock(x, y) ? 1 : 0),
-    seam: () => false,
+    level: (x, y) => (rock(x, y) ? 1 : (terraces.levels.get(cellAt(x, y)) ?? 0) * LEDGE_DROP),
+    seam: (x, y) => !rock(x, y) && terraces.ramps.has(cellAt(x, y)),
     bare: (x, y) => rock(x, y),
+    mark: (x, y) => {
+      const mark = rock(x, y) ? undefined : marks.looks.get(cellAt(x, y));
+
+      return mark == null ? null : findBoulderMark(mark);
+    },
+    marks: marks.name,
   };
   const place = findFloorPlace(floor.id);
   const board: FloorBoard = {
@@ -114,7 +205,25 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
     facings: new Map(),
     dug: new Set(),
     foes: new Map(),
+    decorations: new Map(),
   };
+
+  // Each boulder where the walker's pushes left it, or where it starts in a room they are not in
+  for (const [index, puzzle] of floor.puzzles.entries()) {
+    if (puzzle.theme !== PuzzleTheme.Boulders || puzzle.built.extra == null) {
+      continue;
+    }
+
+    const state = walk.puzzle?.index === index ? walk.puzzle.state : null;
+
+    for (const boulder of readBoulderState(puzzle.built, state).boulders) {
+      const seat = seatOf(boulder);
+
+      if (seat != null) {
+        board.decorations.set(seat, Decoration.LooseBoulder);
+      }
+    }
+  }
 
   for (const cell of [floor.entry, floor.stairs]) {
     const seat = cell == null ? null : seatOf(cell);

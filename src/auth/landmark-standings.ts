@@ -72,8 +72,6 @@ export async function readLandmarkStandings(
     ...snapshot.getTrainerStops().keys(),
     ...snapshot.getRocketStops().keys(),
     ...snapshot.getGymStops().keys(),
-    ...snapshot.getEliteStops().keys(),
-    ...snapshot.getChampionStops().keys(),
   ];
 
   for (const [cell, landmark] of chunk.getLandmarkCells()) {

@@ -201,20 +201,18 @@ export function stageStopFight(
     return stageStopFight(kinds, skip + 1, now, offset);
   }
   const rank = snapshot.getRocketRank(found.cell) ?? RocketRank.Grunt;
-  const legend = snapshot.getLegend(found.cell) != null;
   const duellist = snapshot.getTrainerClass(found.cell) ?? undefined;
   const levels = stopPartyLevels(
     found.landmark,
     rank,
     duellist == null ? undefined : trainerLevels(duellist),
-    legend,
   );
   const opponents = createStopParty(
     snapshot,
     spawns,
     found.landmark === Landmark.TeamRocket,
     levels,
-    stopOutfit(found.landmark, rank, legend, duellist),
+    stopOutfit(found.landmark, rank, duellist),
   );
   const player = 'teaser';
   const teams: TeamSnapshotRecord[] = [

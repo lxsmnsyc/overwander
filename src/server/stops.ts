@@ -44,20 +44,15 @@ import type { CatchSnapshot } from '../model/catch-snapshot';
 import {
   ARCADE_PANEL_WEATHER,
   ArcadePanel,
-  CHAMPION_HONORS,
-  CHAMPION_TITLES,
-  ELITE_MEMBER_HONORS,
   FRONTIER_BRAIN_RULES,
   FRONTIER_BRAIN_SYMBOLS,
   FRONTIER_BRAIN_TITLES,
   FrontierRule,
   GYM_LEADER_BADGES,
-  LEGEND_HONORS,
   PIKE_CURTAIN_STATUSES,
   PikeCurtain,
   arcadeCurtain,
   frontierTeamSize,
-  getEliteBadges,
   pickArcadePanel,
   pickPikeCurtain,
   rollGymMachine,
@@ -83,17 +78,28 @@ import { asNumber, asString } from './read';
 const FOE_OF: Partial<Record<Landmark, Foe>> = {
   [Landmark.TeamRocket]: Foe.Rocket,
   [Landmark.GymLeader]: Foe.GymLeader,
-  [Landmark.EliteFour]: Foe.EliteFour,
-  [Landmark.Champion]: Foe.Champion,
   [Landmark.Trainer]: Foe.Trainer,
 };
+
+/**
+ * The landmarks a stop stands on. The Elite Four and the Champion are
+ * fought in the League tower now (`src/server/dungeon-elite-four.ts`),
+ * so their lots stage no stop, and a stored row at a cell that is no
+ * stop's any more is kept readable but neither fought nor paid
+ */
+const STOP_LANDMARKS: ReadonlySet<Landmark> = new Set([
+  Landmark.TeamRocket,
+  Landmark.Trainer,
+  Landmark.GymLeader,
+  Landmark.FrontierBrain,
+]);
 
 /**
  * The stops, written with admin credentials.
  *
  * A stop is any cell that bars the way with somebody who fights: a
- * Team Rocket grunt, a duelling trainer, a gym leader, one of the
- * Elite Four, the Champion or a Frontier Brain. What it fields,
+ * Team Rocket grunt, a duelling trainer, a gym leader or a Frontier
+ * Brain. What it fields,
  * whether it was beaten and what beating it paid are all decided
  * here; a client reports the outcome of the fight and nothing else
  * about it.
@@ -173,17 +179,14 @@ function stagedParty(
   cell: number,
   gold = false,
 ): Spawn[] | null {
+  if (landmark == null || !STOP_LANDMARKS.has(landmark)) {
+    return null;
+  }
   if (landmark === Landmark.Trainer) {
     return snapshot.getTrainerStops().get(cell) ?? null;
   }
   if (landmark === Landmark.GymLeader) {
     return snapshot.getGymStops().get(cell) ?? null;
-  }
-  if (landmark === Landmark.EliteFour) {
-    return snapshot.getEliteStops().get(cell) ?? null;
-  }
-  if (landmark === Landmark.Champion) {
-    return snapshot.getChampionStops().get(cell) ?? null;
   }
   if (landmark === Landmark.FrontierBrain) {
     return snapshot.getFrontierStop(cell, gold);
@@ -218,26 +221,7 @@ export async function enterStop(
     return null;
   }
 
-  // The ladder's gates: an elite asks to see their own league's whole
-  // badge case, and the Champion asks for the Elite Four themselves
-  if (landmark === Landmark.EliteFour) {
-    const member = snapshot.getEliteMember(cell);
-
-    if (member == null || !(await hasAwards(uid, getEliteBadges(member)))) {
-      return 'locked';
-    }
-  }
-  // A legend standing in a champion's seat asks for nothing: they
-  // keep no league and answer to no badge case
-  if (landmark === Landmark.Champion && snapshot.getLegend(cell) == null) {
-    const champion = snapshot.getChampion(cell);
-
-    if (champion == null || !(await hasAwards(uid, CHAMPION_HONORS[champion]))) {
-      return 'locked';
-    }
-  }
-
-  // And the Frontier's own gate: a house stands past the league, so
+  // The Frontier's own gate: a house stands past the league, so
   // it takes nobody who has not taken that region's crown
   if (landmark === Landmark.FrontierBrain) {
     if (brain == null || !(await hasAwards(uid, [FRONTIER_BRAIN_TITLES[brain]]))) {
@@ -412,6 +396,12 @@ export async function startStopBattle(
   }
 
   const chunk = getChunkOfSeed(record.chunk.x, record.chunk.y, record.chunk.seed);
+
+  // A stored row whose cell stages no stop any more fights nobody
+  if (!isStopCell(chunk.getLandmarkCells().get(record.cell))) {
+    return null;
+  }
+
   const snapshot = new ChunkSnapshot(chunk, record.timestamp, record.offset);
   const brain =
     chunk.getLandmarkCells().get(record.cell) === Landmark.FrontierBrain
@@ -488,12 +478,10 @@ export async function startStopBattle(
   const shadow = landmark === Landmark.TeamRocket;
   const duellist = snapshot.getTrainerClass(record.cell);
   const rank = snapshot.getRocketRank(record.cell) ?? RocketRank.Grunt;
-  const legend = snapshot.getLegend(record.cell) != null;
   const levels = stopPartyLevels(
     landmark ?? Landmark.TeamRocket,
     rank,
     duellist == null ? undefined : trainerLevels(duellist),
-    legend,
   );
   // Who is standing there, kept on the battle rather than derived
   // again later: the window that rolled them is gone within the hour,
@@ -534,12 +522,7 @@ export async function startStopBattle(
                     fielded,
                     shadow,
                     levels,
-                    stopOutfit(
-                      landmark ?? Landmark.TeamRocket,
-                      rank,
-                      legend,
-                      duellist ?? undefined,
-                    ),
+                    stopOutfit(landmark ?? Landmark.TeamRocket, rank, duellist ?? undefined),
                   ),
                   { stripped, panel },
                 ),
@@ -632,6 +615,12 @@ export async function claimStopReward(uid: string, stop: string): Promise<StopRe
   const chunk = getChunkOfSeed(record.chunk.x, record.chunk.y, record.chunk.seed);
   const snapshot = new ChunkSnapshot(chunk, record.timestamp, record.offset);
   const landmark = chunk.getLandmarkCells().get(record.cell);
+
+  // A stored row whose cell stages no stop any more pays nothing
+  if (!isStopCell(landmark)) {
+    return null;
+  }
+
   // Every expert counts as a trainer for the quest ledger: what sets
   // them apart is the award, not the metric
   const kind = landmark === Landmark.TeamRocket ? Npc.RocketGrunt : Npc.Trainer;
@@ -640,10 +629,6 @@ export async function claimStopReward(uid: string, stop: string): Promise<StopRe
   // stored: the party alone no longer says, now that every rank
   // fields six
   const rank = snapshot.getRocketRank(record.cell) ?? RocketRank.Grunt;
-  // And whether the seat at the top holds its champion or a legend,
-  // which is the difference between a title and the only draw in the
-  // game that reaches the special band
-  const legend = snapshot.getLegend(record.cell) != null;
 
   // First claim pays; the guard rides in the statement
   const claimed = await getSql()`
@@ -675,8 +660,8 @@ export async function claimStopReward(uid: string, stop: string): Promise<StopRe
     return gone.length > 0 ? null : { encounter, gold: 0, award: null, items: [] };
   }
 
-  // What the stop is worth — a purse rolled per winner, the top range
-  // for Giovanni and the Champion — and then what the winner brought
+  // What the stop is worth (a purse rolled per winner, the top range
+  // for Giovanni), and then what the winner brought
   // along: a buddy burning a Luck Incense doubles it
   const overworld = createOverworld(uid, await resolveBuddy(uid));
   const gold = overworld.checkGoldReward(
@@ -687,7 +672,6 @@ export async function claimStopReward(uid: string, stop: string): Promise<StopRe
         landmark ?? Landmark.TeamRocket,
         rank,
         snapshot.getTrainerClass(record.cell) ?? undefined,
-        legend,
       ),
     ),
   );
@@ -708,7 +692,7 @@ export async function claimStopReward(uid: string, stop: string): Promise<StopRe
   ]);
 
   // An expert's win carries their award as well: the resident gym
-  // leader's badge, the elite's mark, or the region's title. Each is
+  // leader's badge, or a house's symbol. Each is
   // earned once for good; every win counts on the shelf, and only
   // the earning one reports the award
   // Which of the house's pair this win earned: the one they were
@@ -732,12 +716,8 @@ export async function claimStopReward(uid: string, stop: string): Promise<StopRe
   let items: ItemStack[] = [];
 
   if (leader == null) {
-    items = rollStopLoot(
-      landmark ?? Landmark.TeamRocket,
-      rank,
-      snapshot.biomeAt(record.cell),
-      () => rng.random(),
-      legend,
+    items = rollStopLoot(landmark ?? Landmark.TeamRocket, rank, snapshot.biomeAt(record.cell), () =>
+      rng.random(),
     );
   } else {
     const machine = rollGymMachine(leader, () => rng.random());
@@ -794,9 +774,8 @@ async function tookTheHouse(
 
 /**
  * The award a fighting landmark pays, or null where it pays none: a
- * badge is the resident leader's, a mark the resident elite's, the
- * title the region's, and Team Rocket's is whoever was standing on
- * the cell
+ * badge is the resident leader's, and Team Rocket's is whoever was
+ * standing on the cell
  */
 function awardFor(
   landmark: Landmark | undefined,
@@ -838,24 +817,10 @@ function awardFor(
 
     return leader == null ? null : GYM_LEADER_BADGES[leader];
   }
-  if (landmark === Landmark.EliteFour) {
-    const member = snapshot.getEliteMember(cell);
-
-    return member == null ? null : ELITE_MEMBER_HONORS[member];
-  }
-  if (landmark === Landmark.Champion) {
-    // A legend pays their own mark rather than the league's title:
-    // the seat is still the champion's, and beating whoever wandered
-    // into it is not beating the league
-    const legend = snapshot.getLegend(cell);
-
-    if (legend != null) {
-      return LEGEND_HONORS[legend];
-    }
-
-    const champion = snapshot.getChampion(cell);
-
-    return champion == null ? null : CHAMPION_TITLES[champion];
-  }
   return null;
+}
+
+/** Whether a landmark stages a stop, so a stored row at its cell may still be fought or paid */
+function isStopCell(landmark: Landmark | undefined): boolean {
+  return landmark != null && STOP_LANDMARKS.has(landmark);
 }

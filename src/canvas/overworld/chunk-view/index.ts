@@ -887,6 +887,11 @@ export default function createChunkView(
    * charset yet is the letter in a circle it was before there were any
    */
   const personOn = (index: number): OWCharSprite | null => {
+    // A dungeon gate stands on its cell alone: nobody waits in its doorway
+    if (props.gates?.has(index) === true) {
+      return null;
+    }
+
     const landmark = props.landmarks.get(index);
     let fallback: Npc | null = null;
 
@@ -901,8 +906,6 @@ export default function createChunkView(
     } else if (
       landmark === Landmark.Trainer ||
       landmark === Landmark.GymLeader ||
-      landmark === Landmark.EliteFour ||
-      landmark === Landmark.Champion ||
       landmark === Landmark.FrontierBrain
     ) {
       // The experts wear their own coats from the snapshot; the plain
@@ -1730,7 +1733,6 @@ export default function createChunkView(
     };
   };
 
-
   const cellAt = (event: { clientX: number; clientY: number }): BoardCell | null => {
     const at = fractionAt(event);
 
@@ -2529,6 +2531,7 @@ export default function createChunkView(
       level: (x: number, y: number) => ground.level(x, y),
       seam: (x: number, y: number) => ground.seam(x, y),
       bare: (x: number, y: number) => ground.bare?.(x, y) === true,
+      mark: (x: number, y: number) => ground.mark?.(x, y) ?? null,
     };
 
     const laidBack = !flat;
@@ -2710,7 +2713,7 @@ export default function createChunkView(
       const extra = edgeExtra();
       const window = `${props.origin[0]},${props.origin[1]}|${flat ? '2d' : '3d'}|${turns}|${
         props.underground ? 'cave' : 'day'
-      }|${extra}`;
+      }|${extra}|${ground.marks ?? ''}`;
 
       if (built !== window) {
         // Asked in the board's own cells, which is what the look
@@ -2720,7 +2723,7 @@ export default function createChunkView(
           [-extra, -extra],
           turns,
           [props.origin[0] - extra, props.origin[1] - extra],
-          `${flat ? '2d' : '3d'}|${props.underground ? 'cave' : 'day'}`,
+          `${flat ? '2d' : '3d'}|${props.underground ? 'cave' : 'day'}|${ground.marks ?? ''}`,
         );
         built = window;
       }

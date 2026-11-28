@@ -16,7 +16,7 @@ import {
 import { asOffset } from '../model/local-time';
 import { Metric } from '../model/quest-record';
 import { refuse } from '../model/refusal';
-import ChunkSnapshot, { type Spawn } from '../overworld/chunk-snapshot';
+import ChunkSnapshot from '../overworld/chunk-snapshot';
 import getWorld, { WORLD_GENERATION } from '../overworld/current';
 import {
   type DungeonFoe,
@@ -37,7 +37,7 @@ import {
   rentedHand,
 } from '../overworld/stop';
 import resolveBuddy from './buddy';
-import { type Tx, getSql, jsonOf, newDocId, tx } from './db';
+import { getSql, jsonOf, newDocId, tx } from './db';
 import {
   clearDungeonRun,
   failDungeonRun,
@@ -45,6 +45,8 @@ import {
   markDungeonFoeBeatenIn,
   readOwnRun,
 } from './dungeons';
+import loadDungeonKinds from './dungeon-kinds';
+import { type DungeonKindSpec, findDungeonKindSpec } from './dungeon-registry';
 import { recordSeenOpponents } from './pokedex';
 import { moveGoldIn } from './profile';
 import { bumpProgress } from './quest-progress';
@@ -54,6 +56,7 @@ import { asOutcome } from './raids/outcome';
 import { asNumber, asString } from './read';
 
 export type { DungeonFoe } from '../overworld/dungeon/fights';
+export { type DungeonKindSpec, registerDungeonKind } from './dungeon-registry';
 
 /**
  * Fights inside a dungeon run, written with admin credentials.
@@ -68,34 +71,10 @@ export type { DungeonFoe } from '../overworld/dungeon/fights';
  * the won fights paid.
  */
 
-/** What a kind tells the fights: who each foe fields, and what a win or a clear pays beyond gold */
-export interface DungeonKindSpec {
-  /** The foe's party */
-  roster: (run: DungeonRunRecord, foe: DungeonFoe) => Spawn[];
-  /** The house rule, Frontier only */
-  rules?: FrontierRule;
-  /** The AI partner's side, Companion Trail only */
-  allies?: (run: DungeonRunRecord) => Spawn[];
-  /**
-   * Called on the settle that marks the foe beaten, inside its
-   * transaction, which holds the run row: everything it writes goes
-   * through `transaction`, and a throw undoes the win with it
-   */
-  onFoeWon?: (run: DungeonRunRecord, foe: DungeonFoe, transaction: Tx) => Promise<void>;
-  /**
-   * Called after the clear that ended the run has committed, in a
-   * transaction of its own, and again for each clear asked of the run
-   * after: awards, marks, gifts, written through `transaction` and
-   * idempotently
-   */
-  onCleared?: (run: DungeonRunRecord, transaction: Tx) => Promise<void>;
-}
-
-const KINDS = new Map<DungeonKind, DungeonKindSpec>();
-
-/** Register the party each of a kind's foes fields, and its hooks */
-export function registerDungeonKind(kind: DungeonKind, spec: DungeonKindSpec): void {
-  KINDS.set(kind, spec);
+/** A kind's spec, once every kind file has registered */
+function getKindSpec(kind: DungeonKind): DungeonKindSpec | undefined {
+  loadDungeonKinds();
+  return findDungeonKindSpec(kind);
 }
 
 /** The foe on the run's floor with this id, or null */
@@ -265,7 +244,7 @@ export async function startDungeonFight(
     return 'beaten';
   }
 
-  const spec = KINDS.get(run.ref.kind);
+  const spec = getKindSpec(run.ref.kind);
   const rules = spec?.rules ?? FrontierRule.None;
 
   // Only the Factory takes a rented hand, and it takes nothing else
@@ -280,6 +259,8 @@ export async function startDungeonFight(
 
   const snapshot = readEntranceSnapshot(run);
   const staging = stageDungeonFoe(run.ref.kind, foe.tier, run.floor);
+  // The name and sheet the battle row keeps, so the fight reads back as who it was against
+  const face = spec.describeFoe?.(run, foe, getRunFloor(run)) ?? null;
   const roster = spec.roster(run, foe);
 
   if (roster.length === 0) {
@@ -366,7 +347,7 @@ export async function startDungeonFight(
                            rules, opponent, opponent_sprite)
       values (${battleId}, null, ${foeParty[0].species}, ${BattleOutcome.Unfinished}, ${now},
               ${snapshot.biomeAt(run.ref.cell)}, ${Weather.Clear}, ${NPC_BATTLE_LIMITS},
-              ${rules}, ${foe.label}, '')
+              ${rules}, ${face?.name ?? foe.label}, ${face?.sprite ?? ''})
     `;
     await transaction`
       insert into battle_teams ${transaction(teams, 'battle_id', 'position', 'snapshot_id', 'player')}
@@ -452,7 +433,7 @@ async function settleWin(
   const payKey = getFightPayKey(run, foe);
   const gold =
     purse > 0 ? createOverworld(uid, await resolveBuddy(uid)).checkGoldReward(payKey, purse) : 0;
-  const hook = KINDS.get(run.ref.kind)?.onFoeWon;
+  const hook = getKindSpec(run.ref.kind)?.onFoeWon;
   const settled = await tx(async (transaction) => {
     const marked = await markDungeonFoeBeatenIn(transaction, uid, run.id, foe.id, now);
 
@@ -511,7 +492,7 @@ export async function clearDungeonRunAndReward(
     }
     cleared = run;
   }
-  const hook = KINDS.get(cleared.ref.kind)?.onCleared;
+  const hook = getKindSpec(cleared.ref.kind)?.onCleared;
   const done = cleared;
 
   if (hook != null) {

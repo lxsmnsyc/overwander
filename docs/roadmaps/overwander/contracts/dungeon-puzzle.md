@@ -1,6 +1,6 @@
 ---
 name: dungeon-puzzle
-version: 3
+version: 4
 status: frozen
 defined_by: dungeon-floors
 ---
@@ -50,6 +50,7 @@ export interface PuzzleRoomSpec {
 registerPuzzle(spec: PuzzleRoomSpec): void   // for tests and stubs
 getPuzzle(theme: PuzzleTheme): PuzzleRoomSpec
 hasPuzzle(theme: PuzzleTheme): boolean
+getPuzzleThemes(): PuzzleTheme[]             // every registered theme, Plain included, lowest first
 /** Breadth-first search over a room's states through the theme's own step, for themes to reuse. */
 searchRoom(built, step, key: (state) => string, cap?): Direction[] | null
 ```
@@ -107,3 +108,4 @@ Painters draw on a 2D canvas over the board's chunk view, after it. The overlay 
 - v1 (2026-11-23): `Ledges = 9` appended, since Victory Road's ledge floor is a theme of its own; the puzzle nodes are regrouped by the dungeon that uses them (Victory Road: Boulders, Ledges, Gates; lairs: Ice, Cracked, Dark; hideouts: Pads, Conveyors, Barriers). Still draft, so no version bump.
 - v2 (2026-11-28): frozen by dungeon-floors. `build` takes a `PuzzleRoom` with its doorways; `solve` returns the moves; `BuiltRoom`, `PuzzleStep`, `searchRoom`, `hasPuzzle` defined; theme files default-export a factory; two doorway cells guaranteed. See [the change request](dungeon-puzzle.change-request.md).
 - v3 (2026-11-28): painter files default-export factories loaded by glob; `PaintedCell` carries flat CSS-pixel corners on the cell's own level and the cell's light; painters draw over everything, with no depth. Built by dungeon-board. See [the change request](dungeon-puzzle.change-request.md).
+- v4 (2026-11-29): `getPuzzleThemes()` lists the registered themes. Built by dungeon-summit.

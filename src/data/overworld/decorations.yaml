@@ -21,3 +21,5 @@ Coral: { sheet: decorations, pictures: [coral, coral-brain, coral-red, coral-sma
 Ice: { sheet: decorations, pictures: [ice, ice-shards, ice-shard, ice-floe] }
 Mushroom: { sheet: decorations, pictures: [mushroom, mushroom-red] }
 Stump: { sheet: decorations, pictures: [stump, log, stump-pale, log-moss] }
+# One picture only, so a boulder keeps its look as it is pushed from cell to cell
+LooseBoulder: { sheet: decorations, pictures: [boulder-brown] }

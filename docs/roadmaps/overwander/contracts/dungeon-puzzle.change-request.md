@@ -101,3 +101,69 @@ dungeon-gimmicks, dungeon-gimmicks-floor, dungeon-gimmicks-links, dungeon-gimmic
 ## Workaround in place
 
 dungeon-board built the proposed shape. The `painters/` folder does not exist yet; the glob reads it as empty.
+
+---
+
+# Change request: Victory Road's theme order (from dungeon-gimmicks, 2026-11-28)
+
+## What is asked
+
+`src/data/overworld/dungeon-floors.ts` has no table of puzzle themes by kind, so there is no line where Victory Road's order goes. The brief asks dungeon-gimmicks to list its themes there, and the file belongs to dungeon-floors. Asked for, for dungeon-victory-road to land:
+
+```ts
+// src/data/overworld/dungeon-floors.ts
+/** Victory Road's puzzle theme on each of its floors, floor 1 first */
+export const VICTORY_ROAD_THEMES: readonly PuzzleTheme[] = [
+  PuzzleTheme.Boulders, // floor 1
+  PuzzleTheme.Ledges,   // floor 2
+  PuzzleTheme.Gates,    // floor 3
+];
+```
+
+`PuzzleTheme` is a const enum in `src/overworld/dungeon/puzzles/index.ts`, which takes only types from this file, so the import adds no cycle at run time. dungeon-victory-road passes the floor's entry as `FloorRequest.theme`.
+
+## Affected nodes
+
+dungeon-victory-road (reads the order), dungeon-floors (owns the file).
+
+## Workaround in place
+
+None needed. The three themes are registered by the glob, and any `FloorRequest` naming them gets their rooms. The demo at `/demo/board` passes them by hand.
+
+## Also noted: the shared search sits outside `puzzles/`
+
+The brief owns `src/overworld/dungeon/puzzles/grid-search.ts`, but the contract says that folder holds no helper files, and the registry's glob calls `default()` on every file in it, so a helper there throws. The search is at `src/overworld/dungeon/grid-search.ts` instead. dungeon-gimmicks-floor (ice) should import it from there.
+
+## Floor rule (moved)
+
+The floor rule from the dungeon-gimmicks review (puzzle doorways apart, a redraw when a room misses its band, the exit-doorway check) is in [dungeon-floor.change-request.md](dungeon-floor.change-request.md).
+
+## Decision
+
+Accepted, 2026-11-28: dungeon-victory-road adds `VICTORY_ROAD_THEMES` to `src/data/overworld/dungeon-floors.ts` (added to its brief). The shared search stays at `src/overworld/dungeon/grid-search.ts`; dungeon-gimmicks-floor imports it from there. No contract change.
+
+# Change request: dungeon-puzzle v3 to v4
+
+From dungeon-summit, 2026-11-29. Status: accepted (folded into the contract), 2026-11-29.
+
+## Problem
+
+The Summit draws its four floor themes from every registered theme. The registry answers `hasPuzzle(theme)` for one theme at a time but cannot list what it holds, so a caller would have to keep its own list of theme numbers.
+
+## Change
+
+```ts
+// src/overworld/dungeon/puzzles/index.ts
+getPuzzleThemes(): PuzzleTheme[] // every registered theme, Plain included, lowest first
+```
+
+- It loads the theme files as the other calls do, so a theme joins the list as its file lands.
+- `drawSummitThemes(seedKey, getPuzzleThemes())` in `src/data/overworld/dungeon-summit.ts` leaves Plain out and shuffles the rest.
+
+## Affected nodes
+
+dungeon-summit. Any kind that draws from every theme.
+
+## Contract tests
+
+`test/overworld/dungeon/summit/plan.test.ts`: the list holds Plain and Victory Road's three, each answers `hasPuzzle`, and it is sorted.

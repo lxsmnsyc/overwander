@@ -43,6 +43,14 @@ export interface FakeRunsOptions {
   floor?: (run: DungeonRunRecord) => Floor;
   /** What a stash holds. Defaults to nothing */
   stash?: (run: DungeonRunRecord, stash: FloorStash) => ItemStack[];
+  /**
+   * Whether an entrance stands at the gate, as `findDungeonEntrance`
+   * answers on the server. Defaults to every gate; a gate that has none
+   * throws `invalid`
+   */
+  entrance?: (ref: DungeonRef) => boolean;
+  /** The floor a fresh run starts on, as a kind's `registerDungeonStart` says. Defaults to 0 */
+  startFloor?: (ref: DungeonRef) => number;
 }
 
 export interface FakeRuns {
@@ -182,6 +190,9 @@ export function createFakeRuns(options: FakeRunsOptions = {}): FakeRuns {
       ) {
         throw new Error('invalid');
       }
+      if (options.entrance?.(ref) === false) {
+        throw new Error('invalid');
+      }
       sweep();
 
       // The gate's answer, then the party's
@@ -215,7 +226,7 @@ export function createFakeRuns(options: FakeRunsOptions = {}): FakeRuns {
       const run: DungeonRunRecord = {
         id: `fake-run-${made}`,
         ref: opened,
-        floor: 0,
+        floor: options.startFloor?.(ref) ?? 0,
         status: 'active',
         party: [...party],
         partner: partner ?? null,

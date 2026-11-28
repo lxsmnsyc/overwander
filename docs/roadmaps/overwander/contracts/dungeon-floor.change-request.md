@@ -67,3 +67,54 @@ dungeon-floors built the proposed shape. `FloorKind` in `src/data/overworld/dung
 ## Decision
 
 Accepted on 2026-11-28 after two review rounds; folded into v2. One correction: the loop rule excepts the fallback maze, which has no loops and no puzzle rooms.
+
+---
+
+# Change request: puzzle doorways apart, and every room in its band (from dungeon-gimmicks review, 2026-11-28)
+
+Review found real floors whose corridors met a puzzle room at two doorways a cell or two apart. No theme fits a puzzle between them, so those rooms fell back to empty rooms or solved under their band (boulders 2 of 39, ledges 6 of 40, gates 7 of 85). Proposed for this contract's Behavior, and in place in `feat/dungeon-gimmicks`:
+
+- A puzzle room's two doorways stand `PUZZLE_DOORS_APART` (5) cells or more apart across or down the room (`isPuzzleDoorApart` in `src/overworld/dungeon/floor.ts`, the constant in `src/data/overworld/dungeon-floors.ts`). A draw that breaks it is drawn again, like a draw that breaks the paired rock.
+- `generateFloor` draws a floor again when any puzzle room's best solution falls outside `band(depth)`, so the band holds on every returned floor, not only in the contract test's rooms.
+- A room entered by its exit doorway must not be able to shut the walker in either. Each Victory Road theme checks both doorways.
+
+Generated floors change wherever a theme is requested (fine before release). Over 40 seeds for each Victory Road floor, 1 or 2 floors in 40 now fall back to the plain maze, against 0 or 1 before the rule.
+
+## Decision
+
+Accepted by the orchestrator, 2026-11-28, and folded into the contract as v3.
+
+# Change request: dungeon-floor v3 to v4
+
+Status: accepted (v4). Raised by dungeon-victory-road, 2026-11-28, as the orchestrator asked.
+
+## Problem
+
+dungeons.md says Victory Road's floors hold no stashes and its side branches end in trainers. `generateFloor` ends a branch in a trainer only while the floor's two room fights last (40% of the time each), and every other branch in a stash or a key. With the stashes dropped, those rooms were empty dead ends.
+
+## Change
+
+```ts
+// src/overworld/dungeon/floor.ts
+export interface FloorRequest {
+  // ...
+  /** 'trainers': every side branch ends in one of the floor's room fights */
+  branchEnds?: 'trainers';
+}
+
+// src/overworld/dungeon/plan.ts
+interface PlanOptions { /* ... */ trainerEnds?: boolean }
+```
+
+- With `branchEnds: 'trainers'`, a floor has no more side branches than it has room fights. The room behind the branch puzzle (floors at depth 2 and deeper) counts as one of them, and the branch puzzle is left out of a floor with no room fight.
+- Every branch room ends in `'trainer'`. No branch holds a stash or a key, so no lock is placed. A field-move block may still close a branch, 30% of the time, with the trainer behind it.
+- `placeContents` is unchanged: it seats trainer ends first, so each branch room holds one of the floor's paying room fights. The rule of at most 2 paying room fights per floor stands.
+- Without `branchEnds`, the plan draws the same numbers in the same order, so every other kind's floors are unchanged.
+
+## Affected nodes
+
+dungeon-victory-road (the League tower passes it for floors 1 to 3). dungeon-summit may want it for its ace floors.
+
+## Contract tests
+
+`test/overworld/dungeon/victory-road/floors.test.ts`: on every road floor drawn (8 seeds a floor), each `branch` room holds a foe, and there is no stash, key or lock.

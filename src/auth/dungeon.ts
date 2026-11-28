@@ -6,6 +6,7 @@ import check, {
   ID,
   ID_BATCH,
   MAYBE_GAME_ID,
+  RUN_START,
   TOKEN,
 } from '../server/validate';
 import {
@@ -15,6 +16,7 @@ import {
   leaveDungeonRun as leaveOnServer,
   openDungeonRun as openOnServer,
   readDungeonRun as readOnServer,
+  readDungeonStart as readStartFloorOnServer,
 } from '../server/dungeons';
 import {
   clearDungeonRunAndReward as clearOnServer,
@@ -22,6 +24,8 @@ import {
   startDungeonFight as startOnServer,
 } from '../server/dungeon-fights';
 import { readDungeonGates as gatesOnServer } from '../server/dungeon-gates';
+import { readHallOfFame as fameOnServer } from '../server/dungeon-elite-four';
+import type { HallOfFameEntry } from '../data/overworld/dungeon-elite-four';
 import type {
   DungeonFightResult,
   DungeonFightStart,
@@ -63,15 +67,18 @@ function toGate(ref: DungeonRef): DungeonGate {
 
 /**
  * Open a run at an entrance with a party, which stays locked until the
- * run ends. Resolves the run, `'cleared'`, `'busy'`, `'barred'` (the
- * kind's lock check refuses the player) or `'locked'` (a catch is busy)
+ * run ends. `from: 'start'` opens on floor 1 whatever floor the kind
+ * would start the player on. Resolves the run, `'cleared'`, `'busy'`,
+ * `'barred'` (the kind's lock check refuses the player) or `'locked'`
+ * (a catch is busy)
  */
 export async function openDungeonRun(
   ref: DungeonRef,
   party: string[],
   partner?: number,
+  from?: 'start',
 ): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 'barred'> {
-  return openRunOnServer(await getIdToken(), toGate(ref), party, partner ?? null);
+  return openRunOnServer(await getIdToken(), toGate(ref), party, partner ?? null, from ?? null);
 }
 
 async function openRunOnServer(
@@ -79,14 +86,32 @@ async function openRunOnServer(
   ref: DungeonGate,
   party: string[],
   partner: number | null,
+  from: 'start' | null,
 ): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 'barred'> {
   'use server';
   check(TOKEN, token);
   check(DUNGEON_GATE, ref);
   check(DUNGEON_PARTY, party);
   check(MAYBE_GAME_ID, partner);
-  return openOnServer(await requireUid(token), ref, party, partner, Date.now());
+  check(RUN_START, from);
+  return openOnServer(await requireUid(token), ref, party, partner, Date.now(), from ?? undefined);
 }
+
+/**
+ * The floor a fresh run at this entrance would start on, counted from 0:
+ * above 0 at a League gate once the player has walked its Victory Road
+ */
+export async function readDungeonStart(ref: DungeonRef): Promise<number> {
+  return readStartOnServer(await getIdToken(), toGate(ref));
+}
+
+async function readStartOnServer(token: string, ref: DungeonGate): Promise<number> {
+  'use server';
+  check(TOKEN, token);
+  check(DUNGEON_GATE, ref);
+  return readStartFloorOnServer(await requireReader(token), ref);
+}
+readOnly(readStartOnServer);
 
 /**
  * The player's active run at an entrance whatever its window,
@@ -120,6 +145,23 @@ async function readGatesOnServer(token: string, keys: string[]): Promise<GateRea
   return gatesOnServer(await requireReader(token), keys, Date.now());
 }
 readOnly(readGatesOnServer);
+
+/**
+ * Who cleared the League tower at this gate in the current window, first
+ * clear first. Empty for any other kind of dungeon
+ */
+export async function readHallOfFame(ref: DungeonRef): Promise<HallOfFameEntry[]> {
+  return readFameOnServer(await getIdToken(), toGate(ref));
+}
+
+async function readFameOnServer(token: string, ref: DungeonGate): Promise<HallOfFameEntry[]> {
+  'use server';
+  check(TOKEN, token);
+  check(DUNGEON_GATE, ref);
+  await requireReader(token);
+  return fameOnServer(ref.key, Date.now());
+}
+readOnly(readFameOnServer);
 
 /** Climb one floor, once the stairs' guard is beaten */
 export async function advanceDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'> {

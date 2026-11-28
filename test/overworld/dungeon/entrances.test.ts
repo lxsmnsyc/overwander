@@ -126,17 +126,22 @@ describe('dungeon entrances with nothing registered', { timeout: 60_000 }, () =>
 
   beforeAll(() => {
     registerGameData();
+    // The kind files in kinds/ register on first use; forget them, so
+    // this block reads a world with nothing registered at all
+    resetDungeonEntrances();
     plain = new World(SEED);
   });
 
   // Three readings of 2000 chunks: about 12 seconds alone, past the default timeout under load
   it('leaves the landmarks of 2000 chunks as they are on main, on both layers', () => {
-    // Digests taken on batch/overwander before the gates existed
+    // Digests taken on batch/overwander before the gates existed. The
+    // surface ones moved on purpose when the Champion lot left the towns
+    // (dungeon-elite-four); the cave holds no town and kept its own
     expect([
       digestLandmarks(plain),
       digestLandmarks(plain.at(Depth.Cave)),
       digestLandmarks(new World(SEED, Depth.Surface, Generation.Second)),
-    ]).toEqual(['eb5ec8dc', 'd0f95d0e', '68164267']);
+    ]).toEqual(['bb01a4b3', 'd0f95d0e', 'bd9a82be']);
 
     for (const layer of [plain, plain.at(Depth.Cave)]) {
       for (const chunk of eachChunk(layer)) {

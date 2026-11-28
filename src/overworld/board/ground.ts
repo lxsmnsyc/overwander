@@ -15,6 +15,12 @@ import type World from '../world';
  * ask the route about itself
  */
 
+/** A 16-pixel picture laid over a cell's ground, named so a cell's cache tells two apart */
+export interface CellMark {
+  key: string;
+  art: HTMLCanvasElement;
+}
+
 /**
  * The ground a board draws, read once for the window it shows.
  *
@@ -58,6 +64,16 @@ export interface BoardGround {
    * A cave's rock stands a level above its floor and shows its face
    */
   bare?: (x: number, y: number) => boolean;
+  /**
+   * A mark laid into the ground of a cell, where the board has one: a
+   * dungeon's hole, switch or floor barrier, drawn as part of the floor
+   */
+  mark?: (x: number, y: number) => CellMark | null;
+  /**
+   * Names the marks as they stand now. A change to it repaints the whole
+   * window, since a mark can change without the window moving
+   */
+  marks?: string;
   /** Dev overlay only: a face nobody passes, a face with a way through, or neither. Read on demand */
   step?: (x: number, y: number) => 'cliff' | 'seam' | null;
 }

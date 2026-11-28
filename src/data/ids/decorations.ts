@@ -31,6 +31,8 @@ const enum Decoration {
   Ice = 11,
   Mushroom = 12,
   Stump = 13,
+  /** A boulder in a dungeon's puzzle room, pushed about; it grows nowhere */
+  LooseBoulder = 14,
 }
 
 export { Decoration };

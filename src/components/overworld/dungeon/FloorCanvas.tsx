@@ -20,7 +20,6 @@ import { nameFoe } from './words';
  * close framing. A press is handed back as the floor cell under it
  */
 
-
 /** The step each floor direction is, as the board takes `facing` */
 const STEPS: [number, number][] = [
   [0, -1],
@@ -109,7 +108,7 @@ export default function FloorCanvas(props: {
         picked={NOTHING_SET}
         dug={board().dug}
         auras={NOTHING}
-        decorations={NOTHING}
+        decorations={board().decorations}
         spawns={NOTHING}
         goal={null}
         label={label}

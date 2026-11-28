@@ -1,7 +1,8 @@
 ---
 id: dungeon-victory-road
 title: Victory Road, the tower's first floors
-status: todo
+status: done
+spent: 502291
 priority: should
 type: feature
 story: league
@@ -22,6 +23,7 @@ shared:
   - src/overworld/dungeon/kinds/elite-four.ts
   - src/server/dungeon-elite-four.ts
   - src/data/text/*/dungeon.yaml
+  - src/data/overworld/dungeon-floors.ts
 provides: []
 depends_on:
   - on: dungeon-elite-four
@@ -57,6 +59,7 @@ Floors 1 to 3 of each region's League tower, and the landing above them. Three f
 
 ## Acceptance
 
+- [ ] `VICTORY_ROAD_THEMES` in `src/data/overworld/dungeon-floors.ts` lists Boulders, Ledges and Gates for floors 1 to 3 (asked in the dungeon-puzzle change request), and each floor passes its entry as `FloorRequest.theme`.
 - [ ] `pnpm exec vitest run test/overworld/dungeon/victory-road` covers floors 1 to 3, the theme per floor, the rooms' fights, the stairs' guard bands and the landing.
 - [ ] `pnpm test:db test/db/dungeon-victory-road` covers: a first climb starts at floor 1 and runs through to floor 8 in one run, reaching the landing records the clear for that region only and it does not lapse with the window, later climbs start at the landing, a holder of the region's Champion title without the clear starts at floor 1, no item or stash pays, room gold pays once per window, a loss below and above the landing restarts at the right floor.
 - [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).

@@ -1,6 +1,6 @@
 ---
 name: dungeon-floor
-version: 2
+version: 4
 status: frozen
 defined_by: dungeon-floors
 ---
@@ -85,6 +85,8 @@ hasPairedWalls(tiles: Uint8Array, width: number, height: number): boolean
 - At most 2 paying room fights per floor, `room` and `horde` counted together, plus the `guard` on the stairs (the gold rule in dungeons.md). At most one `guard` and one `boss` per floor. Extra specs are dropped, in `generateFloor`, `ladderFloor` and the maze alike.
 - Every `Wall` cell sits in some 2x2 block of `Wall` cells (cells off the grid count as wall), because the rock tiles come in pairs. `Block` cells are drawn with their own breakable-obstacle sprite and do not count as rock.
 - A puzzle room's corridors are one cell wide where they meet it, so its rim has exactly two open cells, beside `entry` and beside `exit`. Every corridor opens only into its own two rooms.
+- A puzzle room's two doorways stand `PUZZLE_DOORS_APART` (5, in `src/data/overworld/dungeon-floors.ts`) cells or more apart across or down the room (`isPuzzleDoorApart`). `generateFloor` also draws again when any puzzle room's best solution falls outside its theme's `band(depth)`, so the band holds on every returned floor. A room entered by its exit doorway cannot shut the walker in either.
+- With `FloorRequest.branchEnds: 'trainers'`, a floor has no more side branches than room fights (the room behind the branch puzzle counts as one), and every branch room ends in one of the floor's paying room fights, with no stash, key or lock. A field-move block may still close a branch. Without it, the plan draws the same numbers in the same order as before.
 - Every floor has one or two loops, except the fallback maze, which has no loops and no puzzle rooms.
 - Foes face down corridors so their sight covers the way, and none stands in another's sight or sees the entry; hordes stand in rooms; stashes sit at dead ends. The fallback maze gives every foe sight 0.
 - A theme that is not registered yet falls back to Plain rooms, so floors drawn for it change when its puzzle-room node lands (fine before release).
@@ -102,3 +104,5 @@ hasPairedWalls(tiles: Uint8Array, width: number, height: number): boolean
 
 - v1: initial draft, written during refinement. dungeon-floors may adjust names before it freezes.
 - v2 (2026-11-28): frozen by dungeon-floors. Defines `Rect`, `FloorDoor`, `Direction`; `FloorPuzzle.built`; `style`; `walkFloor`, `getFloorGoal`, `hasPairedWalls`; hordes count toward the 2 room fights; one guard and one boss; one-cell puzzle doorways; `FloorTile` lives in `src/data/overworld/dungeon-floors.ts`. `kind` is a plain number until dungeon-runs retypes it to `DungeonKind`. See [the change request](dungeon-floor.change-request.md).
+- v3 (2026-11-28): puzzle doorways `PUZZLE_DOORS_APART` apart; a floor is drawn again when a puzzle room misses its band; rooms are safe entered by either doorway. Built by dungeon-gimmicks.
+- v4 (2026-11-28): `FloorRequest.branchEnds: 'trainers'`, every side branch ends in a room fight. Built by dungeon-victory-road.

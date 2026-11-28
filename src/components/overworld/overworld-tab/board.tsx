@@ -37,13 +37,7 @@ import { type BoardCell, boardIndexOf } from '../../../canvas/overworld/board';
 import { getSkybox, latitudeOf } from '../../../canvas/overworld/daylight';
 import { CAVERN } from '../../../canvas/sky';
 import { DECORATION_NAMES } from '../../../data/overworld/decoration';
-import {
-  CHAMPION_NAMES,
-  ELITE_MEMBER_NAMES,
-  FRONTIER_BRAIN_NAMES,
-  GYM_LEADER_NAMES,
-  LEGEND_NAMES,
-} from '../../../data/overworld/experts';
+import { FRONTIER_BRAIN_NAMES, GYM_LEADER_NAMES } from '../../../data/overworld/experts';
 import { type ItemStack, getItemBand } from '../../../data/overworld/item-pool';
 import Landmark, { LANDMARK_NAMES } from '../../../data/overworld/landmark';
 import Npc from '../../../data/overworld/npc';
@@ -134,13 +128,12 @@ const ROCKET_AURAS: Record<RocketRank, CellAura> = {
 /** How long the board waits before reading the gates again after a read failed */
 const GATE_RETRY_MS = 30_000;
 
-/** The four who keep a house of their own, each a standing fight */
-const EXPERT_LANDMARKS = new Set<Landmark>([
-  Landmark.GymLeader,
-  Landmark.EliteFour,
-  Landmark.Champion,
-  Landmark.FrontierBrain,
-]);
+/**
+ * The two who keep a house of their own, each a standing fight. The
+ * Elite Four and the Champion are fought in the League tower, whose
+ * gate shows its own state
+ */
+const EXPERT_LANDMARKS = new Set<Landmark>([Landmark.GymLeader, Landmark.FrontierBrain]);
 
 export default function OverworldBoard(props: {
   buddy: Accessor<Buddy | null | undefined>;
@@ -810,13 +803,10 @@ export default function OverworldBoard(props: {
         const staged =
           landmark === Landmark.FrontierBrain
             ? snapshot.getFrontierBrain(inChunk) != null
-            : snapshot.getGymStops().has(inChunk) ||
-              snapshot.getEliteStops().has(inChunk) ||
-              snapshot.getChampionStops().has(inChunk);
+            : snapshot.getGymStops().has(inChunk);
 
         if (staged && !read.beaten.has(inChunk)) {
-          // A legend in the champion's seat is not the champion
-          next.set(at, snapshot.getLegend(inChunk) == null ? CellAura.Fight : CellAura.Legend);
+          next.set(at, CellAura.Fight);
         }
       } else if (landmark === Landmark.WanderingNpc) {
         const standing = snapshot.getStandingNpc(inChunk);
@@ -1347,22 +1337,6 @@ export default function OverworldBoard(props: {
       const leader = spot.snapshot.getGymLeader(spot.cell);
 
       return leader == null ? LANDMARK_NAMES[landmark] : GYM_LEADER_NAMES[leader];
-    }
-    if (landmark === Landmark.EliteFour) {
-      const member = spot.snapshot.getEliteMember(spot.cell);
-
-      return member == null ? LANDMARK_NAMES[landmark] : ELITE_MEMBER_NAMES[member];
-    }
-    if (landmark === Landmark.Champion) {
-      const legend = spot.snapshot.getLegend(spot.cell);
-
-      if (legend != null) {
-        return LEGEND_NAMES[legend];
-      }
-
-      const champion = spot.snapshot.getChampion(spot.cell);
-
-      return champion == null ? LANDMARK_NAMES[landmark] : CHAMPION_NAMES[champion];
     }
     if (landmark === Landmark.FrontierBrain) {
       const brain = spot.snapshot.getFrontierBrain(spot.cell);

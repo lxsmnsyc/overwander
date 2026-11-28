@@ -1,6 +1,8 @@
 import { For, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import type { DungeonEntry } from '../../../game/dungeon/entry';
+import type { HallOfFameEntry } from '../../../data/overworld/dungeon-elite-four';
+import { LEGEND_NAMES } from '../../../data/overworld/experts';
+import { type DungeonEntry, findSummitSeat, isSummitEntry } from '../../../game/dungeon/entry';
 import {
   DUNGEON_WINDOW,
   type DungeonRunRecord,
@@ -32,6 +34,24 @@ const NOTICE_LINES = {
   barred: 'entry_barred',
 } as const;
 
+/** The refusal said over the entrance: a shut Summit says who may climb it */
+export function describeRefusal(entry: DungeonEntry, notice: EntryNotice): string | null {
+  if (notice == null) {
+    return null;
+  }
+  if (notice === 'barred' && isSummitEntry(entry)) {
+    return sayDungeon('entry_barred_summit');
+  }
+  return sayDungeon(NOTICE_LINES[notice]);
+}
+
+/** Who waits at the top of a Summit, by name, or null at any other gate */
+export function nameSummitSeat(entry: DungeonEntry, now: number): string | null {
+  const legend = findSummitSeat(entry, now);
+
+  return legend == null ? null : LEGEND_NAMES[legend];
+}
+
 export interface EntryInput {
   entry: DungeonEntry;
   notice: EntryNotice;
@@ -39,8 +59,11 @@ export interface EntryInput {
   now: number;
 }
 
-/** What the entrance is asked for: a fresh run, or back into the open one */
-export type EntryAnswer = 'open' | 'resume';
+/**
+ * What the entrance is asked for: a fresh run on the kind's start floor,
+ * a fresh run from floor 1 (`'start'`), or back into the open one
+ */
+export type EntryAnswer = 'open' | 'start' | 'resume';
 
 /** When a cleared gate opens again: the turn of the window the clear counted in */
 export function findReopening(entry: DungeonEntry, now: number): number {
@@ -64,15 +87,34 @@ export function describeEntry(input: EntryInput): string {
   return sayDungeon('entry_open', { max: RUN_PARTY_LIMIT });
 }
 
+/**
+ * The League gate's Hall of Fame: who cleared the tower this window,
+ * first clear first, paged like any list
+ */
+function HallOfFame(props: { fame: HallOfFameEntry[] }): JSX.Element {
+  const names = createPager(() => props.fame, LIST_PAGE);
+
+  return (
+    <Show when={props.fame.length > 0} fallback={<Note>{sayDungeon('fame_empty')}</Note>}>
+      <p class="m-0 text-sm font-bold">{sayDungeon('fame_title')}</p>
+      <ol class="m-0 flex list-none flex-col gap-1 p-0">
+        <For each={names.shown()}>{(entry) => <li class="text-sm">{entry.nickname}</li>}</For>
+      </ol>
+      {names.controls()}
+    </Show>
+  );
+}
+
 export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
   title: (input) => nameDungeonKind(input.entry.ref.kind),
   prompt: (input) => describeEntry(input),
   view: (props) => (
     <>
-      <Status
-        tone="alert"
-        message={props.input.notice == null ? null : sayDungeon(NOTICE_LINES[props.input.notice])}
-      />
+      <Status tone="alert" message={describeRefusal(props.input.entry, props.input.notice)} />
+      <Show when={nameSummitSeat(props.input.entry, props.input.now)}>
+        {(legend) => <Note>{sayDungeon('summit_seat', { name: legend() })}</Note>}
+      </Show>
+      <Show when={props.input.entry.fame}>{(fame) => <HallOfFame fame={fame()} />}</Show>
       <DialogActions>
         <Show when={props.input.entry.state === 'resume'}>
           <Button
@@ -84,7 +126,7 @@ export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
             {sayDungeon('entry_go_in')}
           </Button>
         </Show>
-        <Show when={props.input.entry.state === 'open'}>
+        <Show when={props.input.entry.state === 'open' && props.input.entry.start == null}>
           <Button
             tone="primary"
             onClick={() => {
@@ -92,6 +134,23 @@ export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
             }}
           >
             {sayDungeon('entry_choose')}
+          </Button>
+        </Show>
+        <Show when={props.input.entry.state === 'open' && props.input.entry.start != null}>
+          <Button
+            onClick={() => {
+              props.submit('start');
+            }}
+          >
+            {sayDungeon('entry_from_start')}
+          </Button>
+          <Button
+            tone="primary"
+            onClick={() => {
+              props.submit('open');
+            }}
+          >
+            {sayDungeon('entry_landing')}
           </Button>
         </Show>
         <Button onClick={props.cancel}>{props.leave}</Button>

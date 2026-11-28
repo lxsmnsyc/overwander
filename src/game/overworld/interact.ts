@@ -35,12 +35,7 @@ import { GameDialog } from '../session/types';
 import { type Store, type WritableStore, createStore } from '../store';
 import { BOARD_CELLS, BOARD_CENTER, FIGHT_LANDMARKS, HARVEST_LANDMARKS } from './board-metrics';
 import { type BoardView, type Placed, findSpawnAt } from './board-view';
-import challengerOf, {
-  type StopChallenge,
-  championGate,
-  eliteGate,
-  frontierGate,
-} from './challengers';
+import challengerOf, { type StopChallenge, frontierGate } from './challengers';
 import { type EggSource, type EggState, stateOf } from './journey';
 import type { BoardWalk } from './walk';
 import type { BoardWindows } from './windows';
@@ -320,21 +315,10 @@ export default function createBoardInteractions(deps: InteractDeps): BoardIntera
     const stop = await enterStop(spot.snapshot, spot.cell);
 
     if (stop === 'locked') {
-      // The ladder's three gates, each named by whoever stands there
-      const seated =
-        landmark === Landmark.EliteFour ? spot.snapshot.getEliteMember(spot.cell) : null;
-      const crowned =
-        landmark === Landmark.Champion && spot.snapshot.getLegend(spot.cell) == null
-          ? spot.snapshot.getChampion(spot.cell)
-          : null;
+      // The Frontier's gate, named by the house. The Elite Four and the
+      // Champion are the League tower's, which `dungeonAt` opens before this
       const housed =
         landmark === Landmark.FrontierBrain ? loaded.snapshot.getFrontierBrain(at) : null;
-      if (seated != null) {
-        return eliteGate(seated, who);
-      }
-      if (crowned != null) {
-        return championGate(crowned, who);
-      }
       if (housed != null) {
         return frontierGate(housed, who);
       }

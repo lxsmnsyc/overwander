@@ -1,7 +1,7 @@
 ---
 id: dungeon-gate-emblems
 title: First three gate emblems
-status: todo
+status: active
 priority: should
 type: feature
 outline: false

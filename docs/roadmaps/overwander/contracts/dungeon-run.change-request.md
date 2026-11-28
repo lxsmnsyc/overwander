@@ -100,7 +100,8 @@ GATE_SHADE = 4; getGateShade(cell): number[]                     // the cells th
 # Change request: dungeon-run v5 to v6
 
 - From node: dungeon-fights
-- Status: open
+- Status: accepted
+- Decision: accepted on 2026-11-28 after three review rounds; folded into v6, naming the browser `clearDungeonRun` and adding the unsettled-fight rule and the gold path.
 - Decision: left to the maintainer.
 
 ## Problem

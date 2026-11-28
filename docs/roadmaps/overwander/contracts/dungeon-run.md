@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 5
+version: 6
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -115,8 +115,8 @@ registerDungeonKind(kind: DungeonKind, spec: {
   roster(run: DungeonRunRecord, foe: DungeonFoe): Spawn[];   // the foe's party
   rules?: FrontierRule;                                      // house rule, Frontier only
   allies?(run: DungeonRunRecord): Spawn[];                   // AI partner's side, Companion Trail only
-  onFoeWon?(run: DungeonRunRecord, foe: DungeonFoe): Promise<void>;
-  onCleared?(run: DungeonRunRecord): Promise<void>;          // awards, marks, gifts
+  onFoeWon?(run: DungeonRunRecord, foe: DungeonFoe, tx: Tx): Promise<void>; // inside the settle's transaction, once per foe
+  onCleared?(run: DungeonRunRecord, tx: Tx): Promise<void>;  // awards, marks, gifts; own transaction after the clear commits, run again for a run already cleared, so idempotent
 }): void
 ```
 
@@ -158,7 +158,8 @@ GATE_SHADE = 4; getGateShade(cell): number[]     // the cells the emblem hangs o
 - Losing any fight calls `failDungeonRun`. Failing and leaving release the lock. The sweep ends runs idle past `RUN_IDLE_LIMIT` with status `'left'`. It runs throttled to once per 5 minutes from `writeSnapshotWindow`, not awaited and never failing the player's write, and on the player's own runs before each open. A walked-away party stays locked until one of those runs.
 - The server derives the floor from `seedKey` with the dungeon-floor generator to check a claim: a stash exists, a stairs guard exists, a foe id is on this floor. The browser plays puzzles and the server never checks them.
 - A stash pays once per (entrance, window, stash id): the marker `${seedKey}:${stash.id}` in `dungeon_paid`, with the kind's `stash()` roll and the bag grant in the marker's transaction.
-- A fight pays once per (`ref.key`, window, floor, room, player) through `grantGold(uid, amount, 'dungeon-reward')`. The Endless Stair pays only `'stair-milestone'`.
+- A fight pays once per (`ref.key`, window, floor, room, player): the marker `${ref.key}:${ref.windowAt}:fight:${foe.id}` in `dungeon_paid`, with the gold moved by `moveGoldIn` under `'dungeon-reward'` in the same transaction as the mark and `onFoeWon`. The Endless Stair pays only `'stair-milestone'`. Kind hooks write only through the `tx` they are handed.
+- A fight's battle id is `dungeon:${runId}:${foeId}:${docId}`. Before staging, `startDungeonFight` reads the run's own battles: an unsettled won fight is settled (answering `'beaten'` for that foe), and an unsettled fight that was lost, drawn, timed out, or still going (a reload; the one named rule `isFledWithinTimeout`) fails the run and answers `'refused'`. The browser clear (`clearDungeonRun` in `src/auth/dungeon.ts`) answers a run already cleared with the run, re-running `onCleared`.
 - Gold bands come from `src/overworld/stop/gold.ts`; the per-kind table (2 paying room fights per floor plus the guard) is a constant in `src/data/overworld/dungeon.ts`.
 - Nothing here places anything on the ground.
 - For later nodes: dungeon-fights calls `markDungeonFoeBeaten` on a win and must let its fight snapshot accept catches held by this run (`publishTeamSnapshot` refuses any `isCatchLocked` catch today). dungeon-entrances fills `windowAt` for the browser and should check that an entrance stands at the key's cell. The box does not yet grey out a catch held by a run.
@@ -178,3 +179,4 @@ GATE_SHADE = 4; getGateShade(cell): number[]     // the cells the emblem hangs o
 - v3 (2026-11-28): a run outlives its window (maintainer's decision); the sweep ends idle runs only. Built by dungeon-run-window.
 - v4 (2026-11-28): floors are drawn by the shared `run-floor.ts` and `kinds/` files; `registerDungeonFloors` becomes `registerDungeonStash` (the stash roll only). Built by dungeon-walking.
 - v5 (2026-11-28): the dungeon key carries the layer; gate placement (`registerDungeonGate`, `GateSite`, `GatePlan`), styles, `findDungeonEntrance`, `GATE_SHADE`; registries seal on the first chunk read; optional `now` on `dungeonAt`. Built by dungeon-entrances.
+- v6 (2026-11-28): kind hooks take the transaction; fights settle in one transaction; an unsettled fight is settled or fails the run at the next start. Built by dungeon-fights.

@@ -1,7 +1,8 @@
 ---
 id: dungeon-fights
 title: Fights inside a dungeon run
-status: active
+status: done
+spent: 1420000
 priority: should
 type: feature
 outline: false

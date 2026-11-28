@@ -6688,6 +6688,7 @@ export const DECORATION_IDS = {
   Ice: Decoration.Ice,
   Mushroom: Decoration.Mushroom,
   Stump: Decoration.Stump,
+  LooseBoulder: Decoration.LooseBoulder,
 } as const satisfies Record<string, Decoration>;
 
 export const LANDMARK_IDS = {

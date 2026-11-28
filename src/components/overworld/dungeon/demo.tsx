@@ -1,17 +1,20 @@
 import { createEffect } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { FloorTile, isTile } from '../../../data/overworld/dungeon-floors';
 import { createFloorWalk } from '../../../game/dungeon/rules';
 import createDungeonStore from '../../../game/dungeon/store';
 import { type Store, type WritableStore, createStore } from '../../../game/store';
 import { DungeonKind, type DungeonRunRecord } from '../../../model/dungeon-record';
 import {
   type Floor,
+  type FloorPuzzle,
   type FoeSpec,
   generateFloor,
   ladderFloor,
 } from '../../../overworld/dungeon/floor';
-import { PuzzleTheme } from '../../../overworld/dungeon/puzzles';
+import { PuzzleTheme, getPuzzle } from '../../../overworld/dungeon/puzzles';
+import { readBoulderRoom, readBoulderState } from '../../../overworld/dungeon/puzzles/boulders';
+import { readGateRoom } from '../../../overworld/dungeon/puzzles/gates';
+import { readLedgeRoom } from '../../../overworld/dungeon/puzzles/ledges';
 import DungeonLayer from './Layer';
 import type { PartyMember } from './hud-text';
 import type { DungeonBoard, DungeonTally } from './run';
@@ -30,13 +33,17 @@ export const enum DemoFloor {
   Puzzle = 3,
   Lair = 4,
   Hideout = 5,
+  Ledges = 6,
+  Gates = 7,
 }
 
 export const DEMO_FLOOR_OPTIONS: { value: DemoFloor; label: string }[] = [
   { value: DemoFloor.None, label: 'No floor' },
   { value: DemoFloor.Ladder, label: 'Ladder floor' },
   { value: DemoFloor.Corridor, label: 'Corridor floor' },
-  { value: DemoFloor.Puzzle, label: 'Puzzle rooms' },
+  { value: DemoFloor.Puzzle, label: 'Boulder rooms' },
+  { value: DemoFloor.Ledges, label: 'Ledge rooms' },
+  { value: DemoFloor.Gates, label: 'Gate rooms' },
   { value: DemoFloor.Lair, label: 'Lair floor' },
   { value: DemoFloor.Hideout, label: 'Hideout floor' },
 ];
@@ -86,52 +93,163 @@ function createDemoRun(kind: DungeonKind, floor: number): DungeonRunRecord {
   };
 }
 
+/** The demo's puzzle floors, each Victory Road's floor of its theme */
+const PUZZLE_FLOORS = new Map<DemoFloor, { theme: PuzzleTheme; floor: number }>([
+  [DemoFloor.Puzzle, { theme: PuzzleTheme.Boulders, floor: 0 }],
+  [DemoFloor.Ledges, { theme: PuzzleTheme.Ledges, floor: 1 }],
+  [DemoFloor.Gates, { theme: PuzzleTheme.Gates, floor: 2 }],
+]);
+
+/** The score of a room that shows its theme as well as the demo asks */
+const FULL_SHOW: Record<number, number> = {
+  [PuzzleTheme.Boulders]: 3,
+  [PuzzleTheme.Ledges]: 3,
+  [PuzzleTheme.Gates]: 2,
+};
+
 /**
- * A puzzle room with boulders set in it, which no theme paints yet, so
- * the board's marked square shows where a missing painter would draw
+ * How well a puzzle room shows its theme, 0 for not at all: a boulder
+ * room with two boulders and its holes or barriers, a ledge room with a
+ * trench running across under the camera, a gate room with the most gates
  */
-function setBoulders(floor: Floor): Floor {
-  const tiles = new Uint8Array(floor.tiles);
+function scoreShowRoom(puzzle: FloorPuzzle): number {
+  const { built } = puzzle;
 
-  for (const puzzle of floor.puzzles) {
-    const { room } = puzzle.built;
+  if (puzzle.theme === PuzzleTheme.Boulders) {
+    const layout = readBoulderRoom(built);
+    const goals = layout.pits.length + layout.barriers.length;
 
-    for (let y = room.y + 1; y < room.y + room.h - 1; y += 3) {
-      const cell = y * floor.width + room.x + Math.floor(room.w / 2);
+    return readBoulderState(built, null).boulders.length >= 2 && goals > 0 ? 1 + goals : 0;
+  }
+  if (puzzle.theme === PuzzleTheme.Ledges) {
+    const { levels, ramps } = readLedgeRoom(built);
+    const { w } = built.room;
+    let across = false;
 
-      if (isTile(tiles, cell, FloorTile.Floor) && cell !== room.entry && cell !== room.exit) {
-        tiles[cell] = FloorTile.Boulder;
+    for (let row = 0; row < levels.length; row += w) {
+      let sunk = true;
+
+      for (let at = row; at < row + w; at++) {
+        sunk &&= levels[at] < 0;
+      }
+      across ||= sunk;
+    }
+    return ramps.length === 0 ? 0 : 1 + (across ? 2 : 0);
+  }
+  return readGateRoom(built).gates.length;
+}
+
+/** The show floors drawn so far, by theme, so a pick draws its seeds once a page */
+const SHOW_FLOORS = new Map<PuzzleTheme, Floor>();
+
+/** How many seeds a show floor is drawn from, at most */
+const SHOW_SEEDS = 24;
+
+/**
+ * A floor of a theme whose best room shows the theme well. Seeds are
+ * drawn one at a time and the first room scoring full marks ends the
+ * search; past `SHOW_SEEDS` the best floor so far is kept
+ */
+function drawShowFloor(theme: { theme: PuzzleTheme; floor: number }): Floor {
+  const kept = SHOW_FLOORS.get(theme.theme);
+
+  if (kept != null) {
+    return kept;
+  }
+
+  let best: Floor | null = null;
+  let bestScore = -1;
+
+  for (let seed = 0; seed < SHOW_SEEDS && bestScore < FULL_SHOW[theme.theme]; seed++) {
+    const floor = generateFloor({
+      seedKey: `demo-puzzle-${seed}`,
+      floor: theme.floor,
+      kind: DungeonKind.VictoryRoad,
+      theme: theme.theme,
+      foes: FIGHTS,
+    });
+
+    for (const puzzle of floor.puzzles) {
+      const score = scoreShowRoom(puzzle);
+
+      if (score > bestScore) {
+        best = floor;
+        bestScore = score;
       }
     }
+    best ??= floor;
   }
-  return { ...floor, tiles };
+
+  // The loop runs at least once, so `best` is a floor; the first seed is the last resort
+  const shown =
+    best ??
+    generateFloor({
+      seedKey: 'demo-puzzle-0',
+      floor: theme.floor,
+      kind: DungeonKind.VictoryRoad,
+      theme: theme.theme,
+      foes: FIGHTS,
+    });
+
+  SHOW_FLOORS.set(theme.theme, shown);
+  return shown;
 }
 
 /**
- * The corridor cell outside a floor's first puzzle room, by its entry
- * doorway, so the demo stands the player at the room rather than a long
- * walk from it. The floor's entry when it has no room
+ * Where the demo stands the walker: on the cell nearest the middle of
+ * the floor's best puzzle room that the walker reaches from its entry
+ * doorway, through the theme's own step, so the camera has the whole
+ * room in view and the walk is one a player could make. Null when the
+ * floor has no puzzle room
  */
-function findRoomDoor(floor: Floor): number {
-  const puzzle = floor.puzzles.at(0);
+function findShowSpot(floor: Floor): { index: number; cell: number } | null {
+  let index = -1;
+  let score = -1;
 
-  if (puzzle == null) {
-    return floor.entry;
-  }
+  for (const [at, puzzle] of floor.puzzles.entries()) {
+    const scored = scoreShowRoom(puzzle);
 
-  const { room } = puzzle.built;
-  const width = floor.width;
-
-  for (const next of [room.entry - width, room.entry + width, room.entry - 1, room.entry + 1]) {
-    const x = next % width;
-    const y = Math.floor(next / width);
-    const inside = x >= room.x && x < room.x + room.w && y >= room.y && y < room.y + room.h;
-
-    if (!inside && isTile(floor.tiles, next, FloorTile.Floor)) {
-      return next;
+    if (scored > score) {
+      index = at;
+      score = scored;
     }
   }
-  return floor.entry;
+  if (index < 0) {
+    return null;
+  }
+
+  const { built, theme } = floor.puzzles[index];
+  const spec = getPuzzle(theme);
+  const { room } = built;
+  const middleX = room.x + (room.w - 1) / 2;
+  const middleY = room.y + (room.h - 1) / 2;
+  let cell = room.entry;
+  let nearest = Number.POSITIVE_INFINITY;
+
+  // Every cell walked to from the entry with the room as it was built, pushing nothing
+  const reached = new Set<number>([room.entry]);
+  const queue = [room.entry];
+
+  for (let head = 0; head < queue.length; head++) {
+    for (const direction of [0, 1, 2, 3] as const) {
+      const step = spec.step(built, { player: queue[head], extra: built.start.extra }, direction);
+      const to = step.state.player;
+
+      if (step.changed.length === 0 && !reached.has(to)) {
+        reached.add(to);
+        queue.push(to);
+      }
+    }
+  }
+  for (const at of reached) {
+    const away = Math.hypot((at % floor.width) - middleX, Math.floor(at / floor.width) - middleY);
+
+    if (away < nearest) {
+      cell = at;
+      nearest = away;
+    }
+  }
+  return { index, cell };
 }
 
 function drawDemoFloor(pick: DemoFloor): { kind: DungeonKind; floor: Floor; at: number } {
@@ -148,20 +266,11 @@ function drawDemoFloor(pick: DemoFloor): { kind: DungeonKind; floor: Floor; at: 
       }),
     };
   }
-  if (pick === DemoFloor.Puzzle) {
-    return {
-      kind: DungeonKind.EliteFour,
-      at: 0,
-      floor: setBoulders(
-        generateFloor({
-          seedKey: 'demo-puzzle',
-          floor: 0,
-          kind: DungeonKind.EliteFour,
-          theme: PuzzleTheme.Boulders,
-          foes: FIGHTS,
-        }),
-      ),
-    };
+  // Victory Road's three puzzle floors: boulders, ledges and rotating gates
+  const theme = PUZZLE_FLOORS.get(pick);
+
+  if (theme != null) {
+    return { kind: DungeonKind.VictoryRoad, at: theme.floor, floor: drawShowFloor(theme) };
   }
 
   let kind = DungeonKind.EliteFour;
@@ -215,10 +324,19 @@ export default function DungeonDemoLayer(props: { floor: DemoFloor }): JSX.Eleme
       }
 
       const { kind, floor, at } = drawDemoFloor(pick);
+      // A puzzle floor is shown from the middle of its best room
+      const spot = PUZZLE_FLOORS.has(pick) ? findShowSpot(floor) : null;
 
       walk.set({
         ...createFloorWalk(floor),
-        cell: pick === DemoFloor.Puzzle ? findRoomDoor(floor) : floor.entry,
+        cell: spot?.cell ?? floor.entry,
+        puzzle:
+          spot == null
+            ? null
+            : {
+                index: spot.index,
+                state: { player: spot.cell, extra: floor.puzzles[spot.index].built.start.extra },
+              },
         run: createDemoRun(kind, at),
         beaten: new Set(),
         claimed: new Set(),

@@ -101,3 +101,39 @@ dungeon-gimmicks, dungeon-gimmicks-floor, dungeon-gimmicks-links, dungeon-gimmic
 ## Workaround in place
 
 dungeon-board built the proposed shape. The `painters/` folder does not exist yet; the glob reads it as empty.
+
+---
+
+# Change request: Victory Road's theme order (from dungeon-gimmicks, 2026-11-28)
+
+## What is asked
+
+`src/data/overworld/dungeon-floors.ts` has no table of puzzle themes by kind, so there is no line where Victory Road's order goes. The brief asks dungeon-gimmicks to list its themes there, and the file belongs to dungeon-floors. Asked for, for dungeon-victory-road to land:
+
+```ts
+// src/data/overworld/dungeon-floors.ts
+/** Victory Road's puzzle theme on each of its floors, floor 1 first */
+export const VICTORY_ROAD_THEMES: readonly PuzzleTheme[] = [
+  PuzzleTheme.Boulders, // floor 1
+  PuzzleTheme.Ledges,   // floor 2
+  PuzzleTheme.Gates,    // floor 3
+];
+```
+
+`PuzzleTheme` is a const enum in `src/overworld/dungeon/puzzles/index.ts`, which takes only types from this file, so the import adds no cycle at run time. dungeon-victory-road passes the floor's entry as `FloorRequest.theme`.
+
+## Affected nodes
+
+dungeon-victory-road (reads the order), dungeon-floors (owns the file).
+
+## Workaround in place
+
+None needed. The three themes are registered by the glob, and any `FloorRequest` naming them gets their rooms. The demo at `/demo/board` passes them by hand.
+
+## Also noted: the shared search sits outside `puzzles/`
+
+The brief owns `src/overworld/dungeon/puzzles/grid-search.ts`, but the contract says that folder holds no helper files, and the registry's glob calls `default()` on every file in it, so a helper there throws. The search is at `src/overworld/dungeon/grid-search.ts` instead. dungeon-gimmicks-floor (ice) should import it from there.
+
+## Floor rule (moved)
+
+The floor rule from the dungeon-gimmicks review (puzzle doorways apart, a redraw when a room misses its band, the exit-doorway check) is in [dungeon-floor.change-request.md](dungeon-floor.change-request.md).

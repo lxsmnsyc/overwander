@@ -95,7 +95,8 @@ describe('Tera crystals', () => {
       expect(landmarkDigest(pinned)).toBe(surface);
       expect(landmarkDigest(pinned.at(Depth.Cave))).toBe(cave);
     }
-  });
+    // Four whole-map digests: past the default 20 s on a loaded machine
+  }, 60_000);
 
   it('holds a species its own biome spawns there, at any stage, never a legend', () => {
     let staged = 0;

@@ -67,3 +67,15 @@ dungeon-floors built the proposed shape. `FloorKind` in `src/data/overworld/dung
 ## Decision
 
 Accepted on 2026-11-28 after two review rounds; folded into v2. One correction: the loop rule excepts the fallback maze, which has no loops and no puzzle rooms.
+
+---
+
+# Change request: puzzle doorways apart, and every room in its band (from dungeon-gimmicks review, 2026-11-28)
+
+Review found real floors whose corridors met a puzzle room at two doorways a cell or two apart. No theme fits a puzzle between them, so those rooms fell back to empty rooms or solved under their band (boulders 2 of 39, ledges 6 of 40, gates 7 of 85). Proposed for this contract's Behavior, and in place in `feat/dungeon-gimmicks`:
+
+- A puzzle room's two doorways stand `PUZZLE_DOORS_APART` (5) cells or more apart across or down the room (`isPuzzleDoorApart` in `src/overworld/dungeon/floor.ts`, the constant in `src/data/overworld/dungeon-floors.ts`). A draw that breaks it is drawn again, like a draw that breaks the paired rock.
+- `generateFloor` draws a floor again when any puzzle room's best solution falls outside `band(depth)`, so the band holds on every returned floor, not only in the contract test's rooms.
+- A room entered by its exit doorway must not be able to shut the walker in either. Each Victory Road theme checks both doorways.
+
+Generated floors change wherever a theme is requested (fine before release). Over 40 seeds for each Victory Road floor, 1 or 2 floors in 40 now fall back to the plain maze, against 0 or 1 before the rule.

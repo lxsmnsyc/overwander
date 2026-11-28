@@ -2531,6 +2531,7 @@ export default function createChunkView(
       level: (x: number, y: number) => ground.level(x, y),
       seam: (x: number, y: number) => ground.seam(x, y),
       bare: (x: number, y: number) => ground.bare?.(x, y) === true,
+      mark: (x: number, y: number) => ground.mark?.(x, y) ?? null,
     };
 
     const laidBack = !flat;
@@ -2712,7 +2713,7 @@ export default function createChunkView(
       const extra = edgeExtra();
       const window = `${props.origin[0]},${props.origin[1]}|${flat ? '2d' : '3d'}|${turns}|${
         props.underground ? 'cave' : 'day'
-      }|${extra}`;
+      }|${extra}|${ground.marks ?? ''}`;
 
       if (built !== window) {
         // Asked in the board's own cells, which is what the look
@@ -2722,7 +2723,7 @@ export default function createChunkView(
           [-extra, -extra],
           turns,
           [props.origin[0] - extra, props.origin[1] - extra],
-          `${flat ? '2d' : '3d'}|${props.underground ? 'cave' : 'day'}`,
+          `${flat ? '2d' : '3d'}|${props.underground ? 'cave' : 'day'}|${ground.marks ?? ''}`,
         );
         built = window;
       }

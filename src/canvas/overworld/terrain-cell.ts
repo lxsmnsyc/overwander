@@ -1,3 +1,4 @@
+import type { CellMark } from '../../overworld/board/ground';
 import type Biome from '../../data/ids/biome';
 import { isOpenSea } from '../../data/ids/biome';
 import type { Around, Terrain, TerrainTiles, Tone } from './terrain-tiles';
@@ -37,6 +38,12 @@ export interface CellLook {
   seam?: (x: number, y: number) => boolean;
   /** Whether nothing is drawn here but a cliff and the ground under it: a cave's rock. */
   bare?: (x: number, y: number) => boolean;
+  /**
+   * A mark laid into the ground itself, over every layer of the cell,
+   * where the caller has one: a dungeon's hole, switch or floor barrier.
+   * Part of the floor, so walls and anything standing are drawn over it
+   */
+  mark?: (x: number, y: number) => CellMark | null;
 }
 
 /** One tile to draw, and what to stand its rim in. */
@@ -365,6 +372,8 @@ export default function terrainCell(
       shore ||= one.step === SHORE;
     }
   }
+  const mark = look.mark?.(x, y) ?? null;
+
   if (lays.length === 0) {
     return null;
   }
@@ -381,7 +390,7 @@ export default function terrainCell(
         : { ...one, near: turned(one.near, spun), spin: spun },
     );
   }
-  const key = `${spun}|${keyOf(turnedLays)}`;
+  const key = `${spun}|${keyOf(turnedLays)}${mark == null ? '' : `|mark:${mark.key}`}`;
   const known = made.get(key);
 
   if (known != null) {
@@ -412,6 +421,9 @@ export default function terrainCell(
       continue;
     }
     context.drawImage(art, 0, 0);
+  }
+  if (mark != null) {
+    context.drawImage(mark.art, 0, 0);
   }
   if (made.size >= KEPT) {
     made.clear();

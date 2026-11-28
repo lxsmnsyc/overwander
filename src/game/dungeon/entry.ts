@@ -1,5 +1,6 @@
-import { readDungeonRun } from '../../auth/dungeon';
-import type { DungeonRef, DungeonRunRecord } from '../../model/dungeon-record';
+import { readDungeonRun, readHallOfFame } from '../../auth/dungeon';
+import type { HallOfFameEntry } from '../../data/overworld/dungeon-elite-four';
+import { DungeonKind, type DungeonRef, type DungeonRunRecord } from '../../model/dungeon-record';
 
 /**
  * What an entrance offers the player who walks up to it: their run to
@@ -12,22 +13,38 @@ export interface DungeonEntry {
   /** The run the server answered with: the live one, or the last one this window */
   run: DungeonRunRecord | null;
   state: DungeonEntryState;
+  /** The League tower's Hall of Fame, who cleared it this window; left out at any other gate */
+  fame?: HallOfFameEntry[];
+}
+
+/** The Hall of Fame at a League gate. A failed read lists nobody rather than barring the door */
+async function readFame(ref: DungeonRef): Promise<HallOfFameEntry[]> {
+  try {
+    return await readHallOfFame(ref);
+  } catch {
+    return [];
+  }
 }
 
 /**
  * Read what an entrance offers. The server's answer decides: it hands
  * back the active run whatever its window, or else the last run this
  * window, so a cleared run there means the gate is shut until the
- * window turns. A failed or left run opens again from floor 0
+ * window turns. A failed or left run opens again, on the floor its
+ * kind starts on
  */
 export default async function readDungeonEntry(ref: DungeonRef): Promise<DungeonEntry> {
-  const run = await readDungeonRun(ref);
+  const league = ref.kind === DungeonKind.EliteFour;
+  const [run, fame] = await Promise.all([
+    readDungeonRun(ref),
+    league ? readFame(ref) : Promise.resolve(undefined),
+  ]);
+  let state: DungeonEntryState = 'open';
 
   if (run?.status === 'active') {
-    return { ref, run, state: 'resume' };
+    state = 'resume';
+  } else if (run?.status === 'cleared') {
+    state = 'cleared';
   }
-  if (run?.status === 'cleared') {
-    return { ref, run, state: 'cleared' };
-  }
-  return { ref, run, state: 'open' };
+  return fame == null ? { ref, run, state } : { ref, run, state, fame };
 }

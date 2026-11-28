@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import type { HallOfFameEntry } from '../../../data/overworld/dungeon-elite-four';
 import type { DungeonEntry } from '../../../game/dungeon/entry';
 import {
   DUNGEON_WINDOW,
@@ -64,6 +65,24 @@ export function describeEntry(input: EntryInput): string {
   return sayDungeon('entry_open', { max: RUN_PARTY_LIMIT });
 }
 
+/**
+ * The League gate's Hall of Fame: who cleared the tower this window,
+ * first clear first, paged like any list
+ */
+function HallOfFame(props: { fame: HallOfFameEntry[] }): JSX.Element {
+  const names = createPager(() => props.fame, LIST_PAGE);
+
+  return (
+    <Show when={props.fame.length > 0} fallback={<Note>{sayDungeon('fame_empty')}</Note>}>
+      <p class="m-0 text-sm font-bold">{sayDungeon('fame_title')}</p>
+      <ol class="m-0 flex list-none flex-col gap-1 p-0">
+        <For each={names.shown()}>{(entry) => <li class="text-sm">{entry.nickname}</li>}</For>
+      </ol>
+      {names.controls()}
+    </Show>
+  );
+}
+
 export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
   title: (input) => nameDungeonKind(input.entry.ref.kind),
   prompt: (input) => describeEntry(input),
@@ -73,6 +92,7 @@ export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
         tone="alert"
         message={props.input.notice == null ? null : sayDungeon(NOTICE_LINES[props.input.notice])}
       />
+      <Show when={props.input.entry.fame}>{(fame) => <HallOfFame fame={fame()} />}</Show>
       <DialogActions>
         <Show when={props.input.entry.state === 'resume'}>
           <Button

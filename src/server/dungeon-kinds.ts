@@ -1,0 +1,24 @@
+import 'server-only';
+import registerEliteFour from './dungeon-elite-four';
+
+/**
+ * Every dungeon kind's server registrations: rosters and hooks, lock
+ * checks and start floors, written into `dungeon-registry.ts`.
+ *
+ * The fights, the gates and the runs call `loadDungeonKinds()` before
+ * they read the registry, so the registrations are in however the
+ * server is first reached. A kind module imports only the registry,
+ * never the modules that load it, which keeps the imports free of
+ * cycles. A new kind adds one call here.
+ */
+
+let loaded = false;
+
+/** Register every kind's server side, once */
+export default function loadDungeonKinds(): void {
+  if (loaded) {
+    return;
+  }
+  loaded = true;
+  registerEliteFour();
+}

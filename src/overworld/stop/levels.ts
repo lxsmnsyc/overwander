@@ -1,10 +1,5 @@
 import { MAX_LEVEL } from '../../data/constants/levels';
-import {
-  CHAMPION_NAMES,
-  ELITE_MEMBER_NAMES,
-  GYM_LEADER_NAMES,
-  LEGEND_NAMES,
-} from '../../data/overworld/experts';
+import { GYM_LEADER_NAMES } from '../../data/overworld/experts';
 import Landmark from '../../data/overworld/landmark';
 import Npc from '../../data/overworld/npc';
 import { npcSheet } from '../npcs';
@@ -67,7 +62,7 @@ export function rocketPartyLevels(rank: RocketRank): LevelBand {
 /**
  * The band any stop's party fights in, keyed by the landmark it
  * stands on. Everybody fields 6 now, so nothing about the party says
- * what the fight is: the league is told by its landmark, Team Rocket
+ * what the fight is: a gym is told by its landmark, Team Rocket
  * by the rank standing there, and a duelling trainer's band is their
  * class', which the caller passes in
  */
@@ -75,16 +70,9 @@ export function stopPartyLevels(
   landmark: Landmark,
   rank: RocketRank,
   trainer?: LevelBand,
-  legend = false,
 ): LevelBand {
   if (landmark === Landmark.GymLeader) {
     return GYM_PARTY_LEVELS;
-  }
-  if (landmark === Landmark.EliteFour) {
-    return ELITE_PARTY_LEVELS;
-  }
-  if (landmark === Landmark.Champion) {
-    return legend ? LEGEND_PARTY_LEVELS : CHAMPION_PARTY_LEVELS;
   }
   if (landmark === Landmark.FrontierBrain) {
     return FRONTIER_PARTY_LEVELS;
@@ -144,22 +132,6 @@ export function stopChallenger(
     const leader = snapshot.getGymLeader(cell);
 
     return named(leader == null ? null : GYM_LEADER_NAMES[leader]);
-  }
-  if (landmark === Landmark.EliteFour) {
-    const member = snapshot.getEliteMember(cell);
-
-    return named(member == null ? null : ELITE_MEMBER_NAMES[member]);
-  }
-  if (landmark === Landmark.Champion) {
-    const legend = snapshot.getLegend(cell);
-
-    if (legend != null) {
-      return named(LEGEND_NAMES[legend]);
-    }
-
-    const champion = snapshot.getChampion(cell);
-
-    return named(champion == null ? null : CHAMPION_NAMES[champion]);
   }
   return null;
 }

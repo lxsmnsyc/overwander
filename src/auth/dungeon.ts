@@ -22,6 +22,8 @@ import {
   startDungeonFight as startOnServer,
 } from '../server/dungeon-fights';
 import { readDungeonGates as gatesOnServer } from '../server/dungeon-gates';
+import { readHallOfFame as fameOnServer } from '../server/dungeon-elite-four';
+import type { HallOfFameEntry } from '../data/overworld/dungeon-elite-four';
 import type {
   DungeonFightResult,
   DungeonFightStart,
@@ -120,6 +122,23 @@ async function readGatesOnServer(token: string, keys: string[]): Promise<GateRea
   return gatesOnServer(await requireReader(token), keys, Date.now());
 }
 readOnly(readGatesOnServer);
+
+/**
+ * Who cleared the League tower at this gate in the current window, first
+ * clear first. Empty for any other kind of dungeon
+ */
+export async function readHallOfFame(ref: DungeonRef): Promise<HallOfFameEntry[]> {
+  return readFameOnServer(await getIdToken(), toGate(ref));
+}
+
+async function readFameOnServer(token: string, ref: DungeonGate): Promise<HallOfFameEntry[]> {
+  'use server';
+  check(TOKEN, token);
+  check(DUNGEON_GATE, ref);
+  await requireReader(token);
+  return fameOnServer(ref.key, Date.now());
+}
+readOnly(readFameOnServer);
 
 /** Climb one floor, once the stairs' guard is beaten */
 export async function advanceDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'> {

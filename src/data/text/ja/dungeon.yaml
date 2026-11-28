@@ -25,6 +25,8 @@ entry_busy: 'この ゲートでは もう ちょうせんが はじまってい
 entry_barred: 'この ゲートは まだ ひらかない。 しかくを てに いれてから また こよう。'
 entry_choose: ポケモンを えらぶ
 entry_go_in: なかに もどる
+fame_title: でんどういり
+fame_empty: 'この じかんたいに タワーを せいはした ひとは まだ いない。'
 
 foe_room: トレーナー
 foe_guard: かいだんの ばんにん
@@ -51,5 +53,5 @@ result_nothing: 'とちゅうで みつけた ものは ない。'
 result_done: せかいに もどる
 
 leave_title: ちょうせんを やめる?
-leave_prompt: 'ポケモンは じゆうに なり、 この じかんたいは ゲートも ひらいた まま。 つぎは 1かいから はじまる。'
+leave_prompt: 'ポケモンは じゆうに なり、 この じかんたいは ゲートも ひらいた まま。 つぎは ゲートから はじまる。'
 leave_confirm: ちょうせんを やめる

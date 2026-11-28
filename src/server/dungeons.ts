@@ -19,7 +19,8 @@ import {
 import { isFainted } from '../model/health';
 import { ITEM_STACKS } from '../model/stacks';
 import { refuse } from '../model/refusal';
-import { WORLD_GENERATION } from '../overworld/current';
+import getWorld, { WORLD_GENERATION } from '../overworld/current';
+import { findDungeonEntrance, hasDungeonEntrance } from '../overworld/dungeon/entrances';
 import type { Floor, FloorStash } from '../overworld/dungeon/floor';
 import { drawRunFloor, getRunFloorVersion } from '../overworld/dungeon/run-floor';
 import { WORLD_MAX, WORLD_MIN } from '../overworld/world';
@@ -28,9 +29,13 @@ import { readCaughtMany } from './caught-io';
 import { type Sql, type Tx, getSql, jsonOf, newDocId, tx } from './db';
 import { grantStacksIn } from './stacks';
 import { isDungeonBarred } from './dungeon-gates';
+import loadDungeonKinds from './dungeon-kinds';
+import { findDungeonStart } from './dungeon-registry';
 import { isCatchLocked } from './locks';
 import { isAnyCatchQueued } from './raids';
 import { asNumber, asString, asStringArray } from './read';
+
+export { type DungeonStartFloor, registerDungeonStart } from './dungeon-registry';
 
 /**
  * Dungeon runs, written with admin credentials.
@@ -250,9 +255,14 @@ export async function openDungeonRun(
     throw refuse('invalid');
   }
 
+  // A kind that resolves its entrances opens only where one stands
+  if (hasDungeonEntrance(ref.kind) && findDungeonEntrance(getWorld(), ref) == null) {
+    throw refuse('invalid');
+  }
+
   // A kind that asks for a badge case or a title turns the player away
   // before anything is touched
-  if (await isDungeonBarred(getSql(), uid, ref.kind)) {
+  if (await isDungeonBarred(getSql(), uid, ref.kind, ref.key)) {
     return 'barred';
   }
 
@@ -304,6 +314,11 @@ export async function openDungeonRun(
       throw refuse('invalid');
     }
 
+    // Where the climb starts: floor 0 unless the kind says otherwise
+    loadDungeonKinds();
+
+    const floor = (await findDungeonStart(ref.kind)?.(transaction, uid, ref)) ?? 0;
+
     // The partial unique index keeps one active run per entrance even
     // when two opens race; the loser finds the winner's run
     const id = newDocId();
@@ -312,7 +327,7 @@ export async function openDungeonRun(
         (id, player, key, kind, cell, window_at, floor, status, party, partner, beaten,
          started_at, updated_at, generation)
       values
-        (${id}, ${uid}, ${ref.key}, ${ref.kind}, ${ref.cell}, ${windowAt}, 0, 'active',
+        (${id}, ${uid}, ${ref.key}, ${ref.kind}, ${ref.cell}, ${windowAt}, ${floor}, 'active',
          ${jsonOf(transaction, party)}, ${partner}, ${jsonOf(transaction, [])}, ${now}, ${now},
          ${WORLD_GENERATION})
       on conflict (generation, player, key) where status = 'active' do nothing
@@ -327,7 +342,7 @@ export async function openDungeonRun(
     return asDungeonRunRecord({
       id,
       ref: opened,
-      floor: 0,
+      floor,
       status: 'active',
       party,
       partner,

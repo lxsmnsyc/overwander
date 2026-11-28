@@ -187,18 +187,18 @@ describe('what a town holds', () => {
     // ever spends one of its lots on the thing every town has
     expect(held.get(Landmark.Portal) ?? 0).toBe(0);
     // What every town has: the counter that patches a party up, a seat
-    // to hold, a board to trade at, and every rung of the ladder from
-    // a badge to a crown
+    // to hold, a board to trade at, a gym and the League gate, whose
+    // tower holds the Champion. The Champion's own lot is retired
     for (const kind of [
       Landmark.PokemonCenter,
       Landmark.GymSeat,
       Landmark.AuctionBoard,
       Landmark.GymLeader,
       Landmark.EliteFour,
-      Landmark.Champion,
     ]) {
       expect(held.get(kind) ?? 0).toBe(towns);
     }
+    expect(held.get(Landmark.Champion) ?? 0).toBe(0);
     // And what only some of them have: a second gym, which is two
     // badges in one walk
     expect(twice.get(Landmark.GymLeader) ?? 0).toBeGreaterThan(0);
@@ -209,7 +209,6 @@ describe('what a town holds', () => {
       Landmark.GymSeat,
       Landmark.AuctionBoard,
       Landmark.EliteFour,
-      Landmark.Champion,
     ]) {
       expect(twice.get(kind) ?? 0, LANDMARK_NAMES[kind]).toBe(0);
     }

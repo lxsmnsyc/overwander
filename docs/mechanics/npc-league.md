@@ -1,14 +1,12 @@
 # Gyms and the league
 
-Five kinds of landmark fight rather than help, and each is worth something that
-is kept for good.
+Three kinds of landmark fight rather than help, and each is worth something
+that is kept for good.
 
 | Who                | What they field                                     | What beating them is worth                                            |
 | ------------------ | --------------------------------------------------- | --------------------------------------------------------------------- |
 | **Gym leader**     | Five of their gym's type and their signature, 45-65 | Their badge, a purse of 20,000 to 50,000, and a machine of their type |
-| **Elite Four**     | Five of their seat's type and their signature, 65-85 | Their mark, a stash of items, and a purse of 50,000 to 110,000        |
-| **Champion**       | Their own named six, 85-100                         | Their league's title, a stash of items, and 150,000 to 300,000        |
-| **Legend**         | Their own named six at level 100                    | Their mark, a purse of 250,000 to 500,000, and a stash of items         |
+| **League tower**   | Each Elite Four member's own six on their floor, then the Champion's named six | Each member's mark and 50,000 to 110,000, the Champion's title and 150,000 to 300,000 at the top, and 25,000 to 60,000 for each trainer on the way |
 | **Frontier Brain** | Their own three at level 100, or one at the Hall    | A symbol or a print, silver or gold, and a purse of 200,000 to 400,000 |
 
 What a beaten expert leaves is a **stash**, rolled the way an item cache is: one
@@ -18,28 +16,41 @@ the rest no better. A special is only ever one piece.
 | Who               | Scarce | Rare  | Prized | Special   |
 | ----------------- | ------ | ----- | ------ | --------- |
 | **Executive**     | 70%    | 25%   | 5%     | -         |
-| **Elite Four**    | 25%    | 45%   | 30%    | -         |
-| **Champion**      | -      | 39.5% | 60%    | 1 in 200  |
-| **Legend**        | -      | 25%   | 65%    | 1 in 10   |
+
+The League tower leaves no stash.
 
 A gym leader's sixth is always the one pokemon they are known for, whatever the
 other five roll. The five are drawn from every region rather than from the one
 their gym stands in. The Elite Four are built the same way, down to the
 signature.
 
+## The League tower
+
+The Elite Four and the Champion are no longer single fights in town. Each
+town's Elite Four lot is the **League gate**, the door of that region's League
+tower, and the Champion's lot is gone from the towns. The tower belongs to one
+league for good. It opens only to a player holding that league's whole badge
+case, and shows locked to anybody else.
+
+- **The climb.** The tower is one run of eight floors. Floors 1 to 3 are Victory
+  Road, and above them is the landing. Floors 4 to 7 hold one Elite Four member
+  each, in the league's order, with two of their trainers on the floor. Floor 8
+  is the Champion alone.
+- **The run rules.** The party is locked at the gate, only the player's own
+  medicine heals it, and a lost fight ends the run. The next climb starts at the
+  landing again.
+- **The pay.** Each member pays their mark and 50,000 to 110,000. Each trainer
+  pays 25,000 to 60,000. The Champion pays 150,000 to 300,000 and the league's
+  title, at the top of the climb. Badges, marks and titles are kept for good.
+  Each mark and the title are paid once per tower in each three-hour window,
+  and the tower is cleared once per window. No item stash is paid.
+- **The Hall of Fame.** The gate's entrance window lists who has cleared the
+  tower this window, first clear first.
+
 ## The legends
 
-One window in sixty-four, a **legend** has walked into the champion's seat and
-is standing there instead. There are two: Red, and Steven, who kept Hoenn's
-crown before Wallace did.
-
-A legend keeps no league. No badge case is asked for and no title is won. What
-is left behind is their own mark, the largest purse in the game, and the richest
-stash any fight leaves: a special item one time in ten. The mark is worth the
-**Legend Breaker** title and the other coats that legend is drawn in.
-
-Under one of the four skies that favour every type at once, the rarest weather
-there is, the seat is a legend's for certain.
+The legends no longer take the Champion's seat. They move to the **Summit**, a
+dungeon of their own, which comes in a later part of the League story.
 
 ## The Battle Frontier
 
@@ -133,8 +144,8 @@ kind.
 
 Below the league the gear is chosen the way it always was, off the species' own
 table, so a gym leader's party still reads as that leader's rather than as the
-best answer to a question. Building reaches the Elite Four, the Champions, the
-legends, Giovanni and his executives, and every Frontier house in both regions,
+best answer to a question. Building reaches the Elite Four and the Champions in
+the League tower, Giovanni and his executives, and every Frontier house in both regions,
 the Factory's rented crate included. A gym leader and everybody below still
 field what they levelled into, which is most of what separates a badge from a
 crown.
@@ -149,11 +160,11 @@ different fights rather than one fight scored twice. Brandon is the only Brain
 who fields the same three either time. Noland and Tucker name nobody either
 time, since both of their houses draw a party rather than keeping one.
 
-A member of the **Elite Four** will not fight anybody who is not carrying all
-eight of their own league's badges, and a **Champion** asks for all four of
-their own league's marks first. Bruno keeps a seat in each league and each is
-its own fight, so a challenger who has only walked one region meets only that
-region's Bruno.
+The **League gate** opens only to a player carrying the whole badge case of the
+league its tower belongs to. Inside, the members are fought in order on the way
+up, so the Champion is reached only after all four. Bruno keeps a seat in each
+of two leagues and each is its own fight, so a challenger who has only walked
+one region meets only that region's Bruno.
 
 An award is earned once. Every later win over the same leader counts on the
 shelf and pays its purse again, and a gym leader's machine is rolled per winner,

@@ -12,8 +12,6 @@ export const FIGHT_LANDMARKS = new Set([
   Landmark.TeamRocket,
   Landmark.Trainer,
   Landmark.GymLeader,
-  Landmark.EliteFour,
-  Landmark.Champion,
   Landmark.FrontierBrain,
 ]);
 

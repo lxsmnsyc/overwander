@@ -1,0 +1,110 @@
+import 'server-only';
+import type Awards from '../data/ids/awards';
+import type { FrontierRule } from '../data/overworld/experts';
+import type { DungeonGate, DungeonKind, DungeonRunRecord } from '../model/dungeon-record';
+import type { Spawn } from '../overworld/chunk-snapshot';
+import type { DungeonFoe } from '../overworld/dungeon/fights';
+import type { Tx } from './db';
+
+/**
+ * What each dungeon kind registers on the server: its roster and hooks,
+ * its lock check and its start floor. A module of its own, imported by
+ * the kind modules and by the fights, the gates and the runs, so a kind
+ * module never imports the modules that load it.
+ */
+
+/** What a kind tells the fights: who each foe fields, and what a win or a clear pays beyond gold */
+export interface DungeonKindSpec {
+  /** The foe's party */
+  roster: (run: DungeonRunRecord, foe: DungeonFoe) => Spawn[];
+  /** The house rule, Frontier only */
+  rules?: FrontierRule;
+  /** The AI partner's side, Companion Trail only */
+  allies?: (run: DungeonRunRecord) => Spawn[];
+  /**
+   * Called on the settle that marks the foe beaten, inside its
+   * transaction, which holds the run row: everything it writes goes
+   * through `transaction`, and a throw undoes the win with it
+   */
+  onFoeWon?: (run: DungeonRunRecord, foe: DungeonFoe, transaction: Tx) => Promise<void>;
+  /**
+   * Called after the clear that ended the run has committed, in a
+   * transaction of its own, and again for each clear asked of the run
+   * after: awards, marks, gifts, written through `transaction` and
+   * idempotently
+   */
+  onCleared?: (run: DungeonRunRecord, transaction: Tx) => Promise<void>;
+}
+
+const KINDS = new Map<DungeonKind, DungeonKindSpec>();
+
+/** Register the party each of a kind's foes fields, and its hooks */
+export function registerDungeonKind(kind: DungeonKind, spec: DungeonKindSpec): void {
+  KINDS.set(kind, spec);
+}
+
+/** A kind's spec as registered, with no loading. The fights read it through `getKindSpec` */
+export function findDungeonKindSpec(kind: DungeonKind): DungeonKindSpec | undefined {
+  return KINDS.get(kind);
+}
+
+/** What a kind's lock check is told about the player */
+export interface DungeonAccount {
+  /** Every award the player holds: badges, Elite Four marks, titles */
+  awards: ReadonlySet<Awards>;
+}
+
+/**
+ * Whether the player may enter one of a kind's dungeons; false shows its
+ * gate locked. `key` is the entrance's key, for a kind whose gates ask
+ * different things, such as each League tower its own region's badges
+ */
+export type DungeonLockCheck = (account: DungeonAccount, key: string) => boolean;
+
+const LOCKS = new Map<DungeonKind, DungeonLockCheck>();
+
+/**
+ * Lock a kind's gates behind a check on the player's account, such as
+ * the League's badge case. One check per kind
+ */
+export function registerDungeonLock(kind: DungeonKind, check: DungeonLockCheck): void {
+  if (LOCKS.has(kind)) {
+    throw new Error(`dungeon kind ${kind} already has a lock check`);
+  }
+  LOCKS.set(kind, check);
+}
+
+/** Forget every lock check, for tests */
+export function resetDungeonLocks(): void {
+  LOCKS.clear();
+}
+
+/** A kind's lock check, or undefined for a kind open to everybody */
+export function findDungeonLock(kind: DungeonKind): DungeonLockCheck | undefined {
+  return LOCKS.get(kind);
+}
+
+/**
+ * Which floor a fresh run of a kind starts on, asked inside the open's
+ * transaction. Floor 0 for a kind with none
+ */
+export type DungeonStartFloor = (
+  transaction: Tx,
+  uid: string,
+  ref: DungeonGate,
+) => number | Promise<number>;
+
+const START_FLOORS = new Map<DungeonKind, DungeonStartFloor>();
+
+/**
+ * Register where a kind's fresh runs start, such as the League tower's
+ * landing. One per kind; a second replaces the first, for tests
+ */
+export function registerDungeonStart(kind: DungeonKind, start: DungeonStartFloor): void {
+  START_FLOORS.set(kind, start);
+}
+
+/** Where a kind's fresh runs start, or undefined for floor 0 */
+export function findDungeonStart(kind: DungeonKind): DungeonStartFloor | undefined {
+  return START_FLOORS.get(kind);
+}

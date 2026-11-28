@@ -181,3 +181,50 @@ openDungeonRun(...): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 
 
 - No kind registers a lock yet.
 - `src/game/dungeon/store.ts` and `src/components/overworld/dungeon/forms.tsx` take `'barred'` and say it (`entry_barred` in en, ja and es).
+
+# Change request: dungeon-run v7 to v8
+
+- From node: dungeon-elite-four
+- Status: open
+
+## Problem
+
+- **A lock check cannot tell one gate of a kind from another.** `DungeonLockCheck` takes the account alone. Every town's `EliteFour` lot is a League tower of one league, fixed for the lot, and each tower asks for its own region's badge case. A kind-wide check can only ask for "some league's badges", so a gate would show Open to a player who may not enter it.
+- **A run always opens on floor 0.** The League tower starts at the landing (floor index 3) until dungeon-victory-road fills floors 1 to 3, and later starts a road-walker at the landing for good. The contract has no way for a kind to say where its run starts.
+- **Kind files have no frozen way to register entrances.** v5 says the first kind node builds the loader; the shape it reads is not written down.
+
+## Proposed change
+
+```ts
+// src/server/dungeon-gates.ts
+export type DungeonLockCheck = (account: DungeonAccount, key: string) => boolean; // key: the entrance's key
+isDungeonBarred(sql: Sql | Tx, uid, kind, key: string): Promise<boolean>
+
+// src/server/dungeons.ts
+export type DungeonStartFloor = (transaction: Tx, uid: string, ref: DungeonGate) => number | Promise<number>;
+registerDungeonStart(kind: DungeonKind, start: DungeonStartFloor): void // floor 0 for a kind with none
+
+// src/overworld/dungeon/entrances.ts
+export interface KindEntrance { kind: DungeonKind; resolve: EntranceResolver; plan?: GatePlan; style?: GateStyle }
+hasDungeonEntrance(kind: DungeonKind): boolean
+// src/overworld/dungeon/kinds/<kind>.ts may also export:
+export function createEntrance(): KindEntrance
+```
+
+- `openDungeonRun` asks the kind's start floor inside the open's transaction and writes it as the run's `floor`.
+- `openDungeonRun` throws `invalid` when the kind resolves its entrances (`hasDungeonEntrance`) and `findDungeonEntrance(getWorld(), gate)` is null. A kind with no resolver is not checked: the dungeon-fights db suite registers a Hideout roster and opens runs at made-up keys, and a stricter rule (refuse a kind with a roster but no resolver) would break it.
+- The rule that closes that gap: a kind node registers its entrance resolver no later than its roster (`registerDungeonKind`). A kind with a roster and no resolver could otherwise open at made-up keys.
+- The server registries move to `src/server/dungeon-registry.ts` (`registerDungeonKind`, `registerDungeonLock`, `resetDungeonLocks`, `registerDungeonStart` and their types). `dungeon-fights.ts`, `dungeon-gates.ts` and `dungeons.ts` re-export them, so callers keep their imports.
+- Server registrations load through `src/server/dungeon-kinds.ts`. `loadDungeonKinds()` registers every kind's roster, lock and start floor once. The fights, `isDungeonBarred`, `readDungeonGates` and the start floor in `openDungeonRun` call it before they read. A kind module imports only `dungeon-registry.ts`, so there is no import cycle (oxlint's `import/no-cycle` refuses one). A new kind adds one call to `loadDungeonKinds`.
+- `entrances.ts` reads `createEntrance` from each kind file by the same eager glob as `run-floor.ts`, on the first registration, read or placement, so it is in before the seal. `resetDungeonEntrances()` forgets the kind files too and does not load them again.
+
+## Affected nodes
+
+dungeon-victory-road (fills `registerDungeonStart` for the League), dungeon-lairs, dungeon-summit, dungeon-frontier, dungeon-endless-stair, dungeon-companion-trail, dungeon-hideouts (each kind registers its entrance through `createEntrance`; any key-dependent lock uses the new `key` argument).
+
+## Workaround in place
+
+Built as proposed on `feat/dungeon-elite-four`. Existing checks of one argument still type-check.
+
+## Decision
+

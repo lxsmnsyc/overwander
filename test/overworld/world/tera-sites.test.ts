@@ -84,10 +84,11 @@ describe('Tera crystals', () => {
 
   it('takes only rolls that were caches, so every other landmark stands where it did', () => {
     // Pinned before the crystal was carved out: with each crystal read
-    // back as its cache, every map is exactly what it was
+    // back as its cache, every map is exactly what it was. The surface
+    // digests moved on purpose when the Champion lot left the towns
     for (const [generation, surface, cave] of [
-      [Generation.First, '2ee5061e', '8edfc703'],
-      [Generation.Second, '3cb3eb9d', '770026f7'],
+      [Generation.First, '660a14a7', '8edfc703'],
+      [Generation.Second, '2a834e89', '770026f7'],
     ] as const) {
       const pinned = new World('overworld', Depth.Surface, generation);
 

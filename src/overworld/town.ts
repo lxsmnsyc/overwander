@@ -84,10 +84,16 @@ export const TOWN_LANDMARKS: Landmark[] = [
   Landmark.GymSeat,
   Landmark.GymLeader,
   Landmark.EliteFour,
-  Landmark.Champion,
   Landmark.WanderingNpc,
   Landmark.Portal,
 ];
+
+/**
+ * Landmarks no town or open country lays any more. The ids stay, so
+ * stored rows that name them stay readable: the Champion's lot left the
+ * towns when the League tower took its fight
+ */
+export const RETIRED_LANDMARKS: Landmark[] = [Landmark.Champion];
 
 /**
  * What a town may hold, and how often it does.
@@ -101,7 +107,7 @@ export const TOWN_LANDMARKS: Landmark[] = [
  */
 const SECOND_GYM_CHANCE = 0.35;
 
-const CHARTER: [kind: Landmark, chance: number][] = [
+const CHARTER: [kind: Landmark | null, chance: number][] = [
   // Certain, and chartered first so a town with barely any room still
   // has one: being patched up is the service the rest of the game
   // assumes, and a town without it is a town a player has to leave
@@ -109,11 +115,13 @@ const CHARTER: [kind: Landmark, chance: number][] = [
   [Landmark.GymSeat, 1],
   [Landmark.AuctionBoard, 1],
   // The ladder, whole, in every town: a badge run is a walk between
-  // towns rather than a search for the one town with a leader in it,
-  // and a run that cannot reach its own top is not a run
+  // towns rather than a search for the one town with a leader in it.
+  // The `EliteFour` lot is the League gate and the Champion is the top
+  // of that tower, so the Champion's lot is retired. Its entry stays as
+  // null: its draw is still taken and its lot goes to the trades
   [Landmark.GymLeader, 1],
   [Landmark.EliteFour, 1],
-  [Landmark.Champion, 1],
+  [null, 1],
   // And the one thing a town may have that its neighbour does not.
   // Chartered last, so it is the first lot a cramped site loses
   [Landmark.GymLeader, SECOND_GYM_CHANCE],
@@ -620,7 +628,9 @@ export function getTownLots(world: World, town: Town): Lot[] {
   // What this town is: its charter first, so a town short of room
   // keeps what makes it worth walking to and loses a stall. The portal
   // is no lot of theirs, it stands on the plaza
-  const chartered: Landmark[] = [];
+  // A retired slot keeps its place in the charter, so every lot after
+  // it is laid where it was
+  const chartered: (Landmark | null)[] = [];
 
   for (const [kind, chance] of CHARTER) {
     if (draws.random('charter') < chance) {
@@ -628,16 +638,24 @@ export function getTownLots(world: World, town: Town): Lot[] {
     }
   }
 
-  const wanted = chartered.slice(0, count);
+  const wanted: (Landmark | null)[] = chartered.slice(0, count);
 
   for (let at = chartered.length; at < count; at += 1) {
     wanted.push(TRADES[Math.floor(draws.random('trade') * TRADES.length)]);
   }
 
+  // The retired slots go to the trades last, so the filler trades keep
+  // the draws they always had and only the retired lot changes kind
+  const filled: Landmark[] = [];
+
+  for (const kind of wanted) {
+    filled.push(kind ?? TRADES[Math.floor(draws.random('trade') * TRADES.length)]);
+  }
+
   const lots: Lot[] = [];
   const taken = new Set<string>();
 
-  for (const landmark of wanted) {
+  for (const landmark of filled) {
     let spot: [number, number] | undefined;
 
     for (const candidate of open) {

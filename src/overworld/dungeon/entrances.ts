@@ -70,6 +70,26 @@ export interface GateGround {
  */
 export const GATE_SHADE = 4;
 
+/**
+ * What a kind file in `kinds/` may export beside its floors, as
+ * `createEntrance`: its resolver, and where its gates go and how they
+ * look when it has them. Read by the same eager glob as `run-floor.ts`
+ * and called once, before the first chunk is read
+ */
+export interface KindEntrance {
+  kind: DungeonKind;
+  resolve: EntranceResolver;
+  plan?: GatePlan;
+  style?: GateStyle;
+}
+
+const KIND_FILES = import.meta.glob<{ createEntrance?: () => KindEntrance }>('./kinds/*.ts', {
+  eager: true,
+});
+
+/** Whether the kind files have registered, or a test has asked for an empty registry */
+let kindsLoaded = false;
+
 const resolvers = new Map<DungeonKind, EntranceResolver>();
 const plans = new Map<DungeonKind, GatePlan>();
 const styles = new Map<DungeonKind, GateStyle>();
@@ -87,7 +107,34 @@ let version = 0;
  */
 let sealed = false;
 
+/**
+ * Registers what each kind file exports as `createEntrance`. Runs once,
+ * on the first registration, read or placement, so a kind file's
+ * entrance is in before the seal however the registry is first reached
+ */
+function loadKinds(): void {
+  if (kindsLoaded) {
+    return;
+  }
+  kindsLoaded = true;
+  for (const file of Object.values(KIND_FILES)) {
+    const entrance = file.createEntrance?.();
+
+    if (entrance == null) {
+      continue;
+    }
+    registerDungeonEntrance(entrance.kind, entrance.resolve);
+    if (entrance.plan != null) {
+      registerDungeonGate(entrance.kind, entrance.plan);
+    }
+    if (entrance.style != null) {
+      registerEntranceStyle(entrance.kind, entrance.style);
+    }
+  }
+}
+
 function checkOpen(kind: DungeonKind): void {
+  loadKinds();
   if (sealed) {
     throw new Error(`Dungeon kind ${kind} registered after the first chunk was read`);
   }
@@ -141,8 +188,12 @@ export function registerDungeonGate(kind: DungeonKind, plan: GatePlan): void {
   refreshOrder();
 }
 
-/** Forgets every registration and opens the registries again. For tests only */
+/**
+ * Forgets every registration, the kind files' included, and opens the
+ * registries again. For tests only: the kind files are not loaded again
+ */
 export function resetDungeonEntrances(): void {
+  kindsLoaded = true;
   resolvers.clear();
   plans.clear();
   styles.clear();
@@ -152,6 +203,7 @@ export function resetDungeonEntrances(): void {
 
 /** Registers the gate style a kind's entrances are drawn in */
 export function registerEntranceStyle(kind: DungeonKind, style: GateStyle): void {
+  loadKinds();
   if (styles.has(kind)) {
     throw new Error(`Dungeon kind ${kind} already has a gate style`);
   }
@@ -347,6 +399,7 @@ export function placeDungeonGates(
   chunk: Chunk,
   ground: GateGround,
 ): ReadonlyMap<number, DungeonKind> {
+  loadKinds();
   sealed = true;
   if (planOrder.length === 0) {
     return NO_GATES;
@@ -408,6 +461,8 @@ function findEntrance(chunk: Chunk, cell: number): DungeonRef | null {
 const resolved = new WeakMap<Chunk, { version: number; refs: Map<number, DungeonRef | null> }>();
 
 function resolveEntrance(chunk: Chunk, cell: number): DungeonRef | null {
+  loadKinds();
+
   let held = resolved.get(chunk);
 
   if (held?.version !== version) {
@@ -444,6 +499,12 @@ export function getEntranceStyle(chunk: Chunk, cell: number): GateStyle | null {
   const ref = resolveEntrance(chunk, cell);
 
   return ref == null ? null : (styles.get(ref.kind) ?? null);
+}
+
+/** Whether a kind resolves its entrances, so the server can check a gate stands at a key */
+export function hasDungeonEntrance(kind: DungeonKind): boolean {
+  loadKinds();
+  return resolvers.has(kind);
 }
 
 /**

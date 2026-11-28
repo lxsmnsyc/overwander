@@ -116,7 +116,9 @@ describe('generation fingerprint', () => {
 
     const surface = new World('fingerprint-seed');
 
-    expect(fingerprint(surface)).toBe('32166a42');
+    // Moved on 2026-11-28 on purpose: the Champion lot left the towns and
+    // its lot went to the trades (docs/strategy/dungeons.md, "The League")
+    expect(fingerprint(surface)).toBe('3df9017b');
     expect(fingerprint(surface.at(Depth.Cave))).toBe('b6ed90cd');
   });
 
@@ -125,7 +127,8 @@ describe('generation fingerprint', () => {
 
     const surface = new World('fingerprint-seed', Depth.Surface, Generation.Second);
 
-    expect(fingerprint(surface)).toBe('c3f8dc87');
+    // Moved with the first generation when the Champion lot left the towns
+    expect(fingerprint(surface)).toBe('30d134d0');
     expect(fingerprint(surface.at(Depth.Cave))).toBe('96ff312a');
   });
 });

@@ -49,16 +49,9 @@ export function stopGoldBand(
   landmark: Landmark,
   rank: RocketRank,
   trainer?: TrainerClass,
-  legend = false,
 ): GoldBand {
   if (landmark === Landmark.GymLeader) {
     return GYM_GOLD;
-  }
-  if (landmark === Landmark.EliteFour) {
-    return ELITE_GOLD;
-  }
-  if (landmark === Landmark.Champion) {
-    return legend ? LEGEND_GOLD : CHAMPION_GOLD;
   }
   if (landmark === Landmark.FrontierBrain) {
     return FRONTIER_GOLD;

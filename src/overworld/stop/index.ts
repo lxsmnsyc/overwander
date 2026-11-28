@@ -30,10 +30,9 @@ import type { LevelBand } from './levels';
  * A stop: somebody who bars a cell for the window and fights whoever
  * accepts.
  *
- * Six landmarks stage one, and the differences between them are all
+ * Four landmarks stage one, and the differences between them are all
  * numbers rather than machinery: a Team Rocket grunt, executive or
- * Giovanni, a duelling trainer, a gym leader, one of the Elite Four,
- * the Champion or a legend in that seat, and a Frontier Brain. What
+ * Giovanni, a duelling trainer, a gym leader, and a Frontier Brain. What
  * changes with the landmark is the party's level band, the purse, the
  * loot and how the party was raised; what does not change is any of
  * the rest, which is why they share this file.
@@ -331,15 +330,7 @@ export {
   rollStopGold,
   stopGoldBand,
 } from './gold';
-export {
-  CHAMPION_LOOT_ODDS,
-  ELITE_LOOT_ODDS,
-  EXECUTIVE_LOOT_ODDS,
-  LEGEND_LOOT_ODDS,
-  ROCKET_REWARD_LEVEL,
-  STOP_ALLIANCE,
-  rollStopLoot,
-} from './loot';
+export { EXECUTIVE_LOOT_ODDS, ROCKET_REWARD_LEVEL, STOP_ALLIANCE, rollStopLoot } from './loot';
 export {
   CHAMPION_TRAINING,
   ELITE_TRAINING,

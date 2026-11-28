@@ -50,16 +50,8 @@ import {
   getSyndicate,
 } from '../data/overworld/syndicate';
 import {
-  BIOME_ELITE_MEMBERS,
   BIOME_GYM_LEADERS,
-  CHAMPIONS,
-  CHAMPION_CHARSETS,
-  CHAMPION_PARTIES,
-  type Champion,
-  ELITE_MEMBER_CHARSETS,
-  ELITE_MEMBER_SIGNATURES,
   EXPERT_PARTY_SIZE,
-  type EliteMember,
   FRONTIER_BRAINS,
   FRONTIER_BRAIN_CHARSETS,
   FRONTIER_BRAIN_RULES,
@@ -69,12 +61,7 @@ import {
   GYM_LEADER_CHARSETS,
   GYM_LEADER_SIGNATURES,
   type GymLeader,
-  LEGENDS,
-  LEGEND_CHARSETS,
-  LEGEND_PARTIES,
-  type Legend,
   getFrontierParty as frontierParty,
-  getEliteMemberRoster,
   getGymLeaderRoster,
   getRentalPool,
 } from '../data/overworld/experts';
@@ -97,11 +84,7 @@ import {
   rollGeologistStock,
   rollVendorStock,
 } from '../data/overworld/vendor';
-import Weather, {
-  WEATHER_SPAWN_BOOST,
-  favorsEverything,
-  spawnFavoredTypes,
-} from '../data/overworld/weather';
+import Weather, { WEATHER_SPAWN_BOOST, spawnFavoredTypes } from '../data/overworld/weather';
 import getWorld from './current';
 import type Chunk from './chunk';
 import { canStageBoss } from './raid';
@@ -221,15 +204,6 @@ export { RocketRank };
 
 /** One window in eight puts an executive on the cell */
 export const EXECUTIVE_CHANCE = 1 / 8;
-
-/**
- * How often the seat at the top of a league holds a legend instead of
- * its champion: the same one window in sixty-four Giovanni turns up
- * on. Under a sky that favours everything it is every window, since
- * those four are the rarest weather in the game and a walk that finds
- * one should find what it is worth
- */
-export const LEGEND_CHANCE = 1 / 64;
 
 /** How many surfaces a pool key has to hold apart: land, water and ice */
 const SURFACES = 3;
@@ -1417,21 +1391,6 @@ export default class ChunkSnapshot {
           if (leader != null) {
             dress(cell, GYM_LEADER_CHARSETS[leader]);
           }
-        } else if (landmark === Landmark.EliteFour) {
-          const member = this.getEliteMember(cell);
-
-          if (member != null) {
-            dress(cell, ELITE_MEMBER_CHARSETS[member]);
-          }
-        } else if (landmark === Landmark.Champion) {
-          const legend = this.getLegend(cell);
-          const champion = legend == null ? this.getChampion(cell) : null;
-
-          if (legend != null) {
-            dress(cell, LEGEND_CHARSETS[legend]);
-          } else if (champion != null) {
-            dress(cell, CHAMPION_CHARSETS[champion]);
-          }
         } else if (landmark === Landmark.FrontierBrain) {
           const brain = this.getFrontierBrain(cell);
 
@@ -1727,22 +1686,6 @@ export default class ChunkSnapshot {
     return seated[Math.floor(rng.random() * seated.length)] ?? null;
   }
 
-  /**
-   * Which of the Elite Four holds this cell this window, or null. The
-   * biome names the candidates the way it does for the gyms, and the
-   * seat turns over every window the same way
-   */
-  getEliteMember(cell: number): EliteMember | null {
-    if (this.chunk.getLandmarkCells().get(cell) !== Landmark.EliteFour) {
-      return null;
-    }
-
-    const seated = BIOME_ELITE_MEMBERS[this.chunk.biome];
-    const rng = new AleaRNG(`${this.key}${this.npcTimestamp}elite${cell}`);
-
-    return seated[Math.floor(rng.random() * seated.length)] ?? null;
-  }
-
   private gymStops: Map<number, Spawn[]> | null = null;
 
   /**
@@ -1782,61 +1725,6 @@ export default class ChunkSnapshot {
       this.gymStops = stops;
     }
     return this.gymStops;
-  }
-
-  private eliteStops: Map<number, Spawn[]> | null = null;
-
-  /**
-   * The window's Elite Four parties, keyed by their landmark cell:
-   * five of the resident member's own kind, and their signature last
-   */
-  getEliteStops(): Map<number, Spawn[]> {
-    if (this.eliteStops == null) {
-      const stops = new Map<number, Spawn[]>();
-
-      for (const [cell, landmark] of this.chunk.getLandmarkCells()) {
-        if (landmark !== Landmark.EliteFour) {
-          continue;
-        }
-
-        const member = this.getEliteMember(cell);
-
-        if (member == null) {
-          continue;
-        }
-
-        const pool = getEliteMemberRoster(member);
-
-        if (pool.length > 0) {
-          stops.set(
-            cell,
-            expertParty(
-              pool,
-              ELITE_MEMBER_SIGNATURES[member],
-              `${this.key}${this.npcTimestamp}elite${cell}`,
-            ),
-          );
-        }
-      }
-      this.eliteStops = stops;
-    }
-    return this.eliteStops;
-  }
-
-  /**
-   * Which champion holds the seat at this cell this window, or null
-   * when the cell holds none. A league rather than a country decides
-   * who a champion is, so this rolls over every champion, and turns
-   * over every window the way a gym's leader does
-   */
-  getChampion(cell: number): Champion | null {
-    if (this.chunk.getLandmarkCells().get(cell) !== Landmark.Champion) {
-      return null;
-    }
-
-    const rng = new AleaRNG(`${this.key}${this.npcTimestamp}champion${cell}`);
-
-    return CHAMPIONS[Math.floor(rng.random() * CHAMPIONS.length)] ?? null;
   }
 
   /**
@@ -1902,71 +1790,6 @@ export default class ChunkSnapshot {
 
     this.frontierStops.set(key, party);
     return party;
-  }
-
-  /**
-   * Which legend has taken the seat at this cell this window, or null
-   * for the windows the champion keeps it. A window roll rather than
-   * a fixture: the seat is the champion's, and a legend is only ever
-   * passing through
-   */
-  getLegend(cell: number): Legend | null {
-    if (this.chunk.getLandmarkCells().get(cell) !== Landmark.Champion) {
-      return null;
-    }
-
-    const rng = new AleaRNG(`${this.key}${this.npcTimestamp}legend${cell}`);
-    const rolled = rng.random();
-
-    if (!favorsEverything(this.npcWeather) && rolled >= LEGEND_CHANCE) {
-      return null;
-    }
-    return LEGENDS[Math.floor(rng.random() * LEGENDS.length)] ?? null;
-  }
-
-  private championStops: Map<number, Spawn[]> | null = null;
-
-  /**
-   * The window's Champion parties, keyed by their landmark cell: the
-   * champion's own named six, no shadows, the hardest fair fight there
-   * is, or the legend's own six on the windows one has the seat. Only
-   * what drives their rolls turns over with the window; the team
-   * itself does not
-   */
-  getChampionStops(): Map<number, Spawn[]> {
-    if (this.championStops == null) {
-      const stops = new Map<number, Spawn[]>();
-
-      for (const [cell, landmark] of this.chunk.getLandmarkCells()) {
-        if (landmark !== Landmark.Champion) {
-          continue;
-        }
-
-        const legend = this.getLegend(cell);
-
-        if (legend != null) {
-          stops.set(
-            cell,
-            signatureParty(LEGEND_PARTIES[legend], `${this.key}${this.npcTimestamp}legend${cell}`),
-          );
-          continue;
-        }
-
-        const champion = this.getChampion(cell);
-
-        if (champion != null) {
-          stops.set(
-            cell,
-            signatureParty(
-              CHAMPION_PARTIES[champion],
-              `${this.key}${this.npcTimestamp}champ${cell}`,
-            ),
-          );
-        }
-      }
-      this.championStops = stops;
-    }
-    return this.championStops;
   }
 
   /**

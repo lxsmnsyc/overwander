@@ -887,6 +887,11 @@ export default function createChunkView(
    * charset yet is the letter in a circle it was before there were any
    */
   const personOn = (index: number): OWCharSprite | null => {
+    // A dungeon gate stands on its cell alone: nobody waits in its doorway
+    if (props.gates?.has(index) === true) {
+      return null;
+    }
+
     const landmark = props.landmarks.get(index);
     let fallback: Npc | null = null;
 
@@ -901,8 +906,6 @@ export default function createChunkView(
     } else if (
       landmark === Landmark.Trainer ||
       landmark === Landmark.GymLeader ||
-      landmark === Landmark.EliteFour ||
-      landmark === Landmark.Champion ||
       landmark === Landmark.FrontierBrain
     ) {
       // The experts wear their own coats from the snapshot; the plain
@@ -1729,7 +1732,6 @@ export default function createChunkView(
       scale: point.scale,
     };
   };
-
 
   const cellAt = (event: { clientX: number; clientY: number }): BoardCell | null => {
     const at = fractionAt(event);

@@ -408,7 +408,7 @@ dungeon-endless-stair (built here). dungeon-victory-road keeps its behaviour.
 
 # Change request: dungeon-run v12 to v13
 
-Raised by dungeon-frontier on 2026-11-29. Status: open.
+Raised by dungeon-frontier on 2026-11-29. Status: accepted (folded into the contract as v13).
 
 ## Problem
 

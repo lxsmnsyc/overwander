@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 12
+version: 13
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -285,6 +285,22 @@ listGateKinds(): DungeonKind[]
 - `advanceDungeonRun` reads the buddy before the climb's transaction, hands `onClimbed` the context, answers `prize` when the hook resolved one and bumps `GoldEarned` after the commit.
 - Gates are placed in `GATE_ORDER`, the order kinds were added; a kind missing from it (a test's plan) comes after, by number. A kind added later never moves another kind's gates.
 
+Per-run rules, async rosters and party limits (v13, built by dungeon-frontier):
+
+```ts
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec {
+  roster(run, foe): Spawn[] | Spawn[][] | Promise<Spawn[] | Spawn[][]>; // may read the account
+  rules?(run: DungeonRunRecord): FrontierRule;                          // per run, was a constant
+  partyLimit?(key: string): number;                                     // left out: RUN_PARTY_LIMIT
+}
+// src/overworld/stop/house.ts (pure)
+applyHouseRule(party, { stripped, panel }): CatchSnapshot[]
+```
+
+- `openDungeonRun` throws `invalid` for a party over the kind's `partyLimit`, before any write.
+- `startDungeonFight` stages every fight under `rules(run)`, keyed by the fight's pay key so a reload stages the same fight (curtain, panel and weather, bare hands, the rental table, the Dome's and Hall's counter parties). The rule is written on the battle row.
+
 ## Changes
 
 - v1: initial draft, written during refinement. dungeon-runs may adjust field names before it freezes.
@@ -299,3 +315,4 @@ listGateKinds(): DungeonKind[]
 - v10 (2026-11-29): `describeFoe` names a fight's opponent on the battle row, in the board's sheet. Built by dungeon-summit.
 - v11 (2026-11-29): rosters of several foe parties (tag battles), clear prizes and the clear context, `healed` on wins, the trail's partner check on open. Built by dungeon-companion-trail.
 - v12 (2026-11-29): `levels` kind hook; `onClimbed` takes the clear context and may resolve a prize, which the climb answers; gates placed in `GATE_ORDER`. Built by dungeon-endless-stair.
+- v13 (2026-11-29): rosters may be async; `rules(run)` per run; `partyLimit`; house rules staged in `startDungeonFight` by pay key. Built by dungeon-frontier.

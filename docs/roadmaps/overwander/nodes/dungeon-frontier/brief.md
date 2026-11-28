@@ -1,7 +1,8 @@
 ---
 id: dungeon-frontier
 title: Battle Frontier
-status: active
+status: done
+spent: 492652
 priority: could
 type: feature
 outline: false
@@ -45,7 +46,7 @@ depends_on:
 
 ## Goal
 
-The `FrontierBrain` landmark opens seven ladder floors under that Brain's house rule. Each floor's foes are trainers with three from the Factory's rental crate, the stairs' guard is a Factory trainer, and the seventh floor ends at the Brain. Silver and gold symbols and the crown gate move from the single fights to the run.
+The `FrontierBrain` landmark opens seven ladder floors under that Brain's house rule. Each floor is one room in a straight ladder whose only foe is the stairs' guard, a Factory trainer with three from the rental crate (rooms pay nothing, as the Gold table says), and the seventh floor ends at the Brain. Silver and gold symbols and the crown gate move from the single fights to the run.
 
 ## Context
 

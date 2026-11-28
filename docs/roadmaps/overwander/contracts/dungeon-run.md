@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 3
+version: 4
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -77,11 +77,8 @@ claimDungeonStash(runId: string, stashId: string): Promise<DungeonStashPrize | '
 Server only (`src/server/dungeons.ts` and `src/server/locks.ts`):
 
 ```ts
-registerDungeonFloors(kind, spec: {
-  floor(run: DungeonRunRecord): Floor;
-  stash?(run: DungeonRunRecord, stash: FloorStash): ItemStack[];
-}): void
-getRunFloor(run): Floor
+registerDungeonStash(kind, roll: (run: DungeonRunRecord, stash: FloorStash) => ItemStack[]): void
+getRunFloor(run): Floor  // a cache over drawRunFloor, dropped when getRunFloorVersion() moves
 markDungeonFoeBeaten(uid, runId, foeId, now): Promise<DungeonRunRecord | 'refused'>
 hasClearedDungeon(uid, key): Promise<boolean>
 sweepDungeonRuns(now): Promise<number>
@@ -89,6 +86,22 @@ isCatchLocked(caught)    // true while fighting or while caught.dungeon_run is s
 isCatchFighting(caught)  // the battle stamp alone
 getCatchRun(caught): string | null
 ```
+
+Floors (pure, no `server-only`; the browser and the server draw the same floor from the same module):
+
+```ts
+// src/overworld/dungeon/run-floor.ts
+export interface RunFloorSpec { kind: DungeonKind; draw: (run: DungeonRunRecord) => Floor } // from run.seedKey and run.floor only
+registerRunFloor(kind, draw): void      // tests and stubs
+drawRunFloor(run): Floor                // the kind's drawing, or the plain floor with one guard
+getRunFloorKinds(): DungeonKind[]
+getRunFloorVersion(): number            // bumped by each registration, for caches
+
+// src/overworld/dungeon/kinds/<kind>.ts, loaded by eager glob and called on first use
+export default function createXFloors(): RunFloorSpec
+```
+
+A kind file holds the floor drawing only: it never imports `server-only` or a server module, because both bundles load the folder. Rosters stay in `registerDungeonKind` and the stash roll in `registerDungeonStash`. Two files for one kind throw.
 
 Fights (implemented by dungeon-fights, signatures frozen here):
 
@@ -124,7 +137,7 @@ registerDungeonEntrance(kind: DungeonKind, resolve: (chunk: Chunk, cell: number,
 - Opening locks the party through `caught.dungeon_run`, set in the open's transaction and cleared when the run fails, clears, is left or is swept. `locked_at` stays the battles'. `isCatchLocked` answers true for either, so every writer that refuses a fighting catch (candy, Nurse Joy, items, box moves, trades, evolution) refuses a catch in a run. HP, status and fainting stay on the catch rows between fights.
 - The player's own medicine heals a run-locked catch: `useHealingItem` refuses only a catch in a live battle (`isCatchFighting`). Nurse Joy, candy, items and evolution still refuse it.
 - An unknown run id, or another player's, throws the `not-yours` refusal from every call. `'refused'` means the caller's own run cannot make that move. `openDungeonRun` throws `invalid` for a malformed key, a bad party (0, more than 6, a repeat, an egg or guarded pokemon, nobody standing) or a partner off the Companion Trail; `not-yours` for a catch the player does not own; and answers `'locked'` for a catch in a battle, another run, or a raid or duel lobby.
-- `advanceDungeonRun` climbs when the floor has stairs and every `guard` on it is beaten (no guard: climbs freely). `clearDungeonRun` needs a floor with no stairs, at least one `boss`, and every boss beaten. A kind with no `registerDungeonFloors` entry climbs plain floors with one guard each and no boss.
+- `advanceDungeonRun` climbs when the floor has stairs and every `guard` on it is beaten (no guard: climbs freely). `clearDungeonRun` needs a floor with no stairs, at least one `boss`, and every boss beaten. A kind with no file in `kinds/` climbs plain floors with one guard each and no boss.
 - Losing any fight calls `failDungeonRun`. Failing and leaving release the lock. The sweep ends runs idle past `RUN_IDLE_LIMIT` with status `'left'`. It runs throttled to once per 5 minutes from `writeSnapshotWindow`, not awaited and never failing the player's write, and on the player's own runs before each open. A walked-away party stays locked until one of those runs.
 - The server derives the floor from `seedKey` with the dungeon-floor generator to check a claim: a stash exists, a stairs guard exists, a foe id is on this floor. The browser plays puzzles and the server never checks them.
 - A stash pays once per (entrance, window, stash id): the marker `${seedKey}:${stash.id}` in `dungeon_paid`, with the kind's `stash()` roll and the bag grant in the marker's transaction.
@@ -139,10 +152,11 @@ registerDungeonEntrance(kind: DungeonKind, resolve: (chunk: Chunk, cell: number,
 
 ## Contract tests
 
-`test/db/dungeon-runs.test.ts` (open, double and racing opens, lock refusals, medicine during a run, fail then reopen, clear once per window, racing stash claims, another player refused, sweep) and `test/model/dungeon-record.test.ts`.
+`test/db/dungeon-runs.test.ts` (`test/game/dungeon/run-floor.test.ts` holds `drawRunFloor` equal to `getRunFloor` per kind; vitest sees one bundle, so it proves the cache and the shared module, not the two bundles; and open, double and racing opens, lock refusals, medicine during a run, fail then reopen, clear once per window, racing stash claims, another player refused, sweep) and `test/model/dungeon-record.test.ts`.
 
 ## Changes
 
 - v1: initial draft, written during refinement. dungeon-runs may adjust field names before it freezes.
 - v2 (2026-11-28): frozen by dungeon-runs. Lock through `caught.dungeon_run`; server-side window, gate-only input; `updatedAt`, `beaten`, prize types; `registerDungeonFloors`, `markDungeonFoeBeaten`; `not-yours` from every call; medicine allowed during a run. See [the change request](dungeon-run.change-request.md).
 - v3 (2026-11-28): a run outlives its window (maintainer's decision); the sweep ends idle runs only. Built by dungeon-run-window.
+- v4 (2026-11-28): floors are drawn by the shared `run-floor.ts` and `kinds/` files; `registerDungeonFloors` becomes `registerDungeonStash` (the stash roll only). Built by dungeon-walking.

@@ -1,8 +1,8 @@
 # Change request: dungeon-run v3 to v4
 
 - From node: dungeon-walking
-- Status: open
-- Decision: left to the orchestrator.
+- Status: accepted
+- Decision: accepted on 2026-11-28 after two review rounds; folded into v4, with the kind-file import rule and the note on what the contract test can prove.
 
 ## Problem
 

@@ -37,6 +37,10 @@ function loadKinds(): void {
   for (const file of Object.values(KINDS)) {
     const spec = file.default();
 
+    // Two kind files for one kind would let the glob's order pick the floor
+    if (DRAWS.has(spec.kind)) {
+      throw new Error(`Dungeon kind ${spec.kind} has two floor files`);
+    }
     DRAWS.set(spec.kind, spec.draw);
   }
 }

@@ -10,7 +10,8 @@ import {
   getSeedKey,
   isRunLive,
 } from '../../src/model/dungeon-record';
-import { type Floor, type FloorStash, generateFloor } from '../../src/overworld/dungeon/floor';
+import type { Floor, FloorStash } from '../../src/overworld/dungeon/floor';
+import { drawRunFloor } from '../../src/overworld/dungeon/run-floor';
 
 /**
  * An in-memory stand-in for `src/auth/dungeon.ts`, for tests of the
@@ -72,16 +73,6 @@ async function waitForAnswer(): Promise<void> {
   await Promise.resolve();
 }
 
-function drawDefaultFloor(run: DungeonRunRecord): Floor {
-  return generateFloor({
-    seedKey: run.seedKey,
-    floor: run.floor,
-    kind: run.ref.kind,
-    theme: null,
-    foes: [{ tier: 'guard', label: 'guard' }],
-  });
-}
-
 function countTier(run: DungeonRunRecord, floor: Floor, tier: 'guard' | 'boss'): number[] {
   let placed = 0;
   let beaten = 0;
@@ -101,7 +92,7 @@ export function createFakeRuns(options: FakeRunsOptions = {}): FakeRuns {
   const now = options.now ?? Date.now;
   const owned = new Set(options.catches ?? []);
   const fainted = new Set(options.fainted ?? []);
-  const drawFloor = options.floor ?? drawDefaultFloor;
+  const drawFloor = options.floor ?? drawRunFloor;
   const runs = new Map<string, DungeonRunRecord>();
   const locks = new Map<string, string>();
   const paid = new Set<string>();

@@ -1,0 +1,407 @@
+import {
+  advanceDungeonRun,
+  claimDungeonStash,
+  clearDungeonRun,
+  leaveDungeonRun,
+  openDungeonRun,
+  readDungeonRun,
+  startDungeonFight,
+} from '../../auth/dungeon';
+import type { Direction } from '../../data/overworld/dungeon-floors';
+import type { ItemStack } from '../../data/overworld/item-pool';
+import type { DungeonFightResult, DungeonRef, DungeonRunRecord } from '../../model/dungeon-record';
+import type { FloorDoorKind, FloorFoe, FloorStash } from '../../overworld/dungeon/floor';
+import { drawRunFloor } from '../../overworld/dungeon/run-floor';
+import type { ActiveBattle } from '../session/types';
+import { type Store, createStore } from '../store';
+import {
+  type FloorOpenings,
+  type FloorWalk,
+  createFloorWalk,
+  findFoeAt,
+  findFoesSeeing,
+  findNextCell,
+  findStashAt,
+  hasBoss,
+  isTierBeaten,
+  stepFloor,
+} from './rules';
+
+/** The open run and where the player stands in it */
+export interface DungeonWalk extends FloorWalk {
+  run: DungeonRunRecord;
+  /** Foe ids the server says are beaten on this floor */
+  beaten: ReadonlySet<string>;
+  /** Stash ids the server says are had, by this player or before */
+  claimed: ReadonlySet<string>;
+  /** Foes that have engaged on this visit, which never engage again by sight */
+  engaged: ReadonlySet<string>;
+  /** The foe a started fight is with, until `fought` or `leave` */
+  fighting: string | null;
+  /** The field-move blocks the run's party can clear, read once on entering the floor */
+  fieldMoves: ReadonlySet<FloorDoorKind>;
+}
+
+/** Something the interface says in words; the store says it as data */
+export type DungeonNotice =
+  | { kind: 'refused'; action: 'fight' | 'stairs' | 'stash' | 'clear' }
+  /** The stairs are shut until the floor's guard is beaten */
+  | { kind: 'guarded' }
+  | { kind: 'taken'; stash: string }
+  | { kind: 'failed'; error: unknown };
+
+export interface DungeonDeps {
+  /** The field-move blocks a run's party can clear; none when left out */
+  fieldMoves?: (run: DungeonRunRecord) => ReadonlySet<FloorDoorKind>;
+  /**
+   * Put a foe's challenge to the player (an action form). `spotted` is
+   * a foe that saw them; false is one walked into or faced. Resolves
+   * whether the fight is taken
+   */
+  engage: (foe: FloorFoe, spotted: boolean) => Promise<boolean>;
+  /** Hand a started fight to the session's battle screen */
+  fight: (battle: ActiveBattle) => void;
+  /** What a stash paid */
+  found: (items: ItemStack[]) => void;
+  notify: (notice: DungeonNotice) => void;
+  /** The run ended or was left: the board goes back to the world */
+  closed: (run: DungeonRunRecord) => void;
+}
+
+/** What one step did, for the board to animate */
+export interface DungeonStep {
+  moved: boolean;
+  changed: number[];
+}
+
+const STOOD: DungeonStep = { moved: false, changed: [] };
+
+const NO_FIELD_MOVES: ReadonlySet<FloorDoorKind> = new Set();
+
+export interface DungeonStore {
+  /** The open run and the player's place on its floor, or null on the world */
+  walk: Store<DungeonWalk | null>;
+  /** A call is with the server, which holds every step and action */
+  busy: Store<boolean>;
+  /** Stand on the entry of the run's current floor */
+  enter: (run: DungeonRunRecord) => void;
+  /** Open a run at an entrance; resolves null once inside, or the server's refusal */
+  open: (
+    ref: DungeonRef,
+    party: string[],
+    partner?: number,
+  ) => Promise<'cleared' | 'locked' | 'busy' | null>;
+  /** After a reload: read the run again and stand on its floor's entry. Resolves whether one is live */
+  resume: (ref: DungeonRef) => Promise<boolean>;
+  /** One step, or a turn toward a cell that cannot be walked */
+  step: (direction: Direction) => DungeonStep;
+  /** Act on the cell ahead: challenge the foe standing there, or open the stash */
+  reach: () => void;
+  /** Walk out of the run; the window stays open */
+  leave: () => Promise<void>;
+  /** Apply a settled fight's answer */
+  fought: (result: DungeonFightResult) => void;
+}
+
+function readBeaten(run: DungeonRunRecord): ReadonlySet<string> {
+  return new Set(run.beaten);
+}
+
+/**
+ * The game logic of being inside a dungeon, with no drawing: the run,
+ * the floor and the player's cell, the steps through the floor's rules,
+ * and the fights, stairs, stashes and leaving the server answers. Every
+ * answer is the server's: a foe is beaten and a stash had only once it
+ * says so. The world position is not touched: the player stays at the
+ * entrance on the world while the board shows the floor
+ */
+export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
+  const walk = createStore<DungeonWalk | null>(null);
+  const busy = createStore(false);
+
+  function readOpenings(current: DungeonWalk): FloorOpenings {
+    return { beaten: current.beaten, fieldMoves: current.fieldMoves };
+  }
+
+  function enter(run: DungeonRunRecord): void {
+    walk.set({
+      ...createFloorWalk(drawRunFloor(run)),
+      run,
+      beaten: readBeaten(run),
+      claimed: new Set(),
+      engaged: new Set(),
+      fighting: null,
+      fieldMoves: deps.fieldMoves?.(run) ?? NO_FIELD_MOVES,
+    });
+  }
+
+  /** Change the walk only while it is still the same run's */
+  function update(runId: string, change: (current: DungeonWalk) => DungeonWalk): void {
+    const current = walk.get();
+
+    if (current?.run.id === runId) {
+      walk.set(change(current));
+    }
+  }
+
+  function close(run: DungeonRunRecord): void {
+    walk.set(null);
+    deps.closed(run);
+  }
+
+  /** Set an action going; `hold` reports its failures, so this only keeps it from floating */
+  function start(task: Promise<void>): void {
+    task.catch((error: unknown) => {
+      deps.notify({ kind: 'failed', error });
+    });
+  }
+
+  /** Hold every step and action while a call is out */
+  async function hold<T>(call: () => Promise<T>): Promise<T | undefined> {
+    busy.set(true);
+    try {
+      return await call();
+    } catch (error) {
+      deps.notify({ kind: 'failed', error });
+      return undefined;
+    } finally {
+      busy.set(false);
+    }
+  }
+
+  async function engage(current: DungeonWalk, foe: FloorFoe, spotted: boolean): Promise<void> {
+    const runId = current.run.id;
+
+    // Engaged once: a foe walked away from does not call out again this visit
+    update(runId, (value) => ({ ...value, engaged: new Set(value.engaged).add(foe.id) }));
+
+    const answer = await hold(async () => {
+      if (!(await deps.engage(foe, spotted))) {
+        return null;
+      }
+      return startDungeonFight(runId, foe.id);
+    });
+
+    if (answer == null) {
+      return;
+    }
+    if (answer === 'refused') {
+      deps.notify({ kind: 'refused', action: 'fight' });
+      return;
+    }
+    if (answer === 'beaten') {
+      update(runId, (value) => ({ ...value, beaten: new Set(value.beaten).add(foe.id) }));
+      return;
+    }
+    update(runId, (value) => ({ ...value, fighting: foe.id }));
+    deps.fight({ id: answer.battle, replay: false, dungeon: { run: runId, foe: foe.id } });
+  }
+
+  async function claim(current: DungeonWalk, stash: FloorStash): Promise<void> {
+    const runId = current.run.id;
+    const answer = await hold(async () => claimDungeonStash(runId, stash.id));
+
+    if (answer == null) {
+      return;
+    }
+    if (answer === 'refused') {
+      deps.notify({ kind: 'refused', action: 'stash' });
+      return;
+    }
+
+    // Taken before or by this claim: either way the stash is spent
+    update(runId, (value) => ({ ...value, claimed: new Set(value.claimed).add(stash.id) }));
+    if (answer === 'taken') {
+      deps.notify({ kind: 'taken', stash: stash.id });
+    } else {
+      deps.found(answer.items);
+    }
+  }
+
+  async function climb(current: DungeonWalk): Promise<void> {
+    // Refused here without a call while the guard stands; the server still has the last word
+    if (!isTierBeaten(current.floor, 'guard', current.beaten)) {
+      deps.notify({ kind: 'guarded' });
+      return;
+    }
+
+    const answer = await hold(async () => advanceDungeonRun(current.run.id));
+
+    if (answer == null) {
+      return;
+    }
+    if (answer === 'refused') {
+      deps.notify({ kind: 'refused', action: 'stairs' });
+      return;
+    }
+    if (walk.get()?.run.id === answer.id) {
+      enter(answer);
+    }
+  }
+
+  /** What standing on the walker's cell sets off: a foe's sight, a stash, the stairs */
+  function arrive(current: DungeonWalk): void {
+    for (const foe of findFoesSeeing(
+      current.floor,
+      current.cell,
+      readOpenings(current),
+      current.keys,
+    )) {
+      if (!current.engaged.has(foe.id)) {
+        start(engage(current, foe, true));
+        return;
+      }
+    }
+
+    const stash = findStashAt(current.floor, current.cell);
+
+    if (stash != null && !current.claimed.has(stash.id)) {
+      start(claim(current, stash));
+      return;
+    }
+    if (current.puzzle == null && current.cell === current.floor.stairs) {
+      start(climb(current));
+    }
+  }
+
+  function step(direction: Direction): DungeonStep {
+    const current = walk.get();
+
+    if (current == null || busy.get() || current.fighting != null) {
+      return STOOD;
+    }
+
+    const result = stepFloor(current, direction, readOpenings(current));
+    const next: DungeonWalk = { ...current, ...result.walk };
+
+    walk.set(next);
+    if (result.contact != null) {
+      start(engage(next, result.contact, false));
+    } else if (result.moved) {
+      arrive(next);
+    }
+    return { moved: result.moved, changed: result.changed };
+  }
+
+  function reach(): void {
+    const current = walk.get();
+
+    if (current == null || busy.get() || current.fighting != null) {
+      return;
+    }
+
+    const ahead = findNextCell(current.floor, current.cell, current.facing);
+
+    if (ahead < 0) {
+      return;
+    }
+
+    const foe = findFoeAt(current.floor, ahead);
+
+    if (foe != null && !current.beaten.has(foe.id)) {
+      start(engage(current, foe, false));
+      return;
+    }
+
+    const stash = findStashAt(current.floor, ahead);
+
+    if (stash != null && !current.claimed.has(stash.id)) {
+      start(claim(current, stash));
+    }
+  }
+
+  async function open(
+    ref: DungeonRef,
+    party: string[],
+    partner?: number,
+  ): Promise<'cleared' | 'locked' | 'busy' | null> {
+    const answer = await hold(async () => openDungeonRun(ref, party, partner));
+
+    if (answer == null) {
+      return null;
+    }
+    if (typeof answer === 'string') {
+      return answer;
+    }
+    enter(answer);
+    return null;
+  }
+
+  async function resume(ref: DungeonRef): Promise<boolean> {
+    // The floor's entry, never mid-puzzle: puzzle state lives in the browser and is gone
+    const run = await hold(async () => readDungeonRun(ref));
+
+    if (run?.status !== 'active') {
+      return false;
+    }
+    enter(run);
+    return true;
+  }
+
+  async function leave(): Promise<void> {
+    const current = walk.get();
+
+    if (current == null) {
+      return;
+    }
+
+    const runId = current.run.id;
+    const left = await hold(async () => {
+      await leaveDungeonRun(runId);
+      return true;
+    });
+
+    if (left === true && walk.get()?.run.id === runId) {
+      close({ ...current.run, status: 'left' });
+    }
+  }
+
+  function fought(result: DungeonFightResult): void {
+    const current = walk.get();
+
+    if (current?.run.id !== result.run.id) {
+      return;
+    }
+
+    // A lost fight ends the run on the server, and the board goes back to the world
+    if (!result.won || result.run.status !== 'active') {
+      close(result.run);
+      return;
+    }
+
+    const next: DungeonWalk = {
+      ...current,
+      run: result.run,
+      beaten: readBeaten(result.run),
+      fighting: null,
+    };
+
+    walk.set(next);
+
+    // The boss down on a floor with no stairs is the clear
+    if (
+      next.floor.stairs == null &&
+      hasBoss(next.floor) &&
+      isTierBeaten(next.floor, 'boss', next.beaten)
+    ) {
+      start(clear(next));
+    }
+  }
+
+  async function clear(current: DungeonWalk): Promise<void> {
+    const answer = await hold(async () => clearDungeonRun(current.run.id));
+
+    if (answer == null) {
+      return;
+    }
+    if (answer === 'refused') {
+      deps.notify({ kind: 'refused', action: 'clear' });
+      return;
+    }
+    if (walk.get()?.run.id === answer.id) {
+      close(answer);
+    }
+  }
+
+  return { walk, busy, enter, open, resume, step, reach, leave, fought };
+}

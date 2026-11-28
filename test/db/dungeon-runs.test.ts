@@ -17,6 +17,7 @@ import { readRefusal } from '../../src/model/refusal';
 import { WORLD_GENERATION } from '../../src/overworld/current';
 import { Generation } from '../../src/overworld/world';
 import { ladderFloor } from '../../src/overworld/dungeon/floor';
+import { registerRunFloor } from '../../src/overworld/dungeon/run-floor';
 import { grantCandy, useCandy } from '../../src/server/candy';
 import {
   advanceDungeonRun,
@@ -28,7 +29,7 @@ import {
   markDungeonFoeBeaten,
   openDungeonRun,
   readDungeonRun,
-  registerDungeonFloors,
+  registerDungeonStash,
   sweepDungeonRuns,
 } from '../../src/server/dungeons';
 import evolveCatch from '../../src/server/evolution';
@@ -125,10 +126,8 @@ async function readThrown(call: Promise<unknown>): Promise<string | null> {
 
 beforeAll(async () => {
   registerData();
-  registerDungeonFloors(DungeonKind.Hideout, {
-    floor: drawFloor,
-    stash: () => [{ item: Items.LonelyMint, amount: 1 }],
-  });
+  registerRunFloor(DungeonKind.Hideout, drawFloor);
+  registerDungeonStash(DungeonKind.Hideout, () => [{ item: Items.LonelyMint, amount: 1 }]);
   await clearAll();
   player = await actor('dungeon-player');
   rival = await actor('dungeon-rival');

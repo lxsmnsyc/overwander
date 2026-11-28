@@ -19,14 +19,17 @@ import Landmark from '../../data/overworld/landmark';
 import Npc from '../../data/overworld/npc';
 import type Phenomenon from '../../data/overworld/phenomenon';
 import { PHENOMENON_NAMES } from '../../data/overworld/phenomenon';
+import type { DungeonRef } from '../../model/dungeon-record';
 import type { EncounterRecord } from '../../model/encounter-record';
 import type { GymSeatStanding } from '../../model/gym-seat-record';
 import { type StopRecord, stopIdOf } from '../../model/stop-record';
 import { throughMouth } from '../../overworld/cave';
+import type Chunk from '../../overworld/chunk';
 import { CHUNK_CELLS, worldCell } from '../../overworld/chunk';
 import getWorld from '../../overworld/current';
 import { Depth } from '../../overworld/depth';
 import type SafariSession from '../../overworld/safari';
+import readDungeonEntry, { type DungeonEntry } from '../dungeon/entry';
 import type { ActiveBattle } from '../session/types';
 import { GameDialog } from '../session/types';
 import { type Store, type WritableStore, createStore } from '../store';
@@ -77,6 +80,8 @@ export const enum Opening {
   Lair = 6,
   /** An egg offered at a nest or a grotto */
   Egg = 7,
+  /** A dungeon's entrance: a run to resume, one to open, or a gate cleared this window */
+  Dungeon = 8,
 }
 
 /**
@@ -108,7 +113,8 @@ export type Opened =
       offer: EggOffer;
       /** The claim is with the server */
       taking: boolean;
-    };
+    }
+  | { kind: Opening.Dungeon; spot: Placed; entry: DungeonEntry };
 
 /** The open entry when it is of this kind, or null */
 export function getOpened<K extends Opening>(
@@ -135,6 +141,11 @@ export interface InteractDeps {
   announce: (at: number, empty: string, items: ItemStack[] | null) => void;
   /** An offered egg taken or missed */
   tookEgg: (taken: boolean) => void;
+  /**
+   * Which dungeon, if any, stands on a landmark cell (`dungeonAt` from
+   * the entrances). Left out, no landmark is an entrance
+   */
+  dungeonAt?: (chunk: Chunk, cell: number) => DungeonRef | null;
 }
 
 /** What the interactions read of the board, handed over once the board has it */
@@ -463,7 +474,14 @@ export default function createBoardInteractions(deps: InteractDeps): BoardIntera
     }
 
     const landmark = loaded.landmarks.get(at);
+    // A landmark a dungeon kind has claimed is its entrance, whatever it was before
+    const dungeon =
+      landmark == null ? null : (deps.dungeonAt?.(spot.snapshot.chunk, spot.cell) ?? null);
 
+    if (dungeon != null) {
+      opened.set({ kind: Opening.Dungeon, spot, entry: await readDungeonEntry(dungeon) });
+      return null;
+    }
     if (landmark === Landmark.ItemCache) {
       const stash = await claimItemCache(spot.snapshot, spot.cell);
 

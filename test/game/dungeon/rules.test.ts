@@ -1,0 +1,228 @@
+import { describe, expect, it } from 'vitest';
+import { FloorTile } from '../../../src/data/overworld/dungeon-floors';
+import {
+  type FloorOpenings,
+  type FloorWalk,
+  createFloorWalk,
+  findFoesSeeing,
+  findNextCell,
+  stepFloor,
+} from '../../../src/game/dungeon/rules';
+import type { Direction } from '../../../src/data/overworld/dungeon-floors';
+import type { Floor } from '../../../src/overworld/dungeon/floor';
+import { registerPuzzle } from '../../../src/overworld/dungeon/puzzles/index';
+import { corridorFixture, ladderFixture } from '../../dungeon/fixture-floors';
+import { cellAt, createCountingPuzzle, hordeFixture, puzzleFixture, walledFixture } from './floors';
+
+const NOTHING_OPEN: FloorOpenings = { beaten: new Set(), fieldMoves: new Set() };
+
+function walkFrom(floor: Floor, cell: number): FloorWalk {
+  return { ...createFloorWalk(floor), cell };
+}
+
+function walkAll(walk: FloorWalk, ways: Direction[], openings = NOTHING_OPEN): FloorWalk {
+  let at = walk;
+
+  for (const way of ways) {
+    at = stepFloor(at, way, openings).walk;
+  }
+  return at;
+}
+
+describe('stepFloor', () => {
+  it('walks the corridor fixture from the entry and stops at rock', () => {
+    const floor = corridorFixture();
+    const start = createFloorWalk(floor);
+
+    expect(start.cell).toBe(floor.entry);
+    expect(walkAll(start, [1, 1, 1]).cell).toBe(cellAt(5, 4));
+
+    // Rock above the room's top row
+    const top = walkAll(start, [0, 0, 0, 0]);
+
+    expect(top.cell).toBe(cellAt(2, 2));
+    expect(top.facing).toBe(0);
+  });
+
+  it('does not wrap across the end of a row', () => {
+    const floor = corridorFixture();
+    const walk = walkFrom(floor, cellAt(2, 4));
+    const step = stepFloor(walk, 3, NOTHING_OPEN);
+
+    expect(step.moved).toBe(false);
+    expect(step.walk.cell).toBe(cellAt(2, 4));
+  });
+
+  it('is held by a foe until the server says it is beaten', () => {
+    const floor = corridorFixture();
+    const foe = floor.foes[0];
+    const walk = walkFrom(floor, cellAt(12, 4));
+
+    expect(stepFloor(walk, 1, NOTHING_OPEN).moved).toBe(false);
+    expect(stepFloor(walk, 1, { beaten: new Set([foe.id]), fieldMoves: new Set() }).walk.cell).toBe(
+      foe.cell,
+    );
+  });
+
+  it('walks into a horde as contact, without moving', () => {
+    const floor = hordeFixture();
+    const step = stepFloor(walkFrom(floor, cellAt(14, 4)), 1, NOTHING_OPEN);
+
+    expect(step.contact?.id).toBe('0:1:0');
+    expect(step.moved).toBe(false);
+  });
+
+  it('walks a ledge as floor, as the solver does', () => {
+    const floor = corridorFixture();
+    const tiles = floor.tiles.slice();
+
+    tiles[cellAt(4, 4)] = FloorTile.Ledge;
+
+    const ledged = { ...floor, tiles };
+
+    expect(stepFloor(walkFrom(ledged, cellAt(4, 3)), 2, NOTHING_OPEN).walk.cell).toBe(cellAt(4, 4));
+    expect(stepFloor(walkFrom(ledged, cellAt(3, 4)), 1, NOTHING_OPEN).walk.cell).toBe(cellAt(4, 4));
+  });
+
+  it('opens a lock only once its key is picked up', () => {
+    const floor = corridorFixture();
+    const tiles = floor.tiles.slice();
+
+    tiles[cellAt(9, 4)] = FloorTile.Door;
+
+    const locked: Floor = {
+      ...floor,
+      tiles,
+      doors: [
+        { id: '0:1:lock', kind: 'lock', room: 1, cells: [cellAt(9, 4)], pair: '0:0:key' },
+        { id: '0:0:key', kind: 'key', room: 0, cells: [cellAt(6, 6)], pair: '0:1:lock' },
+      ],
+    };
+    const before = walkFrom(locked, cellAt(8, 4));
+
+    expect(stepFloor(before, 1, NOTHING_OPEN).moved).toBe(false);
+
+    const keyed = walkAll(walkFrom(locked, cellAt(6, 5)), [2]);
+
+    expect(keyed.keys.has('0:1:lock')).toBe(true);
+    expect(stepFloor({ ...before, keys: keyed.keys }, 1, NOTHING_OPEN).walk.cell).toBe(
+      cellAt(9, 4),
+    );
+  });
+
+  it('keeps a field-move block shut without the move', () => {
+    const floor = corridorFixture();
+    const tiles = floor.tiles.slice();
+
+    tiles[cellAt(9, 4)] = FloorTile.Block;
+
+    const blocked: Floor = {
+      ...floor,
+      tiles,
+      doors: [{ id: '0:1:cut', kind: 'cut', room: 1, cells: [cellAt(9, 4)], pair: null }],
+    };
+    const walk = walkFrom(blocked, cellAt(8, 4));
+
+    expect(stepFloor(walk, 1, NOTHING_OPEN).moved).toBe(false);
+    expect(stepFloor(walk, 1, { beaten: new Set(), fieldMoves: new Set(['cut']) }).moved).toBe(
+      true,
+    );
+  });
+
+  it('starts a puzzle room afresh on each entry and forgets it on leaving', () => {
+    registerPuzzle(createCountingPuzzle());
+
+    const floor = puzzleFixture();
+    const outside = walkFrom(floor, cellAt(12, 4));
+
+    // Into the room through its doorway, then two moves the theme counts
+    const entered = stepFloor(outside, 1, NOTHING_OPEN).walk;
+
+    expect(entered.puzzle?.state).toEqual({ player: cellAt(13, 4), extra: 0 });
+
+    const moved = walkAll(entered, [1, 3]);
+
+    expect(moved.puzzle?.state.extra).toBe(2);
+
+    // Out through the doorway and straight back in
+    const left = stepFloor(moved, 3, NOTHING_OPEN).walk;
+
+    expect(left.puzzle).toBeNull();
+    expect(left.cell).toBe(cellAt(12, 4));
+    expect(stepFloor(left, 1, NOTHING_OPEN).walk.puzzle?.state.extra).toBe(0);
+  });
+
+  it('enters a puzzle room only at a doorway', () => {
+    registerPuzzle(createCountingPuzzle());
+
+    const floor = puzzleFixture();
+    const tiles = floor.tiles.slice();
+
+    // A floor cell beside the room's side, off its two doorways
+    tiles[cellAt(12, 3)] = FloorTile.Floor;
+
+    const step = stepFloor(walkFrom({ ...floor, tiles }, cellAt(12, 3)), 1, NOTHING_OPEN);
+
+    expect(step.moved).toBe(false);
+  });
+});
+
+describe('findFoesSeeing', () => {
+  it('sees down the corridor up to its sight', () => {
+    const floor = corridorFixture();
+
+    expect(findFoesSeeing(floor, cellAt(9, 4))).toHaveLength(1);
+    expect(findFoesSeeing(floor, cellAt(8, 4))).toHaveLength(0);
+    expect(findFoesSeeing(floor, floor.entry)).toHaveLength(0);
+  });
+
+  it('is blocked by a wall', () => {
+    const floor = walledFixture(11);
+
+    expect(findFoesSeeing(floor, cellAt(12, 4))).toHaveLength(1);
+    expect(findFoesSeeing(floor, cellAt(10, 4))).toHaveLength(0);
+  });
+
+  it('sees through a door only once it is open', () => {
+    const floor = corridorFixture();
+    const tiles = floor.tiles.slice();
+
+    tiles[cellAt(11, 4)] = FloorTile.Door;
+    tiles[cellAt(10, 4)] = FloorTile.Block;
+
+    const doored: Floor = {
+      ...floor,
+      tiles,
+      doors: [
+        { id: '0:1:lock', kind: 'lock', room: 1, cells: [cellAt(11, 4)], pair: '0:0:key' },
+        { id: '0:1:cut', kind: 'cut', room: 1, cells: [cellAt(10, 4)], pair: null },
+      ],
+    };
+    const cutting: FloorOpenings = { beaten: new Set(), fieldMoves: new Set(['cut']) };
+
+    expect(findFoesSeeing(doored, cellAt(9, 4))).toHaveLength(0);
+    expect(findFoesSeeing(doored, cellAt(9, 4), cutting)).toHaveLength(0);
+    expect(findFoesSeeing(doored, cellAt(9, 4), cutting, new Set(['0:1:lock']))).toHaveLength(1);
+  });
+
+  it('sees nobody once beaten, and a horde never does', () => {
+    const floor = corridorFixture();
+
+    expect(
+      findFoesSeeing(floor, cellAt(12, 4), {
+        beaten: new Set([floor.foes[0].id]),
+        fieldMoves: new Set(),
+      }),
+    ).toHaveLength(0);
+    expect(findFoesSeeing(hordeFixture(), cellAt(14, 4))).toHaveLength(0);
+  });
+
+  it('lets the ladder guard see the way to the stairs', () => {
+    const floor = ladderFixture();
+    const guard = floor.foes[0];
+
+    expect(guard.tier).toBe('guard');
+    expect(guard.sight).toBeGreaterThan(0);
+    expect(findFoesSeeing(floor, findNextCell(floor, guard.cell, guard.facing))).toHaveLength(1);
+  });
+});

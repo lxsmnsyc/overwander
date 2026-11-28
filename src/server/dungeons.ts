@@ -22,7 +22,8 @@ import { isFainted } from '../model/health';
 import { ITEM_STACKS } from '../model/stacks';
 import { refuse } from '../model/refusal';
 import { WORLD_GENERATION } from '../overworld/current';
-import { type Floor, type FloorStash, generateFloor } from '../overworld/dungeon/floor';
+import type { Floor, FloorStash } from '../overworld/dungeon/floor';
+import { drawRunFloor, getRunFloorVersion } from '../overworld/dungeon/run-floor';
 import { WORLD_MAX, WORLD_MIN } from '../overworld/world';
 import { isEggRecord, isGuardedRecord } from './catch-fields';
 import { readCaughtMany } from './caught-io';
@@ -48,15 +49,10 @@ import { asNumber, asString, asStringArray } from './read';
  * as `now` by the server functions in `src/auth/dungeon.ts`.
  */
 
-/** How a kind lays out its floors and fills its stashes */
-export interface DungeonFloorSpec {
-  /** The floor a run stands on, derived from `run.seedKey` and `run.floor` */
-  floor(run: DungeonRunRecord): Floor;
-  /** What a stash on that floor holds; nothing when left out */
-  stash?(run: DungeonRunRecord, stash: FloorStash): ItemStack[];
-}
+/** What a stash on a kind's floor holds; nothing for a kind with no roll */
+export type DungeonStashRoll = (run: DungeonRunRecord, stash: FloorStash) => ItemStack[];
 
-const FLOOR_SPECS = new Map<DungeonKind, DungeonFloorSpec>();
+const STASH_ROLLS = new Map<DungeonKind, DungeonStashRoll>();
 
 /** How long ended runs and window markers are kept after their window, for a late read */
 const DUNGEON_SWEEP_KEEP = 24 * 60 * 60 * 1000;
@@ -66,28 +62,28 @@ const FLOOR_CACHE_LIMIT = 64;
 
 const FLOORS = new Map<string, Floor>();
 
+/** The registration the kept floors were drawn under */
+let floorsVersion = -1;
+
 /**
- * Register how a kind's floors are drawn. A kind not registered yet
- * climbs plain floors with one guard before the stairs and no boss,
- * so it can be walked but never cleared
+ * Register what a kind's stashes hold. How its floors are drawn is
+ * `registerRunFloor` in `src/overworld/dungeon/run-floor.ts`, which the
+ * browser reads too
  */
-export function registerDungeonFloors(kind: DungeonKind, spec: DungeonFloorSpec): void {
-  FLOOR_SPECS.set(kind, spec);
-  FLOORS.clear();
+export function registerDungeonStash(kind: DungeonKind, roll: DungeonStashRoll): void {
+  STASH_ROLLS.set(kind, roll);
 }
 
-function drawDefaultFloor(run: DungeonRunRecord): Floor {
-  return generateFloor({
-    seedKey: run.seedKey,
-    floor: run.floor,
-    kind: run.ref.kind,
-    theme: null,
-    foes: [{ tier: 'guard', label: 'guard' }],
-  });
-}
-
-/** The floor a run stands on, from the generator its kind registered */
+/**
+ * The floor a run stands on: `drawRunFloor`, kept, since a run asks
+ * for its floor on every move. A new floor registration drops the kept ones
+ */
 export function getRunFloor(run: DungeonRunRecord): Floor {
+  if (floorsVersion !== getRunFloorVersion()) {
+    FLOORS.clear();
+    floorsVersion = getRunFloorVersion();
+  }
+
   const id = `${run.ref.kind}:${run.seedKey}:${run.floor}`;
   const kept = FLOORS.get(id);
 
@@ -97,8 +93,7 @@ export function getRunFloor(run: DungeonRunRecord): Floor {
 
   // The oldest floor goes first once the cache is full; a Map keeps
   // insertion order, so that is the first key
-  const spec = FLOOR_SPECS.get(run.ref.kind);
-  const floor = spec == null ? drawDefaultFloor(run) : spec.floor(run);
+  const floor = drawRunFloor(run);
 
   if (FLOORS.size >= FLOOR_CACHE_LIMIT) {
     const oldest = FLOORS.keys().next();
@@ -514,7 +509,7 @@ export async function claimDungeonStash(
 
     // The kind decides what the stash holds, and the bag takes it in
     // the marker's transaction, so a claim pays exactly once
-    const items = FLOOR_SPECS.get(run.ref.kind)?.stash?.(run, stash) ?? [];
+    const items = STASH_ROLLS.get(run.ref.kind)?.(run, stash) ?? [];
     const granted: [ItemStack['item'], number][] = [];
 
     for (const stack of items) {

@@ -57,6 +57,8 @@ export interface ActiveBattle {
   npc?: Npc;
   /** The gym seat the battle was a challenge for; a win moves the seat */
   seat?: string;
+  /** The dungeon run and the foe on its floor the fight is with; settling it moves the run */
+  dungeon?: { run: string; foe: string };
 }
 
 /**

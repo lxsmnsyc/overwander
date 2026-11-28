@@ -1,0 +1,14 @@
+# Log: dungeon-walking
+
+- 2026-11-28: branched `feat/dungeon-walking` from `batch/overwander`. dungeon-floors, dungeon-runs and dungeon-run-window are in; dungeon-fights and dungeon-entrances are still `todo`, so `startDungeonFight` throws on the server and no `dungeonAt` exists yet. Built against the fixtures and `test/dungeon/fake-runs.ts`, with `startDungeonFight` stubbed in the tests.
+- The wrappers the brief names for `src/auth/dungeon-walk.ts` already exist in `src/auth/dungeon.ts` (dungeon-runs wrote them, with their `'use server'` bodies). A second file would only re-export them, so the store imports `src/auth/dungeon.ts` and `dungeon-walk.ts` is not written.
+- The browser has no floor registry: `registerDungeonFloors` is server-only. `src/game/dungeon/floor.ts` mirrors the server's default floor, and the store takes `drawFloor` so a kind can pass the same function the server uses.
+- Rules kept pure in `rules.ts`; the store holds one `DungeonWalk` value per run, so the board reads one store.
+- `foesSeeing` from the brief is `findFoesSeeing`, since ts-style wants a verb first.
+- Ledges are jumped south only, landing on the cell past the ledge (the surface's convention). No theme uses `Ledge` outside a puzzle room yet, so this is the walker's default until the Ledges theme lands.
+- Puzzle rooms: stepping onto a doorway cell starts the room from `built.start.extra` with the walker on that doorway. Inside, every step goes through the theme's `step`; a step the theme refuses from a doorway cell toward the corridor leaves the room and drops its state.
+- Engage: sight engages a foe once per visit, whatever the form answers. A foe faced with `reach()` can be challenged again. Hordes engage on the step into their cell, which is held.
+- `interact.ts`: an optional `dungeonAt` dep, asked for landmark cells before any other landmark flow, opens `Opening.Dungeon` with the entry read from `readDungeonRun`. Left out (as today), nothing changes.
+- `session/types.ts`: `ActiveBattle.dungeon` carries the run and foe, so the battle screen can settle through `settleDungeonFight`.
+- Checks: `pnpm exec vitest run test/game/dungeon` 28 pass; check-touched `--no-tests` exit 0 after fixing `no-void`, one optional chain and one test cast.
+- Review round 1 (3 should-fix, 6 nits): the orchestrator decided browser and server draw one floor. Added `src/overworld/dungeon/run-floor.ts` with the `kinds/` glob; `getRunFloor` caches over it, and `registerDungeonFloors` became `registerDungeonStash`. Deleted `src/game/dungeon/floor.ts` and the `drawFloor` dep. Wrote the v4 change request. Added the generated-floor walk (checked by mutation) and the reload-after-climb test. Ledges now walk as floor, `fieldMoves` takes the run and is read once in `enter`, and an open door or block no longer cuts sight.

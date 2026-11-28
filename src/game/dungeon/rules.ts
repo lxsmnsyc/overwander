@@ -1,0 +1,357 @@
+import { type Direction, FloorTile, isTile, moveCell } from '../../data/overworld/dungeon-floors';
+import type {
+  Floor,
+  FloorDoor,
+  FloorDoorKind,
+  FloorFoe,
+  FloorPuzzle,
+  FloorStash,
+} from '../../overworld/dungeon/floor';
+import {
+  type PuzzleRoomSpec,
+  type PuzzleState,
+  PuzzleTheme,
+  getPuzzle,
+  hasPuzzle,
+} from '../../overworld/dungeon/puzzles/index';
+
+/**
+ * Walking a dungeon floor, as pure rules: where a step lands, what it
+ * opens and who it brings out. The store in `store.ts` holds the
+ * answer; nothing here reads the clock or the server
+ */
+
+/** The puzzle room the walker stands in, and the state its theme keeps */
+export interface InPuzzle {
+  /** The room's index in `floor.puzzles` */
+  index: number;
+  state: PuzzleState;
+}
+
+/** Where the walker is on a floor, and what this visit has opened */
+export interface FloorWalk {
+  floor: Floor;
+  cell: number;
+  facing: Direction;
+  /** Null outside puzzle rooms. Leaving a room drops its state */
+  puzzle: InPuzzle | null;
+  /** Lock ids whose key this visit picked up */
+  keys: ReadonlySet<string>;
+}
+
+/** What a floor's foes and doors are doing, which the store reads off the server's answers */
+export interface FloorOpenings {
+  /** Foe ids the server says are beaten */
+  beaten: ReadonlySet<string>;
+  /** The field-move blocks the party can clear */
+  fieldMoves: ReadonlySet<FloorDoorKind>;
+}
+
+export interface FloorStep {
+  walk: FloorWalk;
+  /** Whether the walker stands on another cell */
+  moved: boolean;
+  /** Cells whose look the step changed, from the puzzle's own step */
+  changed: number[];
+  /** A horde walked into: the step is held and the horde engages */
+  contact: FloorFoe | null;
+}
+
+/** Tiles a walker cannot step onto outside a puzzle room */
+const SOLID = new Set<number>([
+  FloorTile.Wall,
+  FloorTile.Pit,
+  FloorTile.Boulder,
+  FloorTile.Barrier,
+]);
+
+/** Tiles a foe cannot see through; a door or block is opaque only while shut */
+const OPAQUE = new Set<number>([
+  FloorTile.Wall,
+  FloorTile.Boulder,
+  FloorTile.Barrier,
+  FloorTile.Gate,
+]);
+
+const NOTHING_OPEN: FloorOpenings = { beaten: new Set(), fieldMoves: new Set() };
+
+const NO_KEYS: ReadonlySet<string> = new Set();
+
+/** A walker standing at the floor's entry, facing up the floor */
+export function createFloorWalk(floor: Floor): FloorWalk {
+  return { floor, cell: floor.entry, facing: 0, puzzle: null, keys: new Set() };
+}
+
+/** The cell one step from `cell`, or -1 off the grid or across a row's end */
+export function findNextCell(floor: Floor, cell: number, direction: Direction): number {
+  const to = moveCell(cell, direction, floor.width);
+
+  if (to < 0 || to >= floor.width * floor.height) {
+    return -1;
+  }
+  if (
+    (direction === 1 || direction === 3) &&
+    Math.floor(to / floor.width) !== Math.floor(cell / floor.width)
+  ) {
+    return -1;
+  }
+  return to;
+}
+
+/** The puzzle room whose rectangle holds `cell`, by index, or -1 */
+export function findPuzzleAt(floor: Floor, cell: number): number {
+  const x = cell % floor.width;
+  const y = Math.floor(cell / floor.width);
+
+  for (const [index, puzzle] of floor.puzzles.entries()) {
+    const { room } = puzzle.built;
+
+    if (x >= room.x && x < room.x + room.w && y >= room.y && y < room.y + room.h) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+/** The door covering `cell`, or null */
+export function findDoorAt(floor: Floor, cell: number): FloorDoor | null {
+  for (const door of floor.doors) {
+    if (door.cells.includes(cell)) {
+      return door;
+    }
+  }
+  return null;
+}
+
+/** The foe standing on `cell`, or null */
+export function findFoeAt(floor: Floor, cell: number): FloorFoe | null {
+  for (const foe of floor.foes) {
+    if (foe.cell === cell) {
+      return foe;
+    }
+  }
+  return null;
+}
+
+/** The stash on `cell`, or null */
+export function findStashAt(floor: Floor, cell: number): FloorStash | null {
+  for (const stash of floor.stashes) {
+    if (stash.cell === cell) {
+      return stash;
+    }
+  }
+  return null;
+}
+
+/** The theme that walks a room; one not registered yet was built as a Plain room */
+function getRoomSpec(puzzle: FloorPuzzle): PuzzleRoomSpec {
+  return getPuzzle(hasPuzzle(puzzle.theme) ? puzzle.theme : PuzzleTheme.Plain);
+}
+
+/**
+ * Whether a `Door` or `Block` cell is open: a lock once its key is
+ * picked up, a field-move block once the party can clear it. Any other
+ * cell is not a door and counts as open
+ */
+function isDoorOpen(
+  floor: Floor,
+  cell: number,
+  keys: ReadonlySet<string>,
+  openings: FloorOpenings,
+): boolean {
+  if (!isTile(floor.tiles, cell, FloorTile.Door) && !isTile(floor.tiles, cell, FloorTile.Block)) {
+    return true;
+  }
+
+  const door = findDoorAt(floor, cell);
+
+  if (door == null) {
+    return false;
+  }
+  return door.kind === 'lock' ? keys.has(door.id) : openings.fieldMoves.has(door.kind);
+}
+
+/**
+ * Whether a walker may stand on `to` outside a puzzle room. A ledge is
+ * walked as floor, as the solver does, until the data says which way
+ * it drops. A foe stands in the way until the server says it is beaten
+ */
+function canStand(walk: FloorWalk, to: number, openings: FloorOpenings): boolean {
+  const { floor } = walk;
+
+  if (to < 0 || SOLID.has(floor.tiles[to]) || !isDoorOpen(floor, to, walk.keys, openings)) {
+    return false;
+  }
+
+  const foe = findFoeAt(floor, to);
+
+  return foe == null || openings.beaten.has(foe.id);
+}
+
+/** A walker moved to `cell` outside a puzzle room, picking up a key there */
+function standOn(walk: FloorWalk, cell: number, facing: Direction): FloorWalk {
+  const door = findDoorAt(walk.floor, cell);
+  let keys = walk.keys;
+
+  if (door?.kind === 'key' && door.pair != null && !keys.has(door.pair)) {
+    keys = new Set(keys).add(door.pair);
+  }
+  return { ...walk, cell, facing, puzzle: null, keys };
+}
+
+/** One step inside a puzzle room, through its theme; a doorway leads back out */
+function stepInPuzzle(
+  walk: FloorWalk,
+  inside: InPuzzle,
+  direction: Direction,
+  openings: FloorOpenings,
+): FloorStep {
+  const puzzle = walk.floor.puzzles[inside.index];
+  const step = getRoomSpec(puzzle).step(puzzle.built, inside.state, direction);
+  const turned = { ...walk, facing: direction };
+
+  // The theme moved the walker or the room: the room keeps the new state
+  if (step.state.player !== inside.state.player || step.changed.length > 0) {
+    return {
+      walk: {
+        ...turned,
+        cell: step.state.player,
+        puzzle: { index: inside.index, state: step.state },
+      },
+      moved: step.state.player !== inside.state.player,
+      changed: step.changed,
+      contact: null,
+    };
+  }
+
+  // A doorway cell steps out onto the corridor, and the room is forgotten
+  const { room } = puzzle.built;
+  const at = inside.state.player;
+  const to = findNextCell(walk.floor, at, direction);
+  const doorway = at === room.entry || at === room.exit;
+
+  if (
+    doorway &&
+    to >= 0 &&
+    findPuzzleAt(walk.floor, to) !== inside.index &&
+    canStand(walk, to, openings)
+  ) {
+    return { walk: standOn(turned, to, direction), moved: true, changed: [], contact: null };
+  }
+  return { walk: turned, moved: false, changed: [], contact: null };
+}
+
+/**
+ * One step of the walker. Outside a puzzle room it goes through the
+ * floor's own rules: rock, doors and foes. Inside one it
+ * defers to the theme's `step`. Stepping into a room starts its
+ * puzzle afresh, so a room left and walked back into is reset
+ */
+export function stepFloor(
+  walk: FloorWalk,
+  direction: Direction,
+  openings: FloorOpenings,
+): FloorStep {
+  if (walk.puzzle != null) {
+    return stepInPuzzle(walk, walk.puzzle, direction, openings);
+  }
+
+  const { floor } = walk;
+  const turned = { ...walk, facing: direction };
+  const held: FloorStep = { walk: turned, moved: false, changed: [], contact: null };
+  const to = findNextCell(floor, walk.cell, direction);
+
+  if (to < 0) {
+    return held;
+  }
+
+  // A puzzle room is walked into only at its two doorways
+  const index = findPuzzleAt(floor, to);
+
+  if (index >= 0) {
+    const { built } = floor.puzzles[index];
+
+    if (to !== built.room.entry && to !== built.room.exit) {
+      return held;
+    }
+
+    const state: PuzzleState = { player: to, extra: built.start.extra };
+
+    return {
+      walk: { ...turned, cell: to, puzzle: { index, state } },
+      moved: true,
+      changed: [],
+      contact: null,
+    };
+  }
+
+  // A horde is walked into rather than spotted: the step is held and it engages
+  const foe = findFoeAt(floor, to);
+
+  if (foe?.tier === 'horde' && !openings.beaten.has(foe.id)) {
+    return { ...held, contact: foe };
+  }
+
+  if (!canStand(walk, to, openings)) {
+    return held;
+  }
+  return { walk: standOn(turned, to, direction), moved: true, changed: [], contact: null };
+}
+
+/**
+ * The foes that see `cell`: each looks straight ahead along its facing
+ * for `sight` cells, and rock and shut doors and blocks cut the line. A beaten
+ * foe sees nobody, and a horde (sight 0) never does
+ */
+export function findFoesSeeing(
+  floor: Floor,
+  cell: number,
+  openings: FloorOpenings = NOTHING_OPEN,
+  keys: ReadonlySet<string> = NO_KEYS,
+): FloorFoe[] {
+  const seeing: FloorFoe[] = [];
+
+  for (const foe of floor.foes) {
+    if (foe.sight <= 0 || openings.beaten.has(foe.id)) {
+      continue;
+    }
+
+    let at = foe.cell;
+
+    for (let looked = 0; looked < foe.sight; looked++) {
+      at = findNextCell(floor, at, foe.facing);
+      if (at < 0 || OPAQUE.has(floor.tiles[at]) || !isDoorOpen(floor, at, keys, openings)) {
+        break;
+      }
+      if (at === cell) {
+        seeing.push(foe);
+        break;
+      }
+    }
+  }
+  return seeing;
+}
+
+/** Whether every foe of `tier` on the floor is beaten; true when there is none */
+export function isTierBeaten(
+  floor: Floor,
+  tier: FloorFoe['tier'],
+  beaten: ReadonlySet<string>,
+): boolean {
+  for (const foe of floor.foes) {
+    if (foe.tier === tier && !beaten.has(foe.id)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Whether the floor's bosses stand at all, which is what a clear needs */
+export function hasBoss(floor: Floor): boolean {
+  for (const foe of floor.foes) {
+    if (foe.tier === 'boss') {
+      return true;
+    }
+  }
+  return false;
+}

@@ -10,6 +10,7 @@ import type { ActiveBattle } from '../../../game/session/types';
 import { createStore } from '../../../game/store';
 import type {
   DungeonClearAnswer,
+  DungeonClearPrize,
   DungeonFightResult,
   DungeonRunRecord,
 } from '../../../model/dungeon-record';
@@ -102,6 +103,17 @@ function addToTally(run: DungeonRunRecord, gold: number, items: ItemStack[]): vo
   });
 }
 
+/** Count what an Endless Stair milestone paid toward the run's result: its gold and its cap */
+export function tallyMilestone(run: DungeonRunRecord, prize: DungeonClearPrize): void {
+  const gift = prize.gift;
+
+  addToTally(
+    run,
+    prize.gold,
+    gift != null && 'item' in gift ? [{ item: gift.item, amount: 1 }] : [],
+  );
+}
+
 export const dungeonRun: DungeonStore = createDungeonStore({
   fieldMoves: () => NO_FIELD_MOVES,
   engage: async (foe: FloorFoe, spotted: boolean) => board?.engage(foe, spotted) ?? false,
@@ -117,6 +129,14 @@ export const dungeonRun: DungeonStore = createDungeonStore({
     board?.found(items);
   },
   notify: (notice) => {
+    // An Endless Stair milestone's cap and gold count toward the result
+    if (notice.kind === 'milestone') {
+      const run = dungeonRun.walk.get()?.run;
+
+      if (run != null) {
+        tallyMilestone(run, notice.prize);
+      }
+    }
     board?.notify(notice);
   },
   closed: (run: DungeonClearAnswer) => {
@@ -193,11 +213,9 @@ export function attachDungeonBoard(next: DungeonBoard): () => void {
 export function settleDungeonWalk(result: DungeonFightResult): void {
   addToTally(result.run, result.gold, result.prize?.items ?? []);
 
-  // The trail's partner healed the party after this win: said where it happened
-  const partner = result.healed === true ? findKeyPartner(result.run.ref.key) : null;
-
-  if (partner != null) {
-    sayNotice(result.run.id, { kind: 'healed', partner });
+  // The trail's partner, or the Endless Stair, healed the party after this win: said where it happened
+  if (result.healed === true) {
+    sayNotice(result.run.id, { kind: 'healed', partner: findKeyPartner(result.run.ref.key) });
   }
   dungeonRun.fought(result);
 }

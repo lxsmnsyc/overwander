@@ -24,6 +24,7 @@ entry_locked: 'その なかに バトルか レイドか ほかの ちょうせ
 entry_busy: 'この ゲートでは もう ちょうせんが はじまっている。 すこし まってから ためそう。'
 entry_barred: 'この ゲートは まだ ひらかない。 しかくを てに いれてから また こよう。'
 entry_barred_summit: 'チャンピオンだけが のぼれる。'
+entry_barred_stair: 'でんせつを たおした トレーナーだけが のぼれる。'
 entry_choose: ポケモンを えらぶ
 entry_landing: おどりばから はじめる
 entry_from_start: 1かいから はじめる
@@ -31,6 +32,14 @@ entry_go_in: なかに もどる
 fame_title: でんどういり
 fame_empty: 'この じかんたいに タワーを せいはした ひとは まだ いない。'
 summit_seat: 'この じかんたいは {name}が いただきで まっている。'
+stair_rules: 'てっぺんも じかんたいも ない。 どこまでも のぼろう。 8かいごとに パーティが ぜんかいふくする。'
+stair_own: 'じこベスト: {floor}かい、 {rank}い。'
+stair_own_none: 'まだ きろくが ない。 1かいより うえに のぼると ランキングに のる。'
+stair_board_title: ランキング
+stair_board_empty: 'まだ だれも かいだんを のぼっていない。'
+stair_board_floor: '{floor}かい'
+stair_heal: 'おどりばに ひかりが みちて パーティが ぜんかいふくした。'
+stair_milestone: 'はじめての {floor}かい: {item}と おかね {gold}を てに いれた。'
 partner_says: '{name}「{line}」'
 partner_cheryl: モミ
 partner_cheryl_greet: 'この もりの みちは トレーナーで いっぱい。 いっしょに あるきましょう。 ラッキーが ポケモンを みてあげるし、 さいごに わたしたい ものが あるの。'

@@ -3,7 +3,7 @@ import { type RandomSource, sourceOf } from '../../core/draws';
 import Landmark from '../../data/overworld/landmark';
 import {
   type DungeonGate,
-  type DungeonKind,
+  DungeonKind,
   type DungeonRef,
   getDungeonKey,
   getDungeonWindow,
@@ -96,7 +96,19 @@ const styles = new Map<DungeonKind, GateStyle>();
 
 /** The resolvers by kind, lowest first, so the answer never depends on import order */
 let resolverOrder: [DungeonKind, EntranceResolver][] = [];
-/** The kinds with both a plan and a resolver, lowest first */
+/**
+ * The order kinds place their gates in: the order the kinds were added.
+ * A gate takes its cell before every gate of a kind later in the list,
+ * so a kind added later never moves another kind's gates. Append-only:
+ * a new kind with a gate plan goes at the end, whatever its number
+ */
+export const GATE_ORDER: readonly DungeonKind[] = [
+  DungeonKind.Summit,
+  DungeonKind.CompanionTrail,
+  DungeonKind.EndlessStair,
+];
+
+/** The kinds with both a plan and a resolver, in `GATE_ORDER`, then any other by number */
 let planOrder: [DungeonKind, GatePlan][] = [];
 /** Moved by every registration, so a kept answer is dropped */
 let version = 0;
@@ -156,8 +168,37 @@ function refreshOrder(): void {
       placing.set(kind, plan);
     }
   }
-  planOrder = sortByKind(placing);
+  planOrder = sortByGateOrder(placing);
   version += 1;
+}
+
+/** Where a kind's gates are placed: its place in `GATE_ORDER`, or after them all */
+function readGateRank(kind: DungeonKind): number {
+  const at = GATE_ORDER.indexOf(kind);
+
+  return at < 0 ? GATE_ORDER.length : at;
+}
+
+/**
+ * Plans in `GATE_ORDER`. A kind left out of it (a test's own plan) comes
+ * after every listed kind, lowest number first
+ */
+function sortByGateOrder(entries: Map<DungeonKind, GatePlan>): [DungeonKind, GatePlan][] {
+  return [...entries].sort(
+    (one, two) => readGateRank(one[0]) - readGateRank(two[0]) || one[0] - two[0],
+  );
+}
+
+/** The kinds whose gates are placed, in the order they are placed */
+export function listGateKinds(): DungeonKind[] {
+  loadKinds();
+
+  const kinds: DungeonKind[] = [];
+
+  for (const [kind] of planOrder) {
+    kinds.push(kind);
+  }
+  return kinds;
 }
 
 /**

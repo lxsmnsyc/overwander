@@ -184,14 +184,14 @@ async function readGiftOnServer(token: string, ref: DungeonGate): Promise<boolea
 readOnly(readGiftOnServer);
 
 /** Climb one floor, once the stairs' guard is beaten */
-export async function advanceDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'> {
+export async function advanceDungeonRun(runId: string): Promise<DungeonClearAnswer | 'refused'> {
   return advanceRunOnServer(await getIdToken(), runId);
 }
 
 async function advanceRunOnServer(
   token: string,
   runId: string,
-): Promise<DungeonRunRecord | 'refused'> {
+): Promise<DungeonClearAnswer | 'refused'> {
   'use server';
   check(TOKEN, token);
   check(ID, runId);

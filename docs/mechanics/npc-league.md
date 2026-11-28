@@ -86,6 +86,43 @@ The legends no longer take the Champion's seat. They are fought at the
   granted once per account. A later clear of the same legend counts a win on
   the shelf. Any legend's mark counts toward the Legend Breaker title.
 
+## The Endless Stair
+
+A climb with no top, for players who have beaten a legend.
+
+- **The gate.** An Endless Stair is a gate out in the country, standing alone,
+  about as rare as a Battle Frontier facility: roughly one chunk in sixty-five
+  (1.6%) holds one. None stands underground. The gate shows stairs climbing with an
+  arrow, in a teal trim (proposed, awaiting the maintainer's approval).
+- **The lock.** It opens only to a player who holds any legend's mark, the
+  same test as the Legend Breaker title. To anybody else it shows locked, and
+  the entrance says "Only a trainer who has beaten a legend may climb."
+- **No window.** A climb can start at any time and is never cleared. A lost
+  fight ends the run, and the next climb starts at floor 1. A run walked away
+  from ends after an hour idle, as every run does.
+- **The floors.** Each floor is one room with one ace trainer before the
+  stairs. Each floor of a gate keeps its ace, in their own class's coat, and
+  the party they field is drawn afresh for every climb. They field as many
+  pokemon as the player brought, and one more every 16 floors, up to six.
+- **The levels.** The ace's party follows the run party's strongest member.
+  Floor 1 stands 5 levels under it and each floor adds 1, so floor 6 meets it
+  and floor 48 stands 42 above it, never past level 100. It reads the
+  strongest rather than the mean, so a party of low fillers carried by one
+  strong pokemon cannot keep the floors easy. The rule is `getStairLevels` in
+  `src/data/overworld/dungeon-stair.ts`.
+- **The run rules.** The party is locked at the gate and only the player's own
+  medicine heals it, except for a full heal (health and status, fainted ones
+  included) once the ace of every 8th floor is beaten.
+- **The score.** The best floor reached is the player's score, kept per
+  account whichever gate they climbed. The entrance shows the player's best and
+  rank, then a leaderboard, highest floor first. Of two equal floors the one
+  reached first ranks higher. A climb that never left floor 1 has no score.
+- **The pay.** No fight pays gold. The first time an account reaches each 8th
+  floor it is paid a **Bottle Cap** (floors 8 to 40) or a **Golden Bottle Cap**
+  (floor 48 on), and 2,500 gold times the floor: 20,000 on floor 8, 120,000 on
+  floor 48. A Luck Incense or an Amulet Coin on the buddy raises it, as it
+  raises every purse (see [Gold and auctions](economy.md)).
+
 ## The Battle Frontier
 
 Past the league stands the **Battle Frontier**, one to a region. A facility is

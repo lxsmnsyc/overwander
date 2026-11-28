@@ -164,8 +164,9 @@ function findTowerSheet(floor: Floor, foe: FloorFoe): string | null {
 /**
  * The charset a foe stands in, on the board and on the battle row
  * alike. A hideout is a syndicate's, so its foes wear the grunt's coat.
- * The League tower's members and Champion, and the Summit's legend and
- * aces, and the Companion Trail's trainers, wear their own, read off
+ * The League tower's members and Champion, the Summit's legend and
+ * aces, the Endless Stair's aces and the Companion Trail's trainers,
+ * wear their own, read off
  * the floor's seed. Everyone else wears
  * an ace trainer's, picked by the foe's place in the floor's list so a
  * floor keeps its coats
@@ -190,6 +191,12 @@ export function getFoeSheet(kind: DungeonKind, floor: Floor, foe: FloorFoe): str
     }
 
     const seed = `${seedKey}:${foe.id}`;
+
+    return getSummitAceSheet(drawSummitAce(seed), seed);
+  }
+  // Each floor of the Stair keeps one ace, in a coat of the class drawn from the floor's seed
+  if (kind === DungeonKind.EndlessStair) {
+    const seed = `${readFloorSeedKey(floor.id)}:${foe.id}`;
 
     return getSummitAceSheet(drawSummitAce(seed), seed);
   }

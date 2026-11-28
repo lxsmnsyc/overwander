@@ -2,6 +2,7 @@ import 'server-only';
 import type { ItemStack } from '../data/overworld/item-pool';
 import { asCaughtPokemon } from '../model/caught-record';
 import {
+  type DungeonClearAnswer,
   type DungeonGate,
   DungeonKind,
   type DungeonRef,
@@ -17,6 +18,7 @@ import {
   readDungeonKey,
 } from '../model/dungeon-record';
 import { isFainted } from '../model/health';
+import { Metric } from '../model/quest-record';
 import { ITEM_STACKS } from '../model/stacks';
 import { refuse } from '../model/refusal';
 import getWorld, { WORLD_GENERATION } from '../overworld/current';
@@ -24,6 +26,7 @@ import { findDungeonEntrance, hasDungeonEntrance } from '../overworld/dungeon/en
 import type { Floor, FloorStash } from '../overworld/dungeon/floor';
 import { drawRunFloor, getRunFloorVersion } from '../overworld/dungeon/run-floor';
 import { findKeyPartner } from '../overworld/npcs/partners';
+import createOverworld from '../overworld/setup';
 import { WORLD_MAX, WORLD_MIN } from '../overworld/world';
 import { isEggRecord, isGuardedRecord } from './catch-fields';
 import { readCaughtMany } from './caught-io';
@@ -31,8 +34,14 @@ import { type Sql, type Tx, getSql, jsonOf, newDocId, tx } from './db';
 import { grantStacksIn } from './stacks';
 import { isDungeonBarred } from './dungeon-gates';
 import loadDungeonKinds from './dungeon-kinds';
-import { findDungeonKindSpec, findDungeonStart } from './dungeon-registry';
+import {
+  type DungeonClearContext,
+  findDungeonKindSpec,
+  findDungeonStart,
+} from './dungeon-registry';
+import resolveBuddy from './buddy';
 import { isCatchLocked } from './locks';
+import { bumpProgress } from './quest-progress';
 import { isAnyCatchQueued } from './raids';
 import { asNumber, asString, asStringArray } from './read';
 
@@ -415,14 +424,23 @@ function countTier(
 /**
  * Climb to the next floor. Only a live run on a floor with stairs
  * climbs, and only once every guard on it is beaten (a floor with no
- * guard lets the player straight up)
+ * guard lets the player straight up). Answers the run on its new
+ * floor, with what reaching it paid when the kind's climb hook paid
+ * anything (the Endless Stair's milestones)
  */
 export async function advanceDungeonRun(
   uid: string,
   runId: string,
   now: number,
-): Promise<DungeonRunRecord | 'refused'> {
-  return tx(async (transaction) => {
+): Promise<DungeonClearAnswer | 'refused'> {
+  // The buddy is a question of its own, asked before the climb's
+  // transaction opens, so a climb that pays is boosted as a purse is
+  const overworld = createOverworld(uid, await resolveBuddy(uid));
+  const context: DungeonClearContext = {
+    uid,
+    boostGold: (payKey, base) => overworld.checkGoldReward(payKey, base),
+  };
+  const climbed = await tx(async (transaction): Promise<DungeonClearAnswer | 'refused'> => {
     const run = await readOwnRun(transaction, uid, runId, true);
 
     if (run.status !== 'active' || (await endIfStale(transaction, run, now))) {
@@ -442,12 +460,20 @@ export async function advanceDungeonRun(
     `;
 
     // The kind's hook sees the run on its new floor, on this transaction
-    const climbed = { ...run, floor: run.floor + 1, beaten: [], updatedAt: now };
+    const moved = { ...run, floor: run.floor + 1, beaten: [], updatedAt: now };
 
     loadDungeonKinds();
-    await findDungeonKindSpec(run.ref.kind)?.onClimbed?.(climbed, transaction);
-    return climbed;
+
+    const prize = await findDungeonKindSpec(run.ref.kind)?.onClimbed?.(moved, transaction, context);
+
+    return prize == null ? moved : { ...moved, prize };
   });
+
+  // The gold a climb paid counts as earned once it has landed
+  if (climbed !== 'refused' && climbed.prize != null && climbed.prize.gold > 0) {
+    await bumpProgress(uid, [[Metric.GoldEarned, 0, climbed.prize.gold]]);
+  }
+  return climbed;
 }
 
 /**

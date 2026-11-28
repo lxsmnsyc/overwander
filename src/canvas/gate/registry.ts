@@ -19,6 +19,7 @@ export const enum GateStyle {
   LegendaryLair = 2,
   Summit = 3,
   CompanionTrail = 4,
+  EndlessStair = 5,
 }
 
 /** What a gate shows about the player's standing with its dungeon */

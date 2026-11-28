@@ -21,7 +21,7 @@ import type { DungeonFoe, FoeFace } from '../overworld/dungeon/fights';
 import type { Floor } from '../overworld/dungeon/floor';
 import type { Tx } from './db';
 import { registerDungeonKind, registerDungeonLock } from './dungeon-registry';
-import { asString } from './read';
+import { readRunPlayer } from './dungeon-party';
 
 /**
  * The Summit on the server: who each floor fields, what the legend's
@@ -86,15 +86,6 @@ function describeSummitFoe(run: DungeonRunRecord, foe: DungeonFoe, floor: Floor)
     return { name: LEGEND_NAMES[rollSummitLegend(run.seedKey)], sprite };
   }
   return { name: trainerNameIn(drawSummitAce(`${run.seedKey}:${foe.id}`), sprite), sprite };
-}
-
-/** The player a run belongs to; the hooks are handed the run, not its owner */
-async function readRunPlayer(transaction: Tx, runId: string): Promise<string> {
-  const rows = await transaction`
-    select player from dungeon_runs where generation = ${WORLD_GENERATION} and id = ${runId}
-  `;
-
-  return asString(rows.at(0)?.player);
 }
 
 /**

@@ -127,6 +127,14 @@ pay 2,500 to 7,500 gold instead.
 | Buck    | On a volcano           | **Flame Orb**          |
 | Marley  | In the badlands        | **Quick Claw**         |
 
+## Endless Stair milestones
+
+The first time an account reaches each 8th floor of the Endless Stair, it is
+paid a **Bottle Cap** on floors 8, 16, 24, 32 and 40, and a **Golden Bottle
+Cap** on floor 48 and every 8th floor above it, with 2,500 gold times the
+floor. Each milestone pays once per account, whichever Stair gate it was
+climbed at.
+
 ## Pickup
 
 The one source that is not a landmark. A buddy with **Pickup** finds something

@@ -14,7 +14,9 @@ import {
   getDungeonWindow,
 } from '../../src/model/dungeon-record';
 import { readRefusal } from '../../src/model/refusal';
-import { WORLD_GENERATION } from '../../src/overworld/current';
+import getWorld, { WORLD_GENERATION } from '../../src/overworld/current';
+import { LEGENDS, LEGEND_HONORS } from '../../src/data/overworld/experts';
+import { findStairGates } from '../overworld/dungeon/stair/gates';
 import { Depth } from '../../src/overworld/depth';
 import { Generation } from '../../src/overworld/world';
 import { ladderFloor } from '../../src/overworld/dungeon/floor';
@@ -84,6 +86,16 @@ function drawFloor(run: DungeonRunRecord): ReturnType<typeof ladderFloor> {
 
 function createRef(cell: number, kind = DungeonKind.Hideout): DungeonGate {
   return { kind, key: getDungeonKey(WORLD_GENERATION, kind, Depth.Surface, 4, -2, cell), cell };
+}
+
+/** A real Endless Stair gate in the server's own world: the Stair opens only where one stands */
+function findStairGate(): DungeonGate {
+  const found = findStairGates(getWorld(), 1).at(0);
+
+  if (found == null) {
+    throw new Error('no Endless Stair gate near the origin');
+  }
+  return { kind: found.ref.kind, key: found.ref.key, cell: found.ref.cell };
 }
 
 async function plant(
@@ -588,7 +600,14 @@ describe('the sweep', () => {
     await plant('dr-b', player.uid);
 
     const run = await open(createRef(1), ['dr-a']);
-    const climb = await open(createRef(3, DungeonKind.EndlessStair), ['dr-b']);
+    // A real Endless Stair gate, which opens to a holder of a legend's mark
+    await sql`
+      insert into awards (player, award, earned_at, wins)
+      values (${player.uid}, ${LEGEND_HONORS[LEGENDS[0]]}, ${NOW}, 1)
+      on conflict do nothing
+    `;
+
+    const climb = await open(findStairGate(), ['dr-b']);
 
     expect(climb.ref.windowAt).toBe(0);
 

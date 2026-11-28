@@ -362,3 +362,46 @@ dungeon-companion-trail (built here). dungeon-summit and dungeon-elite-four keep
 ## Contract tests
 
 `test/db/dungeon-trail.test.ts`: "heals after every second win of the run, across a climb", "fields a trainer pair against the party and the partner", "opens only with the partner who stands at the gate", "pays the gift once per account and partner" (the named prize), "pays once for two clears racing". `test/overworld/dungeon/trail/battle.test.ts`: "is won only once both trainers of the pair are down".
+
+# Change request: dungeon-run v11 to v12
+
+Raised by dungeon-endless-stair on 2026-11-29.
+
+## Problem
+
+- The Endless Stair's foes follow the run party's highest level, a step higher each floor. `stageDungeonFoe` reads the party's highest level only for a kind with `allies`.
+- The Stair pays its milestones on reaching a floor, inside the climb's transaction. `onClimbed` resolves nothing, so the climb cannot tell the browser what it paid, and `GoldEarned` is never bumped for it. The hook gets no buddy either, so Luck Incense and an Amulet Coin could not boost the milestone gold.
+
+## Proposed change
+
+```ts
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec {
+  /** The foe's level band off the run party's own levels; left out, the tier's band */
+  levels?(run: DungeonRunRecord, foe: DungeonFoe, party: readonly number[]): LevelBand;
+  onClimbed?(
+    run: DungeonRunRecord,
+    transaction: Tx,
+    context: DungeonClearContext,
+  ): Promise<DungeonClearPrize | void>;
+}
+
+// src/server/dungeons.ts and src/auth/dungeon.ts
+advanceDungeonRun(uid, runId, now): Promise<DungeonClearAnswer | 'refused'>
+advanceDungeonRun(runId): Promise<DungeonClearAnswer | 'refused'> // browser
+```
+
+- `startDungeonFight` reads the level of each party row when the kind has `levels`, and stages the foe in the band it answers. The outfit and shadow stay the tier's.
+- `advanceDungeonRun` reads the buddy before the climb's transaction and hands `onClimbed` a `DungeonClearContext`, as `clearDungeonRunAndReward` does. It answers the run with `prize` when `onClimbed` resolved one, and bumps `GoldEarned` by `prize.gold` after the commit.
+- The Stair pays each milestone's gold through `context.boostGold`, keyed `stair:milestone:<floor>`.
+- The browser store says a climb's prize as a `milestone` notice and adds it to the run's tally. A `healed` notice's partner may be null, for a heal no partner gave.
+- Gates are placed in the order kinds were added, not by kind number: `GATE_ORDER` in `src/overworld/dungeon/entrances.ts` (`[Summit, CompanionTrail, EndlessStair]`), append-only, a new kind at the end. A kind left out of it (a test's plan) comes after, by number. By number, the Stair (6) was placed before the trail and the Summit and moved their gates, against v5's rule that a kind added later never moves another kind's gates. `listGateKinds()` answers the placing order.
+- The League tower's `onClimbed` resolves nothing and is unchanged.
+
+## Affected nodes
+
+dungeon-endless-stair (built here). dungeon-victory-road keeps its behaviour.
+
+## Contract tests
+
+`test/db/dungeon-stair.test.ts`: "fields the floor's ace at the party's strongest plus a step a floor", "keeps the floors at the strongest when the rest are fillers", "pays floor 8 once per account", "boosts the milestone gold with a Luck Incense buddy", "pays floor 8 once when two climbs race".

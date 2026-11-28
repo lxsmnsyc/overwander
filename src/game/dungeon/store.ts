@@ -12,6 +12,7 @@ import type { Direction } from '../../data/overworld/dungeon-floors';
 import type { ItemStack } from '../../data/overworld/item-pool';
 import type {
   DungeonClearAnswer,
+  DungeonClearPrize,
   DungeonFightResult,
   DungeonRef,
   DungeonRunRecord,
@@ -55,8 +56,13 @@ export type DungeonNotice =
   /** The stairs are shut until the floor's guard is beaten */
   | { kind: 'guarded' }
   | { kind: 'taken'; stash: string }
-  /** The Companion Trail's partner healed the party after a win */
-  | { kind: 'healed'; partner: TrailPartner }
+  /**
+   * The party was healed after a win: by the Companion Trail's partner,
+   * or by the Endless Stair after an 8th floor (no partner)
+   */
+  | { kind: 'healed'; partner: TrailPartner | null }
+  /** The climb reached an Endless Stair milestone for the first time, and it paid */
+  | { kind: 'milestone'; floor: number; prize: DungeonClearPrize }
   | { kind: 'failed'; error: unknown };
 
 export interface DungeonDeps {
@@ -220,14 +226,9 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
       deps.notify({ kind: 'refused', action: 'fight' });
       return;
     }
-    // A win nobody settled, settled by this start, healed the party on the trail
-    const partner =
-      answer === 'beaten-healed' || (typeof answer !== 'string' && answer.healed === true)
-        ? findKeyPartner(current.run.ref.key)
-        : null;
-
-    if (partner != null) {
-      deps.notify({ kind: 'healed', partner });
+    // A win nobody settled, settled by this start, healed the party
+    if (answer === 'beaten-healed' || (typeof answer !== 'string' && answer.healed === true)) {
+      deps.notify({ kind: 'healed', partner: findKeyPartner(current.run.ref.key) });
     }
     if (answer === 'beaten' || answer === 'beaten-healed') {
       update(runId, (value) => ({ ...value, beaten: new Set(value.beaten).add(foe.id) }));
@@ -277,8 +278,14 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
       deps.notify({ kind: 'refused', action: 'stairs' });
       return;
     }
-    if (walk.get()?.run.id === answer.id) {
-      enter(answer);
+    const { prize, ...run } = answer;
+
+    // What reaching the floor paid, said and counted before the floor is walked
+    if (prize != null) {
+      deps.notify({ kind: 'milestone', floor: run.floor + 1, prize });
+    }
+    if (walk.get()?.run.id === run.id) {
+      enter(run);
     }
   }
 

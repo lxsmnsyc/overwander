@@ -1,9 +1,11 @@
 import type { DungeonEntry } from '../../../game/dungeon/entry';
 import type { DungeonNotice, DungeonStore } from '../../../game/dungeon/store';
-import type { DungeonRunRecord } from '../../../model/dungeon-record';
+import type { DungeonClearPrize, DungeonRunRecord } from '../../../model/dungeon-record';
 import { getPartnerNpc } from '../../../overworld/npcs/partners';
 import type { FloorFoe } from '../../../overworld/dungeon/floor';
 import describeFailure from '../../../i18n/refusals';
+import { formatNumber } from '../../../i18n/format';
+import { describeItem } from '../../details';
 import type { ActionForm } from '../../forms/form';
 import {
   DungeonEngageForm,
@@ -127,7 +129,12 @@ export function describeNotice(notice: DungeonNotice): NoticeSaid {
     return { stairs: true };
   }
   if (notice.kind === 'healed') {
-    return { toast: sayDungeon(getPartnerNpc(notice.partner).heal), tone: 'neutral' };
+    const line = notice.partner == null ? 'stair_heal' : getPartnerNpc(notice.partner).heal;
+
+    return { toast: sayDungeon(line), tone: 'neutral' };
+  }
+  if (notice.kind === 'milestone') {
+    return { toast: describeMilestone(notice.floor, notice.prize), tone: 'neutral' };
   }
   if (notice.kind === 'taken') {
     return { toast: sayDungeon('stash_taken'), tone: 'neutral' };
@@ -136,6 +143,17 @@ export function describeNotice(notice: DungeonNotice): NoticeSaid {
     return { toast: describeFailure(notice.error), tone: 'ember' };
   }
   return { toast: sayDungeon('refused'), tone: 'ember' };
+}
+
+/** What an Endless Stair milestone paid, in a line: the floor, the cap and the gold */
+export function describeMilestone(floor: number, prize: DungeonClearPrize): string {
+  const gift = prize.gift;
+
+  return sayDungeon('stair_milestone', {
+    floor,
+    item: gift != null && 'item' in gift ? describeItem(gift.item) : '',
+    gold: formatNumber(prize.gold),
+  });
 }
 
 /** The stairs' dialog, for a guarded climb */

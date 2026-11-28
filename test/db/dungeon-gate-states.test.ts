@@ -9,7 +9,8 @@ import {
   getDungeonKey,
   getSharedWindow,
 } from '../../src/model/dungeon-record';
-import { WORLD_GENERATION } from '../../src/overworld/current';
+import getWorld, { WORLD_GENERATION } from '../../src/overworld/current';
+import { findStairGates } from '../overworld/dungeon/stair/gates';
 import { Depth } from '../../src/overworld/depth';
 import { Generation } from '../../src/overworld/world';
 import { ladderFloor } from '../../src/overworld/dungeon/floor';
@@ -142,7 +143,14 @@ describe('how the gates stand', () => {
   });
 
   it('keeps an Endless Stair cleared in an old window cleared, since its window is always 0', async () => {
-    const stair = createRef(4, DungeonKind.EndlessStair);
+    // A real Stair gate: the Stair opens only where one stands
+    const found = findStairGates(getWorld(), 1).at(0);
+
+    if (found == null) {
+      throw new Error('no Endless Stair gate near the origin');
+    }
+
+    const stair: DungeonGate = { kind: found.ref.kind, key: found.ref.key, cell: found.ref.cell };
 
     await climb(player, stair, NOW - 10 * DUNGEON_WINDOW, NOW - 10 * DUNGEON_WINDOW);
 

@@ -7,6 +7,7 @@ import { getPartnerNpc } from '../../../overworld/npcs/partners';
 import { getSpeciesData } from '../../../data/species';
 import {
   DUNGEON_WINDOW,
+  DungeonKind,
   type DungeonRunRecord,
   RUN_PARTY_LIMIT,
   getSharedWindow,
@@ -18,6 +19,7 @@ import { defineForm } from '../../forms/form';
 import ItemSprite from '../../items/ItemSprite';
 import { Button, DialogActions, LIST_PAGE, Note, Status, createPager } from '../../styled';
 import type { DungeonTally } from './run';
+import StairLeaderboard from './stair-board';
 import { nameDungeonKind, nameFoe, sayDungeon } from './words';
 
 /**
@@ -43,6 +45,9 @@ export function describeRefusal(entry: DungeonEntry, notice: EntryNotice): strin
   }
   if (notice === 'barred' && isSummitEntry(entry)) {
     return sayDungeon('entry_barred_summit');
+  }
+  if (notice === 'barred' && entry.ref.kind === DungeonKind.EndlessStair) {
+    return sayDungeon('entry_barred_stair');
   }
   return sayDungeon(NOTICE_LINES[notice]);
 }
@@ -156,6 +161,7 @@ export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
         )}
       </Show>
       <Show when={props.input.entry.fame}>{(fame) => <HallOfFame fame={fame()} />}</Show>
+      <Show when={props.input.entry.stair}>{(board) => <StairLeaderboard board={board()} />}</Show>
       <DialogActions>
         <Show when={props.input.entry.state === 'resume'}>
           <Button

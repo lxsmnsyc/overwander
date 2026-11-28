@@ -1,3 +1,4 @@
+import { Items } from '../../../src/data/ids/items';
 import { type Mock, afterEach, describe, expect, it, vi } from 'vitest';
 import type * as LocaleModule from '../../../src/i18n/locale';
 import type { DungeonEntry } from '../../../src/game/dungeon/entry';
@@ -288,6 +289,22 @@ describe('the challenge, the stairs and leaving', () => {
     expect(describeNotice({ kind: 'refused', action: 'stairs' })).toMatchObject({ tone: 'ember' });
     expect(DungeonStairsForm.prompt(null)).toContain('guard');
   });
+
+  it('words the Endless Stair’s heal, which no partner gives, and its milestones', () => {
+    expect(describeNotice({ kind: 'healed', partner: null })).toEqual({
+      toast: 'A light fills the landing. Your whole party is healed.',
+      tone: 'neutral',
+    });
+
+    const said = describeNotice({
+      kind: 'milestone',
+      floor: 8,
+      prize: { gold: 20000, gift: { item: Items.BottleCap } },
+    });
+
+    expect(said).toMatchObject({ tone: 'neutral' });
+    expect('toast' in said ? said.toast : '').toContain('Floor 8 for the first time');
+  });
 });
 
 describe('the result', () => {
@@ -376,9 +393,9 @@ describe('the HUD', () => {
     expect(nameSummitSeat(lair, now)).toBeNull();
     expect(nameSummitSeat(summit, now)).toBe(legend);
     // An open run reads its own window's seat, whatever the clock says
-    expect(
-      nameSummitSeat({ ...summit, run: createRun({ seedKey: `${REF.key}:0` }) }, now),
-    ).toBe(LEGEND_NAMES[rollSummitLegend(`${REF.key}:0`)]);
+    expect(nameSummitSeat({ ...summit, run: createRun({ seedKey: `${REF.key}:0` }) }, now)).toBe(
+      LEGEND_NAMES[rollSummitLegend(`${REF.key}:0`)],
+    );
     expect(describeRefusal(lair, 'barred')).toBe(sayDungeon('entry_barred'));
     expect(describeRefusal(summit, null)).toBeNull();
 

@@ -4,6 +4,8 @@ import {
   readHallOfFame,
   readTrailGift,
 } from '../../auth/dungeon';
+import readStairBoard from '../../auth/dungeon-stair';
+import type { StairBoard } from '../../data/overworld/dungeon-stair';
 import type { HallOfFameEntry } from '../../data/overworld/dungeon-elite-four';
 import { rollSummitLegend } from '../../data/overworld/dungeon-summit';
 import type { TrailPartner } from '../../data/overworld/dungeon-trail';
@@ -39,6 +41,8 @@ export interface DungeonEntry {
   partner?: TrailPartner;
   /** Whether that partner has already given the player their gift */
   gifted?: boolean;
+  /** The Endless Stair's leaderboard, with the player's own best; left out at any other gate */
+  stair?: StairBoard;
 }
 
 /** Whether an entrance is a Summit's, which opens only to a Champion */
@@ -82,6 +86,15 @@ async function readGifted(ref: DungeonRef): Promise<boolean> {
   }
 }
 
+/** The Endless Stair's leaderboard. A failed read lists nobody rather than barring the door */
+async function readBoard(): Promise<StairBoard> {
+  try {
+    return await readStairBoard();
+  } catch {
+    return { top: [], own: null };
+  }
+}
+
 /** Where a fresh climb of a League tower starts. A failed read offers floor 1 alone */
 async function readStart(ref: DungeonRef): Promise<number> {
   try {
@@ -101,11 +114,13 @@ async function readStart(ref: DungeonRef): Promise<number> {
 export default async function readDungeonEntry(ref: DungeonRef): Promise<DungeonEntry> {
   const league = ref.kind === DungeonKind.EliteFour;
   const trail = ref.kind === DungeonKind.CompanionTrail;
-  const [run, fame, start, gifted] = await Promise.all([
+  const stair = ref.kind === DungeonKind.EndlessStair;
+  const [run, fame, start, gifted, board] = await Promise.all([
     readDungeonRun(ref),
     league ? readFame(ref) : Promise.resolve(undefined),
     league ? readStart(ref) : Promise.resolve(0),
     trail ? readGifted(ref) : Promise.resolve(false),
+    stair ? readBoard() : Promise.resolve(undefined),
   ]);
   let state: DungeonEntryState = 'open';
 
@@ -121,6 +136,9 @@ export default async function readDungeonEntry(ref: DungeonRef): Promise<Dungeon
   }
   if (start > 0) {
     entry.start = start;
+  }
+  if (board != null) {
+    entry.stair = board;
   }
 
   // A trail's partner is read off the gate, so the open sends the one standing there

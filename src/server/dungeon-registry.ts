@@ -10,6 +10,7 @@ import type {
 import type { Spawn } from '../overworld/chunk-snapshot';
 import type { DungeonFoe, FoeFace } from '../overworld/dungeon/fights';
 import type { Floor } from '../overworld/dungeon/floor';
+import type { LevelBand } from '../overworld/stop/levels';
 import type { Sql, Tx } from './db';
 
 /**
@@ -59,9 +60,22 @@ export interface DungeonKindSpec {
   /**
    * Called by the climb that moved the run up one floor, inside its
    * transaction, with the run already on its new floor. A throw undoes
-   * the climb
+   * the climb. May resolve what reaching the floor paid, such as the
+   * Endless Stair's milestones, for the climb to answer. `context` is
+   * read before the transaction opens, as a clear's is
    */
-  onClimbed?: (run: DungeonRunRecord, transaction: Tx) => Promise<void>;
+  onClimbed?: (
+    run: DungeonRunRecord,
+    transaction: Tx,
+    context: DungeonClearContext,
+    // oxlint-disable-next-line typescript/no-invalid-void-type -- the kinds that pay nothing on a climb resolve nothing
+  ) => Promise<DungeonClearPrize | void>;
+  /**
+   * The level band a foe fields, read off the run party's own levels,
+   * for a kind whose foes follow the party (the Endless Stair). Left
+   * out, the band is the one `stageDungeonFoe` gives the foe's tier
+   */
+  levels?: (run: DungeonRunRecord, foe: DungeonFoe, party: readonly number[]) => LevelBand;
   /**
    * Who the foe is, in a name and a sheet, for the battle row: what a
    * fight read back later calls the opponent and shows them as. Left

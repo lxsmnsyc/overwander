@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DungeonBoard } from '../../../src/components/overworld/dungeon/run';
+import { Items } from '../../../src/data/ids/items';
 import { DungeonKind, type DungeonRunRecord } from '../../../src/model/dungeon-record';
 
 /**
@@ -28,8 +29,14 @@ vi.mock('../../../src/auth/dungeon', () => ({
 // Every run here walks one partner's trail, so a heal has someone to say it
 vi.mock('../../../src/overworld/npcs/partners', () => ({ findKeyPartner: () => 2 }));
 
-const { attachDungeonBoard, dungeonRun, readCovered, settleDungeonWalk } =
-  await import('../../../src/components/overworld/dungeon/run');
+const {
+  attachDungeonBoard,
+  dungeonRun,
+  dungeonTally,
+  readCovered,
+  settleDungeonWalk,
+  tallyMilestone,
+} = await import('../../../src/components/overworld/dungeon/run');
 
 const REF = { kind: DungeonKind.EliteFour, key: '1:3:0:0,0:5', cell: 5, windowAt: 0 };
 
@@ -127,5 +134,20 @@ describe('the dungeon run', () => {
 
     attachDungeonBoard(createBoard([], [], later))();
     expect(later).toEqual([]);
+  });
+
+  it('counts a milestone’s gold and cap toward the result', () => {
+    const run = { ...RUN, id: 'milestone-run' };
+
+    tallyMilestone(run, { gold: 20000, gift: { item: Items.BottleCap } });
+    tallyMilestone(run, { gold: 40000, gift: { item: Items.BottleCap } });
+    expect(dungeonTally.get()).toMatchObject({
+      run: 'milestone-run',
+      gold: 60000,
+      items: [
+        { item: Items.BottleCap, amount: 1 },
+        { item: Items.BottleCap, amount: 1 },
+      ],
+    });
   });
 });

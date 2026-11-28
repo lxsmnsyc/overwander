@@ -118,6 +118,17 @@ async function readPartyTop(ids: readonly string[]): Promise<number | null> {
   return top == null ? null : asNumber(top);
 }
 
+/** The level of each of the run party's rows */
+async function readPartyLevels(ids: readonly string[]): Promise<number[]> {
+  const rows = await getSql()`select level from caught where id = any(${[...ids]})`;
+  const levels: number[] = [];
+
+  for (const row of rows) {
+    levels.push(asNumber(row.level));
+  }
+  return levels;
+}
+
 /** One of a run's fights, read off its battle row */
 interface RunFight {
   battle: string;
@@ -282,7 +293,12 @@ export async function startDungeonFight(
   // A kind with a partner fights at the party's own levels: the partner
   // keeps pace with the strongest, and so do the foes
   const partyTop = spec.allies == null ? null : await readPartyTop(run.party);
-  const staging = stageDungeonFoe(run.ref.kind, foe.tier, run.floor, partyTop ?? undefined);
+  const tiered = stageDungeonFoe(run.ref.kind, foe.tier, run.floor, partyTop ?? undefined);
+  // A kind whose foes follow the party (the Endless Stair) reads its band off the party's levels
+  const staging =
+    spec.levels == null
+      ? tiered
+      : { ...tiered, levels: spec.levels(run, foe, await readPartyLevels(run.party)) };
   // The name and sheet the battle row keeps, so the fight reads back as who it was against
   const face = spec.describeFoe?.(run, foe, getRunFloor(run)) ?? null;
   // One party per trainer the foe stands for: one for every kind but the trail's pairs

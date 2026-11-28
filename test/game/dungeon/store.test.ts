@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Direction } from '../../../src/data/overworld/dungeon-floors';
+import { Items } from '../../../src/data/ids/items';
 import {
+  type DungeonClearPrize,
   DungeonKind,
   type DungeonRef,
   type DungeonRunRecord,
@@ -19,6 +21,8 @@ const held = vi.hoisted(() => ({
   /** How many clear calls fail, after the fake server has cleared the run */
   clearFailures: 0,
   clears: 0,
+  /** What a climb answers it paid, as an Endless Stair milestone does */
+  prize: null as DungeonClearPrize | null,
 }));
 
 function getRuns(): FakeRuns {
@@ -32,7 +36,11 @@ vi.mock('../../../src/auth/dungeon', () => ({
   openDungeonRun: async (...args: Parameters<FakeRuns['openDungeonRun']>) =>
     getRuns().openDungeonRun(...args),
   readDungeonRun: async (ref: DungeonRef) => getRuns().readDungeonRun(ref),
-  advanceDungeonRun: async (id: string) => getRuns().advanceDungeonRun(id),
+  advanceDungeonRun: async (id: string) => {
+    const answer = await getRuns().advanceDungeonRun(id);
+
+    return held.prize == null || answer === 'refused' ? answer : { ...answer, prize: held.prize };
+  },
   clearDungeonRun: async (id: string) => {
     held.clears += 1;
 
@@ -104,6 +112,8 @@ interface Harness {
   engaged: string[];
   fights: string[];
   notices: string[];
+  /** Each milestone notice, as its floor and prize */
+  milestones: { floor: number; prize: DungeonClearPrize }[];
   found: number;
   closed: string[];
 }
@@ -120,6 +130,7 @@ function setUp(floor: (run: DungeonRunRecord) => Floor): Harness {
     engaged: [],
     fights: [],
     notices: [],
+    milestones: [],
     found: 0,
     closed: [],
   };
@@ -130,6 +141,7 @@ function setUp(floor: (run: DungeonRunRecord) => Floor): Harness {
   held.refuse = false;
   held.clearFailures = 0;
   held.clears = 0;
+  held.prize = null;
   registerRunFloor(REF.kind, floor);
 
   const store = createDungeonStore({
@@ -145,6 +157,9 @@ function setUp(floor: (run: DungeonRunRecord) => Floor): Harness {
     },
     notify: (notice) => {
       harness.notices.push(notice.kind === 'refused' ? `refused:${notice.action}` : notice.kind);
+      if (notice.kind === 'milestone') {
+        harness.milestones.push({ floor: notice.floor, prize: notice.prize });
+      }
     },
     closed: (run) => {
       harness.closed.push(run.status);
@@ -369,6 +384,24 @@ describe('createDungeonStore', () => {
     expect(store.walk.get()?.run.floor).toBe(1);
     expect(store.walk.get()?.cell).toBe(corridorFixture().entry);
     expect(store.walk.get()?.beaten.size).toBe(0);
+  });
+
+  it('says a climb that paid as a milestone notice, and walks the run without the prize', async () => {
+    const harness = setUp(guardedFixture);
+    const { store } = harness;
+    const prize: DungeonClearPrize = { gold: 20000, gift: { item: Items.BottleCap } };
+
+    held.prize = prize;
+    await store.open(REF, ['a']);
+    await walkSteps(store, EAST);
+    await winFight(harness, '0:1:0');
+    await walkSteps(store, [1, 1, 1, 1, 1, 1, 1, 1, 2, 2]);
+    await winFight(harness, '0:1:1');
+    await walkSteps(store, [0, 2]);
+
+    expect(harness.milestones).toEqual([{ floor: 2, prize }]);
+    expect(store.walk.get()?.run.floor).toBe(1);
+    expect(store.walk.get()?.run).not.toHaveProperty('prize');
   });
 
   it('claims a stash once, on the server answer', async () => {

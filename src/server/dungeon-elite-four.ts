@@ -37,6 +37,7 @@ import type { Floor } from '../overworld/dungeon/floor';
 import findKeyTower from '../overworld/dungeon/towers';
 import { type Tx, getSql } from './db';
 import { registerDungeonKind, registerDungeonLock, registerDungeonStart } from './dungeon-registry';
+import { readRunPlayer } from './dungeon-party';
 import { readTowerStartFloor, recordVictoryRoad } from './dungeon-victory-road';
 import { asNumber, asString } from './read';
 
@@ -191,15 +192,6 @@ async function payChampionTitle(run: DungeonRunRecord, transaction: Tx): Promise
     return;
   }
   await payAward(transaction, uid, CHAMPION_TITLES[tower.champion], Foe.Champion, run.updatedAt);
-}
-
-/** The player a run belongs to; the hooks are handed the run, not its owner */
-async function readRunPlayer(transaction: Tx, runId: string): Promise<string> {
-  const rows = await transaction`
-    select player from dungeon_runs where generation = ${WORLD_GENERATION} and id = ${runId}
-  `;
-
-  return asString(rows.at(0)?.player);
 }
 
 /** Whether the player holds the whole badge case of the region whose tower stands at the key */

@@ -18,14 +18,12 @@ import {
 import { trainerNameIn } from '../data/overworld/trainers/names';
 import { getTrainerPool } from '../data/overworld/trainers/parties';
 import BattleOutcome from '../model/battle-outcome';
-import { asCaughtPokemon } from '../model/caught-record';
 import {
   type DungeonClearPrize,
   DungeonKind,
   type DungeonRunRecord,
   readDungeonKey,
 } from '../model/dungeon-record';
-import { getMaxHealth } from '../model/health';
 import { asOffset } from '../model/local-time';
 import { ITEM_STACKS } from '../model/stacks';
 import ChunkSnapshot, { type Spawn } from '../overworld/chunk-snapshot';
@@ -34,13 +32,13 @@ import { type DungeonFoe, type FoeFace, getRunBattlePrefix } from '../overworld/
 import type { Floor } from '../overworld/dungeon/floor';
 import { findKeyPartner } from '../overworld/npcs/partners';
 import { rollStopGold } from '../overworld/stop/gold';
-import { readCaughtMany, updateCaughtIn } from './caught-io';
 import { type Tx, getSql } from './db';
 import {
   type DungeonClearContext,
   type DungeonFoeWin,
   registerDungeonKind,
 } from './dungeon-registry';
+import { healRunParty, readRunPlayer } from './dungeon-party';
 import { grantNestEgg } from './eggs';
 import { moveGoldIn } from './profile';
 import { grantStacksIn } from './stacks';
@@ -132,15 +130,6 @@ function describeTrailFoe(run: DungeonRunRecord, foe: DungeonFoe, floor: Floor):
   return { name: names.join(' & '), sprite: getFoeSheet(DungeonKind.CompanionTrail, floor, foe) };
 }
 
-/** The player a run belongs to; the hooks are handed the run, not its owner */
-async function readRunPlayer(transaction: Tx, runId: string): Promise<string> {
-  const rows = await transaction`
-    select player from dungeon_runs where generation = ${WORLD_GENERATION} and id = ${runId}
-  `;
-
-  return String(rows.at(0)?.player ?? '');
-}
-
 /** How many of the run's fights the player has won, the one being settled included */
 async function countRunWins(transaction: Tx, uid: string, runId: string): Promise<number> {
   const rows = await transaction`
@@ -172,19 +161,7 @@ async function healAfterWin(
     return {};
   }
 
-  const stored = await readCaughtMany(transaction, run.party);
-
-  for (const id of run.party) {
-    const caught = stored.get(id);
-
-    if (caught == null) {
-      continue;
-    }
-
-    const whole = getMaxHealth(asCaughtPokemon(caught));
-
-    await updateCaughtIn(transaction, id, { health: whole, maxHealth: whole, statuses: 0 });
-  }
+  await healRunParty(transaction, run);
   return { healed: true };
 }
 

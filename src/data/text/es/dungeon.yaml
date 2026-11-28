@@ -26,6 +26,7 @@ entry_locked: 'Uno de esos Pokémon está en un combate, en una sala de incursi�
 entry_busy: 'Ya hay un intento abierto en esta puerta. Prueba de nuevo en un momento.'
 entry_barred: 'Esta puerta sigue cerrada para ti por ahora. Vuelve cuando te hayas ganado la entrada.'
 entry_barred_summit: 'Solo un Campeón puede subir.'
+entry_barred_stair: 'Solo puede subir quien haya vencido a una leyenda.'
 entry_choose: Elegir equipo
 entry_landing: Empezar en el rellano
 entry_from_start: Empezar desde la planta 1
@@ -33,6 +34,14 @@ entry_go_in: Volver a entrar
 fame_title: Salón de la Fama
 fame_empty: 'Nadie ha superado esta torre en este turno todavía.'
 summit_seat: '{name} espera en la cima en este turno.'
+stair_rules: 'Sin cima y sin turno: sube tan alto como puedas. Tu equipo se cura por completo tras cada 8.ª planta.'
+stair_own: 'Tu récord: planta {floor}, puesto {rank}.'
+stair_own_none: 'Aún no tienes récord. Sube más allá de la planta 1 para entrar en la clasificación.'
+stair_board_title: Clasificación
+stair_board_empty: 'Nadie ha subido la Escalera todavía.'
+stair_board_floor: 'Planta {floor}'
+stair_heal: 'Una luz llena el rellano. Todo tu equipo se ha curado.'
+stair_milestone: 'Planta {floor} por primera vez: {item} y {gold} de dinero.'
 partner_says: '{name}: «{line}»'
 partner_cheryl: Cheryl
 partner_cheryl_greet: 'Este sendero entre los árboles está lleno de entrenadores. ¿Lo recorremos juntos? Mi Chansey cuidará de tu equipo, y al final tengo algo para ti.'

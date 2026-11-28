@@ -1,7 +1,8 @@
 ---
 id: dungeon-elite-four
 title: League tower, ladder floors and the League lots
-status: active
+status: done
+spent: 615674
 priority: should
 type: feature
 story: league

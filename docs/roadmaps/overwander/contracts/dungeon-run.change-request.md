@@ -185,7 +185,7 @@ openDungeonRun(...): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 
 # Change request: dungeon-run v7 to v8
 
 - From node: dungeon-elite-four
-- Status: open
+- Status: accepted (v8)
 
 ## Problem
 
@@ -228,3 +228,4 @@ Built as proposed on `feat/dungeon-elite-four`. Existing checks of one argument 
 
 ## Decision
 
+Accepted by the orchestrator, 2026-11-28, and folded into the contract as v8.

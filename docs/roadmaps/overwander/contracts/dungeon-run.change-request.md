@@ -134,3 +134,50 @@ registerDungeonKind(kind: DungeonKind, spec: {
 
 - No kind registers yet. `test/dungeon/test-kind.ts` takes the new arguments.
 - `src/auth/dungeon.ts`'s clear calls `clearDungeonRunAndReward` in `src/server/dungeon-fights.ts`.
+
+# Change request: dungeon-run v6 to v7
+
+- From node: dungeon-gate-states
+- Status: open
+- Decision: left to the orchestrator.
+
+## Problem
+
+The board shows each gate Open, Cleared or Locked for the player. Locked comes from the kind: the League tower wants a full badge case, the Summit a Champion title, the Endless Stair a legend's mark. v6 has no way for a kind to say who may enter, so each kind node would invent its own, and the board's read could not ask them in one query.
+
+## Proposed change
+
+```ts
+// src/model/dungeon-record.ts (shared)
+export type GateAnswer = 'cleared' | 'locked';
+export interface GateRead { windowAt: number; gates: [key: string, answer: GateAnswer][] }
+
+// src/server/dungeon-gates.ts (server only)
+export interface DungeonAccount { awards: ReadonlySet<Awards> }   // may widen (a legend's mark)
+export type DungeonLockCheck = (account: DungeonAccount) => boolean;
+registerDungeonLock(kind: DungeonKind, check: DungeonLockCheck): void   // one per kind, a second throws
+resetDungeonLocks(): void                                            // tests only
+isDungeonBarred(sql: Sql | Tx, uid, kind): Promise<boolean>        // false with no query when the kind has no check
+readDungeonGates(uid, keys: string[], now): Promise<GateRead>       // windowAt is getSharedWindow(now)
+
+// src/auth/dungeon.ts (browser)
+readDungeonGates(keys: string[]): Promise<GateRead>  // requireReader, readOnly, ID_BATCH, first 50 keys
+openDungeonRun(...): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 'barred'>
+```
+
+- `openDungeonRun` calls `isDungeonBarred` after `checkRef` and the party-shape checks, before `endStaleRuns`, and answers `'barred'` when the kind's check refuses the player. Nothing is written and no catch is locked. `'locked'` keeps its meaning: a catch in the party is busy. The orchestrator decided this in review round 1.
+- The browser schedules its next read from the answer's `windowAt` on the server's clock (`serverNow`).
+- A failed read leaves the gates as they stood (Open until answered), and the browser reads every gate again after a delay (30 s).
+- A gate left out of the answer is Open. A refused lock wins over a clear. A malformed key, or one of another generation, answers nothing.
+- Cleared means a run at that key with status `'cleared'` and `window_at` equal to the kind's current window (`getDungeonWindow`), so a clear counts in its run's own window.
+- One statement per call: the clears, and the player's awards only when a kind in the batch has a lock check.
+- A kind registers its check from server code that loads before the first read (beside `registerDungeonKind`).
+
+## Contract tests
+
+`test/db/dungeon-gate-states.test.ts`: cleared this window, cleared last window (Open), cleared after the turn counts for the window it opened in, failed and active runs leave it Open, another player's clears not counted, a lock check over a clear and over another player's award, a second check throws, malformed and foreign keys, the answer's window, an Endless Stair cleared in an old window still cleared, and a refused open answering `'barred'` with no catch locked.
+
+## Callers changed
+
+- No kind registers a lock yet.
+- `src/game/dungeon/store.ts` and `src/components/overworld/dungeon/forms.tsx` take `'barred'` and say it (`entry_barred` in en, ja and es).

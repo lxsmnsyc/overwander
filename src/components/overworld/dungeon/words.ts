@@ -29,6 +29,7 @@ const KEYS = [
   'entry_cleared',
   'entry_locked',
   'entry_busy',
+  'entry_barred',
   'entry_choose',
   'entry_go_in',
   'foe_room',

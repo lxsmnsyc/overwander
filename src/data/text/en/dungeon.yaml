@@ -24,6 +24,7 @@ entry_resume: 'Your run is still open on floor {floor}.'
 entry_cleared: 'Cleared this window. The gate opens again {when}.'
 entry_locked: 'One of those pokemon is in a battle, a raid lobby or another run. Choose again.'
 entry_busy: 'A run is already open at this gate. Try again in a moment.'
+entry_barred: 'This gate stays shut to you for now. Come back once you have earned your way in.'
 entry_choose: Choose a party
 entry_go_in: Go back in
 

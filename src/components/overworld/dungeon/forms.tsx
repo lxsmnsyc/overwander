@@ -23,7 +23,14 @@ import { nameDungeonKind, nameFoe, sayDungeon } from './words';
  */
 
 /** Why the last open was refused, said over the entrance when it opens again */
-export type EntryNotice = 'locked' | 'busy' | null;
+export type EntryNotice = 'locked' | 'busy' | 'barred' | null;
+
+/** The line each refusal says */
+const NOTICE_LINES = {
+  locked: 'entry_locked',
+  busy: 'entry_busy',
+  barred: 'entry_barred',
+} as const;
 
 export interface EntryInput {
   entry: DungeonEntry;
@@ -64,11 +71,7 @@ export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
     <>
       <Status
         tone="alert"
-        message={
-          props.input.notice == null
-            ? null
-            : sayDungeon(props.input.notice === 'locked' ? 'entry_locked' : 'entry_busy')
-        }
+        message={props.input.notice == null ? null : sayDungeon(NOTICE_LINES[props.input.notice])}
       />
       <DialogActions>
         <Show when={props.input.entry.state === 'resume'}>

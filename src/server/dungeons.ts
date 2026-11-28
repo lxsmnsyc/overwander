@@ -27,6 +27,7 @@ import { isEggRecord, isGuardedRecord } from './catch-fields';
 import { readCaughtMany } from './caught-io';
 import { type Sql, type Tx, getSql, jsonOf, newDocId, tx } from './db';
 import { grantStacksIn } from './stacks';
+import { isDungeonBarred } from './dungeon-gates';
 import { isCatchLocked } from './locks';
 import { isAnyCatchQueued } from './raids';
 import { asNumber, asString, asStringArray } from './read';
@@ -222,9 +223,10 @@ async function readLastRun(
  * same transaction. The window is the server's, never the caller's.
  *
  * Resolves the run, `'cleared'` when this window's run is already
- * cleared, `'busy'` when a run here is still going, or `'locked'` when
- * a pokemon in the party is fighting, waiting in a lobby or held by
- * another run. A party that is not the player's, holds an egg or a
+ * cleared, `'busy'` when a run here is still going, `'barred'` when
+ * the kind's lock check refuses the player (`registerDungeonLock`), or
+ * `'locked'` when a pokemon in the party is fighting, waiting in a
+ * lobby or held by another run. A party that is not the player's, holds an egg or a
  * guarded pokemon, or has nobody standing is refused
  */
 export async function openDungeonRun(
@@ -233,7 +235,7 @@ export async function openDungeonRun(
   party: string[],
   partner: number | null,
   now: number,
-): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy'> {
+): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 'barred'> {
   // The shape of the call: a real entrance key, a party of one to six
   // with nobody twice, and a partner only on the Companion Trail
   checkRef(ref);
@@ -246,6 +248,12 @@ export async function openDungeonRun(
   }
   if ((partner != null) !== (ref.kind === DungeonKind.CompanionTrail)) {
     throw refuse('invalid');
+  }
+
+  // A kind that asks for a badge case or a title turns the player away
+  // before anything is touched
+  if (await isDungeonBarred(getSql(), uid, ref.kind)) {
+    return 'barred';
   }
 
   // Runs the player walked out of end first, so their parties and

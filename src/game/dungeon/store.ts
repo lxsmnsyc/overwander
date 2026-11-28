@@ -94,7 +94,7 @@ export interface DungeonStore {
     ref: DungeonRef,
     party: string[],
     partner?: number,
-  ) => Promise<'cleared' | 'locked' | 'busy' | 'failed' | null>;
+  ) => Promise<'cleared' | 'locked' | 'busy' | 'barred' | 'failed' | null>;
   /** After a reload: read the run again and stand on its floor's entry. Resolves whether one is live */
   resume: (ref: DungeonRef) => Promise<boolean>;
   /** One step, or a turn toward a cell that cannot be walked */
@@ -346,7 +346,7 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     ref: DungeonRef,
     party: string[],
     partner?: number,
-  ): Promise<'cleared' | 'locked' | 'busy' | 'failed' | null> {
+  ): Promise<'cleared' | 'locked' | 'busy' | 'barred' | 'failed' | null> {
     const answer = await hold(async () => openDungeonRun(ref, party, partner));
 
     // The call failed and `hold` said so; the player is still outside

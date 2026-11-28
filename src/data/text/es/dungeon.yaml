@@ -24,6 +24,7 @@ entry_resume: 'Tu intento sigue abierto en la planta {floor}.'
 entry_cleared: 'Superada en este turno. La puerta vuelve a abrirse {when}.'
 entry_locked: 'Uno de esos Pokémon está en un combate, en una sala de incursión o en otro intento. Elige de nuevo.'
 entry_busy: 'Ya hay un intento abierto en esta puerta. Prueba de nuevo en un momento.'
+entry_barred: 'Esta puerta sigue cerrada para ti por ahora. Vuelve cuando te hayas ganado la entrada.'
 entry_choose: Elegir equipo
 entry_go_in: Volver a entrar
 

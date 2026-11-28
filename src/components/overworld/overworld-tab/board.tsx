@@ -1,9 +1,14 @@
 import {
   type BoardView,
+  type GateMemory,
+  NO_GATE_MEMORY,
   type Placed,
   buildBoardView,
   findSpawnAt,
+  listGateQuestion,
   naming,
+  rememberGates,
+  standGates,
 } from '../../../game/overworld/board-view';
 import { describeItem } from '../../details';
 import { m } from '../../../i18n/paraglide/messages.js';
@@ -25,7 +30,7 @@ import settings from '../../app/settings';
 import { DEFAULT_CHARSET } from '../../../data/overworld/charsets';
 import { watchProfile } from '../../../auth/profile';
 import { getLocalOffset } from '../../../model/local-time';
-import { localNow } from '../../../auth/clock';
+import { localNow, serverNow } from '../../../auth/clock';
 import { type RaidView, isRaidLandmark } from '../../../auth/raids';
 import type { StopRecord } from '../../../model/stop-record';
 import { type BoardCell, boardIndexOf } from '../../../canvas/overworld/board';
@@ -97,6 +102,9 @@ import {
 import playEffect, { Effect } from '../../app/sound';
 import describeFailure from '../../../i18n/refusals';
 import { dungeonAt } from '../../../overworld/dungeon/entrances';
+import { readDungeonGates } from '../../../auth/dungeon';
+import type { BoardGate } from '../../../canvas/gate/registry';
+import { DUNGEON_WINDOW } from '../../../model/dungeon-record';
 import DungeonLayer, { DUNGEON_FADE, openDungeonEntry } from '../dungeon';
 import { attachDungeonBoard, dungeonRun, dungeonTally, readCovered } from '../dungeon/run';
 
@@ -122,6 +130,9 @@ const ROCKET_AURAS: Record<RocketRank, CellAura> = {
   [RocketRank.Executive]: CellAura.Executive,
   [RocketRank.Boss]: CellAura.Boss,
 };
+
+/** How long the board waits before reading the gates again after a read failed */
+const GATE_RETRY_MS = 30_000;
 
 /** The four who keep a house of their own, each a standing fight */
 const EXPERT_LANDMARKS = new Set<Landmark>([
@@ -537,6 +548,93 @@ export default function OverworldBoard(props: {
   );
 
   boardWindows.attach(() => untrack(view)?.chunks ?? null);
+
+  /** What the server has said about the gates this window, kept as the board moves */
+  const [gateMemory, setGateMemory] = createSignal<GateMemory>(NO_GATE_MEMORY);
+  /**
+   * The ask the gates are read in. A new round reads every gate on the
+   * board again: when the window turns, and after a clear
+   */
+  const [gateRound, setGateRound] = createSignal(0);
+  /** The retry after a gate read failed */
+  let gateRetry: ReturnType<typeof setTimeout> | undefined;
+  const askGatesAgain = (): void => {
+    setGateRound((round) => round + 1);
+  };
+
+  // A second past the turn of the window the server last answered in, on
+  // the server's clock, so a gate cleared last window opens again. Armed
+  // again on every answer, so a turn read a moment early still has a
+  // timer for the real one
+  createEffect(
+    () => ({ windowAt: gateMemory().windowAt, round: gateMemory().round }),
+    ({ windowAt }) => {
+      if (windowAt < 0) {
+        return undefined;
+      }
+
+      const turn = setTimeout(
+        askGatesAgain,
+        Math.max(1000, windowAt + DUNGEON_WINDOW - serverNow() + 1000),
+      );
+
+      return () => {
+        clearTimeout(turn);
+      };
+    },
+  );
+
+  /**
+   * The gates to ask after: one read per board whose unasked gates or
+   * round changed, never one per gate. Kept as a string, so an equal
+   * board built again asks nothing
+   */
+  const gateQuestion = createMemo((): string | null => {
+    const loaded = view();
+    const user = auth.user();
+
+    if (loaded == null || user == null || loaded.entrances.size === 0) {
+      return null;
+    }
+
+    const keys = listGateQuestion(loaded, gateMemory(), user.uid, gateRound());
+
+    return keys.length === 0 ? null : `${user.uid}|${gateRound()}|${keys.join('|')}`;
+  });
+
+  // The answers are merged into what is already known rather than
+  // replacing it, so this stays the longhand of a load
+  createEffect(gateQuestion, (question) => {
+    if (question == null) {
+      return;
+    }
+
+    const [uid, round, ...keys] = question.split('|');
+    const asked = { uid, round: Number(round), keys };
+
+    readDungeonGates(keys)
+      .then((read) => {
+        const current = untrack(auth.user)?.uid ?? null;
+
+        setGateMemory((memory) => rememberGates(memory, asked, read, current));
+      })
+      .catch(() => {
+        // The gates stay as they stood (open until told otherwise), and
+        // every gate is read again after a pause
+        clearTimeout(gateRetry);
+        gateRetry = setTimeout(askGatesAgain, GATE_RETRY_MS);
+      });
+  });
+
+  onCleanup(() => {
+    clearTimeout(gateRetry);
+  });
+
+  const gates = createMemo((): Map<number, BoardGate> => {
+    const loaded = view();
+
+    return loaded == null ? new Map<number, BoardGate>() : standGates(loaded, gateMemory().answers);
+  });
 
   const spent = createStoreSignal(boardWindows.spent);
   const picked = createStoreSignal(boardWindows.picked);
@@ -1351,7 +1449,7 @@ export default function OverworldBoard(props: {
                   dug={dugHere()}
                   auras={auras()}
                   beacons={loaded().beacons}
-                  gates={loaded().gates}
+                  gates={gates()}
                   decorations={loaded().decorations}
                   spawns={standingHere()}
                   goal={walkGoal()}
@@ -1386,7 +1484,18 @@ export default function OverworldBoard(props: {
       {/* A dungeon floor, laid over the world while a run is open */}
       <DungeonLayer
         store={dungeonRun}
-        attach={attachDungeonBoard}
+        // A cleared run turns its gate, so the gates are read again
+        attach={(layer) =>
+          attachDungeonBoard({
+            ...layer,
+            closed: (run) => {
+              if (run.status === 'cleared') {
+                askGatesAgain();
+              }
+              layer.closed(run);
+            },
+          })
+        }
         tally={dungeonTally}
         charset={charset()}
         onFight={(battle) => {

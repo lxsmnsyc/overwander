@@ -59,6 +59,19 @@ export interface DungeonRef {
  */
 export type DungeonGate = Pick<DungeonRef, 'kind' | 'key' | 'cell'>;
 
+/** A gate that is not open for the player: cleared this window, or barred by its kind */
+export type GateAnswer = 'cleared' | 'locked';
+
+/**
+ * The server's answer for a batch of gates: those that are not open,
+ * and the shared window it read them in, so the browser knows when to
+ * ask again
+ */
+export interface GateRead {
+  windowAt: number;
+  gates: [key: string, answer: GateAnswer][];
+}
+
 export type RunStatus = 'active' | 'failed' | 'cleared' | 'left';
 
 export interface DungeonRunRecord {

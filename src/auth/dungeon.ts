@@ -4,6 +4,7 @@ import check, {
   DUNGEON_PARTY,
   DUNGEON_RENTED,
   ID,
+  ID_BATCH,
   MAYBE_GAME_ID,
   TOKEN,
 } from '../server/validate';
@@ -20,6 +21,7 @@ import {
   settleDungeonFight as settleOnServer,
   startDungeonFight as startOnServer,
 } from '../server/dungeon-fights';
+import { readDungeonGates as gatesOnServer } from '../server/dungeon-gates';
 import type {
   DungeonFightResult,
   DungeonFightStart,
@@ -27,6 +29,7 @@ import type {
   DungeonRef,
   DungeonRunRecord,
   DungeonStashPrize,
+  GateRead,
 } from '../model/dungeon-record';
 import { readOnly } from './server-calls';
 import getIdToken from './session';
@@ -38,6 +41,12 @@ export type {
   DungeonRunRecord,
   DungeonStashPrize,
 } from '../model/dungeon-record';
+/**
+ * As many gates as one read asks after, which the server's check
+ * allows. Gates past the cap are left out of the read, so they stay
+ * Open until a later read asks after them
+ */
+export const GATE_READ_LIMIT = 50;
 
 /**
  * Dungeon runs as the browser sees them. Every one of these is a thin
@@ -54,13 +63,14 @@ function toGate(ref: DungeonRef): DungeonGate {
 
 /**
  * Open a run at an entrance with a party, which stays locked until the
- * run ends. Resolves the run, `'cleared'`, `'busy'` or `'locked'`
+ * run ends. Resolves the run, `'cleared'`, `'busy'`, `'barred'` (the
+ * kind's lock check refuses the player) or `'locked'` (a catch is busy)
  */
 export async function openDungeonRun(
   ref: DungeonRef,
   party: string[],
   partner?: number,
-): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy'> {
+): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 'barred'> {
   return openRunOnServer(await getIdToken(), toGate(ref), party, partner ?? null);
 }
 
@@ -69,7 +79,7 @@ async function openRunOnServer(
   ref: DungeonGate,
   party: string[],
   partner: number | null,
-): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy'> {
+): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 'barred'> {
   'use server';
   check(TOKEN, token);
   check(DUNGEON_GATE, ref);
@@ -93,6 +103,23 @@ async function readRunOnServer(token: string, ref: DungeonGate): Promise<Dungeon
   return readOnServer(await requireReader(token), ref, Date.now());
 }
 readOnly(readRunOnServer);
+
+/**
+ * How the player stands with the gates of a board, by entrance key:
+ * cleared in the current window, or locked by its kind, with the shared
+ * window the server read them in. A gate left out of the answer is open
+ */
+export async function readDungeonGates(keys: string[]): Promise<GateRead> {
+  return readGatesOnServer(await getIdToken(), keys.slice(0, GATE_READ_LIMIT));
+}
+
+async function readGatesOnServer(token: string, keys: string[]): Promise<GateRead> {
+  'use server';
+  check(TOKEN, token);
+  check(ID_BATCH, keys);
+  return gatesOnServer(await requireReader(token), keys, Date.now());
+}
+readOnly(readGatesOnServer);
 
 /** Climb one floor, once the stairs' guard is beaten */
 export async function advanceDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'> {

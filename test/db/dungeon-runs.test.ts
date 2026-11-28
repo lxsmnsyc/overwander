@@ -15,6 +15,7 @@ import {
 } from '../../src/model/dungeon-record';
 import { readRefusal } from '../../src/model/refusal';
 import { WORLD_GENERATION } from '../../src/overworld/current';
+import { Depth } from '../../src/overworld/depth';
 import { Generation } from '../../src/overworld/world';
 import { ladderFloor } from '../../src/overworld/dungeon/floor';
 import { registerRunFloor } from '../../src/overworld/dungeon/run-floor';
@@ -82,7 +83,7 @@ function drawFloor(run: DungeonRunRecord): ReturnType<typeof ladderFloor> {
 }
 
 function createRef(cell: number, kind = DungeonKind.Hideout): DungeonGate {
-  return { kind, key: getDungeonKey(WORLD_GENERATION, kind, 4, -2, cell), cell };
+  return { kind, key: getDungeonKey(WORLD_GENERATION, kind, Depth.Surface, 4, -2, cell), cell };
 }
 
 async function plant(
@@ -263,7 +264,10 @@ describe('opening a run', () => {
     const forged: DungeonGate[] = [
       { ...ref, cell: 2 },
       { ...ref, kind: DungeonKind.Lair },
-      { ...ref, key: getDungeonKey(OTHER_GENERATION, DungeonKind.Hideout, 4, -2, 1) },
+      {
+        ...ref,
+        key: getDungeonKey(OTHER_GENERATION, DungeonKind.Hideout, Depth.Surface, 4, -2, 1),
+      },
       { ...ref, key: 'nonsense' },
     ];
 

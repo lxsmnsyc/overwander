@@ -171,6 +171,14 @@ const enum Landmark {
    * item cache rolls after the Alpha's, underground as well as above
    */
   TeraRaid = 25,
+  /**
+   * A dungeon's gate, for a kind with no landmark of its own to stand
+   * on. Never rolled: `src/overworld/dungeon/entrances.ts` places one
+   * after the rolled landmarks and the scenery, and only for a kind
+   * that has registered where its gates go. It is drawn as the shared
+   * gate model, so it has no picture on the sheet
+   */
+  DungeonGate = 26,
 }
 
 export { Landmark };

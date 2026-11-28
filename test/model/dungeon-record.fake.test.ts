@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Depth } from '../../src/overworld/depth';
 import {
   DUNGEON_WINDOW,
   DungeonKind,
@@ -20,7 +21,7 @@ import { corridorFixture } from '../dungeon/fixture-floors';
 const START = Date.UTC(2026, 10, 28, 13);
 const REF: DungeonRef = {
   kind: DungeonKind.Hideout,
-  key: getDungeonKey(1, DungeonKind.Hideout, 0, 0, 5),
+  key: getDungeonKey(1, DungeonKind.Hideout, Depth.Surface, 0, 0, 5),
   cell: 5,
   windowAt: 0,
 };

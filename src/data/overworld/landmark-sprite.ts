@@ -1,3 +1,4 @@
+import type { GateStyle } from '../../canvas/gate/registry';
 import type Landmark from './landmark';
 import { LANDMARK_ART, type LandmarkArt } from './landmark';
 
@@ -23,6 +24,11 @@ function artOf(kind: Landmark): LandmarkArt {
  * it in and on the layer they are standing on. Null for a landmark
  * that is drawn some other way.
  *
+ * `gate` is the gate style the dungeon on this cell registered, from
+ * `getEntranceStyle` in `src/overworld/dungeon/entrances.ts`. A cell
+ * with one is drawn as the gate model, so it has no picture, and a
+ * `DungeonGate` never has one at all.
+ *
  * It used to read the biome and the cell as well, for the mouths a
  * lair was drawn with in cold or wet country and the two a shadow one
  * alternated between. A lair is one statue now, so neither is asked
@@ -31,7 +37,11 @@ export default function landmarkPicture(
   kind: Landmark,
   taken = false,
   underground = false,
+  gate: GateStyle | null = null,
 ): string | null {
+  if (gate != null) {
+    return null;
+  }
   if (taken) {
     const gone = artOf(kind).taken;
 

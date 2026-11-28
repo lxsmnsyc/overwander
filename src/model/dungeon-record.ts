@@ -3,6 +3,7 @@
 // number) considers unnecessary
 // oxlint-disable typescript/no-unnecessary-type-assertion
 import type { ItemStack } from '../data/overworld/item-pool';
+import { Depth } from '../overworld/depth';
 import type { Generation } from '../overworld/world';
 import { asNumber, asRecord, asString, asStringArray } from './normalize';
 
@@ -44,7 +45,7 @@ export const DUNGEON_KINDS: readonly DungeonKind[] = [
 /** Which dungeon a player stands at. `key` is stable for one entrance */
 export interface DungeonRef {
   kind: DungeonKind;
-  /** `${generation}:${kind}:${chunkX},${chunkY}:${cell}`, from `getDungeonKey` */
+  /** `${generation}:${kind}:${depth}:${chunkX},${chunkY}:${cell}`, from `getDungeonKey` */
   key: string;
   /** The entrance's cell in its chunk */
   cell: number;
@@ -119,28 +120,33 @@ export const RUN_IDLE_LIMIT = 60 * 60 * 1000;
 /** The most pokemon a run locks */
 export const RUN_PARTY_LIMIT = 6;
 
-/** The stable key of one entrance */
+/**
+ * The stable key of one entrance. The layer is part of it, since a
+ * surface chunk and the cave under it share their coordinates and cells
+ */
 export function getDungeonKey(
   generation: Generation,
   kind: DungeonKind,
+  depth: Depth,
   chunkX: number,
   chunkY: number,
   cell: number,
 ): string {
-  return `${generation}:${kind}:${chunkX},${chunkY}:${cell}`;
+  return `${generation}:${kind}:${depth}:${chunkX},${chunkY}:${cell}`;
 }
 
 /** The parts of a dungeon key, or null for a string that is not one */
 export function readDungeonKey(key: string): {
   generation: Generation;
   kind: DungeonKind;
+  depth: Depth;
   chunkX: number;
   chunkY: number;
   cell: number;
 } | null {
-  const match = /^(\d+):(\d+):(-?\d+),(-?\d+):(\d+)$/.exec(key);
+  const match = /^(\d+):(\d+):(\d+):(-?\d+),(-?\d+):(\d+)$/.exec(key);
 
-  if (match == null) {
+  if (match == null || (match[3] !== `${Depth.Surface}` && match[3] !== `${Depth.Cave}`)) {
     return null;
   }
 
@@ -149,11 +155,19 @@ export function readDungeonKey(key: string): {
   const parts = {
     generation: Number(match[1]) as Generation,
     kind: Number(match[2]) as DungeonKind,
-    chunkX: Number(match[3]),
-    chunkY: Number(match[4]),
-    cell: Number(match[5]),
+    depth: Number(match[3]) as Depth,
+    chunkX: Number(match[4]),
+    chunkY: Number(match[5]),
+    cell: Number(match[6]),
   };
-  const again = getDungeonKey(parts.generation, parts.kind, parts.chunkX, parts.chunkY, parts.cell);
+  const again = getDungeonKey(
+    parts.generation,
+    parts.kind,
+    parts.depth,
+    parts.chunkX,
+    parts.chunkY,
+    parts.cell,
+  );
 
   return again === key ? parts : null;
 }

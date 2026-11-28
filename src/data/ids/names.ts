@@ -6716,6 +6716,7 @@ export const LANDMARK_IDS = {
   AlphaRaid: Landmark.AlphaRaid,
   NobleArena: Landmark.NobleArena,
   TeraRaid: Landmark.TeraRaid,
+  DungeonGate: Landmark.DungeonGate,
 } as const satisfies Record<string, Landmark>;
 
 export const PHENOMENON_IDS = {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Depth } from '../../src/overworld/depth';
 import {
   DUNGEON_WINDOW,
   DungeonKind,
@@ -16,7 +17,7 @@ import {
 
 const NOW = Date.UTC(2026, 10, 28, 13, 30);
 const WINDOW = getDungeonWindow(DungeonKind.Hideout, NOW);
-const KEY = getDungeonKey(1, DungeonKind.Hideout, -3, 7, 40);
+const KEY = getDungeonKey(1, DungeonKind.Hideout, Depth.Surface, -3, 7, 40);
 
 function createRun(fields: Partial<DungeonRunRecord> = {}): DungeonRunRecord {
   const ref = fields.ref ?? { kind: DungeonKind.Hideout, key: KEY, cell: 40, windowAt: WINDOW };
@@ -37,11 +38,12 @@ function createRun(fields: Partial<DungeonRunRecord> = {}): DungeonRunRecord {
 }
 
 describe('the dungeon key', () => {
-  it('reads generation, kind, chunk and cell', () => {
-    expect(KEY).toBe('1:1:-3,7:40');
+  it('reads generation, kind, layer, chunk and cell', () => {
+    expect(KEY).toBe('1:1:0:-3,7:40');
     expect(readDungeonKey(KEY)).toEqual({
       generation: 1,
       kind: DungeonKind.Hideout,
+      depth: Depth.Surface,
       chunkX: -3,
       chunkY: 7,
       cell: 40,
@@ -49,11 +51,22 @@ describe('the dungeon key', () => {
   });
 
   it('refuses a string that names an entrance two ways or none', () => {
-    expect(readDungeonKey('1:1:03,7:40')).toBeNull();
-    expect(readDungeonKey('1:1:-0,7:40')).toBeNull();
-    expect(readDungeonKey('1:1:3,7')).toBeNull();
-    expect(readDungeonKey('1:1:3,7:40:x')).toBeNull();
+    expect(readDungeonKey('1:1:0:03,7:40')).toBeNull();
+    expect(readDungeonKey('1:1:0:-0,7:40')).toBeNull();
+    expect(readDungeonKey('1:1:0:3,7')).toBeNull();
+    expect(readDungeonKey('1:1:0:3,7:40:x')).toBeNull();
     expect(readDungeonKey('')).toBeNull();
+    // A key without its layer, or with one the world does not have
+    expect(readDungeonKey('1:1:3,7:40')).toBeNull();
+    expect(readDungeonKey('1:1:2:3,7:40')).toBeNull();
+    expect(readDungeonKey('1:1:00:3,7:40')).toBeNull();
+  });
+
+  it('keys a cave entrance apart from the surface one on the same cell', () => {
+    const cave = getDungeonKey(1, DungeonKind.Hideout, Depth.Cave, -3, 7, 40);
+
+    expect(cave).not.toBe(KEY);
+    expect(readDungeonKey(cave)?.depth).toBe(Depth.Cave);
   });
 
   it('seeds floors by entrance and window', () => {

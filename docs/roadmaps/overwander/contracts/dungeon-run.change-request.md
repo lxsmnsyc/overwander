@@ -43,3 +43,55 @@ getRunFloor(run): Floor   // a cache over drawRunFloor, dropped when getRunFloor
 
 - `test/db/dungeon-runs.test.ts`: `registerRunFloor(DungeonKind.Hideout, drawFloor)` and `registerDungeonStash(DungeonKind.Hideout, ...)` in place of `registerDungeonFloors`.
 - `src/game/dungeon/store.ts` draws through `drawRunFloor`.
+
+# Change request: dungeon-run v4 to v5
+
+- From node: dungeon-entrances
+- Status: open
+
+## Problem
+
+The Entrances section has `dungeonAt(chunk, cell)` and `registerDungeonEntrance(kind, resolve)` only. That covers a kind standing on a landmark the world already lays (`EliteFour`, `Champion`, `FrontierBrain`, `TeamRocket`, a lair). It gives a kind with no landmark of its own (the Endless Stair, the Companion Trail, a lair's dungeon beside the lair) no way to say where its `DungeonGate` goes. Three smaller gaps:
+
+- `dungeonAt` is pure from the chunk, but `DungeonRef.windowAt` is a clock value the behaviour section says dungeon-entrances fills for the browser.
+- The behaviour section asks dungeon-entrances to let the server check that an entrance stands at a key's cell. The server needs one call for that.
+- The board needs the gate style of the dungeon on a cell, and the gate registry is keyed by `GateStyle`, not by `DungeonKind`.
+- The key `${generation}:${kind}:${chunkX},${chunkY}:${cell}` has no layer. A surface chunk and the cave under it share coordinates and cells, so a surface entrance and a cave entrance on the same cell would be one dungeon.
+
+## Proposed change
+
+```ts
+// src/model/dungeon-record.ts
+DungeonRef.key: `${generation}:${kind}:${depth}:${chunkX},${chunkY}:${cell}`
+getDungeonKey(generation, kind, depth, chunkX, chunkY, cell): string
+readDungeonKey(key): { generation; kind; depth; chunkX; chunkY; cell } | null  // depth is 0 or 1, else null
+
+// src/overworld/dungeon/entrances.ts (pure, shared by browser and server)
+dungeonAt(chunk: Chunk, cell: number, now?: number): DungeonRef | null  // windowAt = getDungeonWindow(kind, now), 0 without now
+registerDungeonEntrance(kind: DungeonKind, resolve: EntranceResolver): void       // throws when registered twice, or after the first chunk is read
+
+export interface GateSite { label: string; anchor?: number; chance?: number }
+export type GatePlan = (chunk: Chunk, landmarks: ReadonlyMap<number, Landmark>) => GateSite[];
+registerDungeonGate(kind: DungeonKind, plan: GatePlan): void   // placed only while the kind also has a resolver; throws after the first chunk is read
+resetDungeonEntrances(): void                                    // tests only: forgets every registration and opens the registries again
+createEntranceRef(chunk, cell, kind): DungeonRef                 // the key a resolver answers, on the chunk's own layer, windowAt 0
+registerEntranceStyle(kind: DungeonKind, style: GateStyle): void
+getEntranceStyle(chunk, cell): GateStyle | null                  // for the board's `gates` map
+findDungeonEntrance(world: World, gate: DungeonGate): DungeonRef | null  // for openDungeonRun, on the layer the key names
+GATE_SHADE = 4; getGateShade(cell): number[]                     // the cells the emblem hangs over
+```
+
+- A gate is placed after the rolled landmarks and the scenery, by `Chunk.getLandmarkCells`, and joins that map as `Landmark.DungeonGate`. Its draws are `world.draws(`${chunk.seed}dungeon-gates:${kind}:${label}:${anchor}`)` (rolls `gate-kind`, then `gate-cell`), one stream per kind and site, so a kind added later never moves another kind's gates on the first generation.
+- Registration is closed by the first placement, which is the first chunk read: a chunk keeps its landmarks once read, so a late kind would leave the chunks read before it without its gates. Every kind registers when its module loads, before any chunk is read.
+- A `GatePlan` reads the `landmarks` it is handed and never `chunk.getLandmarkCells()` or `chunk.getLandmarkArea()`: it runs while those are built, so asking for them recurses.
+- With an anchor, the gate stands two steps from it, just outside its ring. Without one, anywhere free in the chunk. It needs dry, flat ground off every landmark's ring and the scenery's, a walkable cell south of it, and its 4 cells north (in the chunk) empty.
+- The key carries the layer, so `findDungeonEntrance` reads the chunk on the layer the key names, whichever layer the world it is handed is.
+
+## Contract tests
+
+`test/overworld/dungeon/entrances.test.ts`.
+
+## Callers changed
+
+- `getDungeonKey` callers: `test/model/dungeon-record.test.ts`, `test/model/dungeon-record.fake.test.ts`, `test/db/dungeon-runs.test.ts`, and the literal keys in `test/game/dungeon/store.test.ts` and `test/game/dungeon/entrance.test.ts`. `checkRef` in `src/server/dungeons.ts` reads the parts by name and needs no change. `test/dungeon/fake-runs.ts` never builds or reads a key, so it needs no change either. No run rows exist yet, so there is no migration.
+- `openDungeonRun` calling `findDungeonEntrance` is assigned to another node.

@@ -67,7 +67,7 @@ const {
   puzzleFixture,
 } = await import('./floors');
 
-const REF: DungeonRef = { kind: DungeonKind.Hideout, key: '1:1:0,0:5', cell: 5, windowAt: 0 };
+const REF: DungeonRef = { kind: DungeonKind.Hideout, key: '1:1:0:0,0:5', cell: 5, windowAt: 0 };
 
 type Store = ReturnType<typeof createDungeonStore>;
 

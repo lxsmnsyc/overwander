@@ -85,12 +85,16 @@ export interface DungeonStore {
   busy: Store<boolean>;
   /** Stand on the entry of the run's current floor */
   enter: (run: DungeonRunRecord) => void;
-  /** Open a run at an entrance; resolves null once inside, or the server's refusal */
+  /**
+   * Open a run at an entrance; resolves null once inside, the server's
+   * refusal, or `'failed'` when the call itself failed (already passed
+   * on as a `failed` notice)
+   */
   open: (
     ref: DungeonRef,
     party: string[],
     partner?: number,
-  ) => Promise<'cleared' | 'locked' | 'busy' | null>;
+  ) => Promise<'cleared' | 'locked' | 'busy' | 'failed' | null>;
   /** After a reload: read the run again and stand on its floor's entry. Resolves whether one is live */
   resume: (ref: DungeonRef) => Promise<boolean>;
   /** One step, or a turn toward a cell that cannot be walked */
@@ -314,11 +318,12 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     ref: DungeonRef,
     party: string[],
     partner?: number,
-  ): Promise<'cleared' | 'locked' | 'busy' | null> {
+  ): Promise<'cleared' | 'locked' | 'busy' | 'failed' | null> {
     const answer = await hold(async () => openDungeonRun(ref, party, partner));
 
+    // The call failed and `hold` said so; the player is still outside
     if (answer == null) {
-      return null;
+      return 'failed';
     }
     if (typeof answer === 'string') {
       return answer;

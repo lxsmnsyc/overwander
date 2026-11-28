@@ -1,0 +1,93 @@
+import { localePhrases } from '../../../data/yaml';
+import { DungeonKind } from '../../../model/dungeon-record';
+import type { FloorFoe } from '../../../overworld/dungeon/floor';
+
+/**
+ * The words the dungeon board says, in the active locale, from
+ * `src/data/text/<locale>/dungeon.yaml`. English writes every line; a
+ * locale that leaves one out reads it in English
+ */
+
+const KEYS = [
+  'kind_hideout',
+  'kind_lair',
+  'kind_league',
+  'kind_frontier',
+  'kind_stair',
+  'kind_trail',
+  'kind_summit',
+  'hud_floor',
+  'hud_foes',
+  'hud_clear',
+  'hud_party',
+  'hud_level',
+  'hud_out',
+  'hud_leave',
+  'hud_waiting',
+  'entry_open',
+  'entry_resume',
+  'entry_cleared',
+  'entry_locked',
+  'entry_busy',
+  'entry_choose',
+  'entry_go_in',
+  'foe_room',
+  'foe_guard',
+  'foe_boss',
+  'foe_horde',
+  'engage_spotted',
+  'engage_faced',
+  'engage_fight',
+  'stairs_title',
+  'stairs_guarded',
+  'stairs_ok',
+  'stash_taken',
+  'refused',
+  'result_cleared',
+  'result_failed',
+  'result_left',
+  'result_floor',
+  'result_gold',
+  'result_found',
+  'result_nothing',
+  'result_done',
+  'leave_title',
+  'leave_prompt',
+  'leave_confirm',
+] as const;
+
+export type DungeonLine = (typeof KEYS)[number];
+
+export const sayDungeon = localePhrases<DungeonLine>(
+  import.meta.glob('../../../data/text/*/dungeon.yaml', { eager: true, import: 'default' }),
+  'text/<locale>/dungeon.yaml',
+  KEYS,
+);
+
+const KIND_LINES: Record<DungeonKind, DungeonLine> = {
+  [DungeonKind.Hideout]: 'kind_hideout',
+  [DungeonKind.Lair]: 'kind_lair',
+  [DungeonKind.EliteFour]: 'kind_league',
+  [DungeonKind.VictoryRoad]: 'kind_league',
+  [DungeonKind.Frontier]: 'kind_frontier',
+  [DungeonKind.EndlessStair]: 'kind_stair',
+  [DungeonKind.CompanionTrail]: 'kind_trail',
+  [DungeonKind.Summit]: 'kind_summit',
+};
+
+/** What a dungeon of this kind is called */
+export function nameDungeonKind(kind: DungeonKind): string {
+  return sayDungeon(KIND_LINES[kind]);
+}
+
+const FOE_LINES: Record<FloorFoe['tier'], DungeonLine> = {
+  room: 'foe_room',
+  guard: 'foe_guard',
+  boss: 'foe_boss',
+  horde: 'foe_horde',
+};
+
+/** What a foe is called on the floor, by the part it plays */
+export function nameFoe(foe: FloorFoe): string {
+  return sayDungeon(FOE_LINES[foe.tier]);
+}

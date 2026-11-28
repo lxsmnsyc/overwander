@@ -10,6 +10,8 @@ import settings from '../app/settings';
 import { m } from '../../i18n/paraglide/messages.js';
 
 export type {
+  CellPlacer,
+  CellPlacing,
   CellSpot,
   RiddenCoat,
   SpawnCoat,

@@ -322,6 +322,34 @@ export interface ChunkCanvasProps {
    */
   coats: Map<number, string>;
   /**
+   * Which way somebody standing on a cell faces, as an index of
+   * `SPRITE_DIRECTIONS` in the world, in place of watching the player.
+   * A dungeon's foes face down the corridors they guard
+   */
+  facings?: Map<number, number>;
+  /**
+   * Leave the call-out off the cell under somebody standing there. A
+   * dungeon's foes are all fights, and its floor says so in its own HUD
+   */
+  quietPeople?: boolean;
+  /**
+   * Leave off the board's own furniture: the compass marks, the ring
+   * round the player's cell, and the haze at the rim. A dungeon floor
+   * is a room rather than a country to look out over
+   */
+  plainBoard?: boolean;
+  /**
+   * How much light reaches everywhere underground, from 0 (the cave's
+   * own black) to 1. A dungeon floor is dim past its lamp, not unseen
+   */
+  caveAmbient?: number;
+  /**
+   * How many cells round the player a screen wider than a phone frames,
+   * in place of the board's own live circle. A dungeon floor frames
+   * itself close; it is this board's own and no other board's
+   */
+  framing?: number;
+  /**
    * What each plant is bearing this window, by cell: a patch's berry
    * or a tree's apricorn. A landmark says the plant is there; this
    * says what is on it, which is what decides the drawing
@@ -447,7 +475,7 @@ export interface ChunkCanvasProps {
    * a cell — a reward, a remark — in the page's own coordinates rather
    * than the board's
    */
-  onPlaced?: (spotOf: (cell: number) => CellSpot | null) => void;
+  onPlaced?: (spotOf: (cell: number) => CellSpot | null, placing?: CellPlacing) => void;
 }
 
 /**
@@ -460,6 +488,25 @@ export interface CellSpot {
   x: number;
   y: number;
   scale: number;
+}
+
+/** The board measured once, for a caller asking about many cells in one frame */
+export interface CellPlacer {
+  /** A cell's middle, in client pixels */
+  spotOf: (cell: number) => CellSpot;
+  /**
+   * A cell's ground quad on its own level, clockwise from the far left
+   * corner, in client pixels: flat on the cell however high it stands
+   */
+  quadOf: (cell: number) => CellSpot[];
+  /** How much light reaches a cell this frame, from 0 (unseen) to 1 (daylight) */
+  lightAt: (cell: number) => number;
+}
+
+/** What the board hands up besides `spotOf`, for a layer drawn over it */
+export interface CellPlacing {
+  /** Measure the board once and answer for this frame; null while there is nothing drawn */
+  measure: () => CellPlacer | null;
 }
 
 /**
@@ -1625,13 +1672,13 @@ export default function createChunkView(
 
     // The pointer reads the board the painter drew, so it names the
     // same screen first
-    setBoardScreen(bounds.width, bounds.height);
+    setBoardScreen(bounds.width, bounds.height, props.framing ?? null);
     // Through the picture rather than the element. They were the same
     // thing while the canvas was the board; now the canvas is the page
     // and the picture is as much of it as the board's proportions
     // allow, so a press has to be put back through the same fitting
     // the painter drew it with
-    const frame = fitPicture(bounds.width, bounds.height);
+    const frame = fitPicture(bounds.width, bounds.height, props.framing ?? null);
 
     if (frame.width === 0 || frame.height === 0) {
       return null;
@@ -1652,9 +1699,9 @@ export default function createChunkView(
 
     const bounds = element.getBoundingClientRect();
 
-    setBoardScreen(bounds.width, bounds.height);
+    setBoardScreen(bounds.width, bounds.height, props.framing ?? null);
 
-    const frame = fitPicture(bounds.width, bounds.height);
+    const frame = fitPicture(bounds.width, bounds.height, props.framing ?? null);
 
     if (frame.width === 0 || frame.height === 0) {
       return null;
@@ -1668,9 +1715,6 @@ export default function createChunkView(
     };
   };
 
-  // Handed up once, since it reads the canvas and the yaw as it is
-  // called rather than closing over either
-  props.onPlaced?.(spotOf);
 
   const cellAt = (event: { clientX: number; clientY: number }): BoardCell | null => {
     const at = fractionAt(event);
@@ -1818,6 +1862,75 @@ export default function createChunkView(
    * reaches everywhere, and every lamp standing on it
    */
   const lighting: Lighting = { ambient: DAYLIGHT, sources: [] };
+
+  /** Overwritten by every reading of the light for a layer over the board */
+  const overLight: Colour = [1, 1, 1, 1];
+
+  /**
+   * How much light reaches a cell this frame. With no scene the dark
+   * underground is the cave's veil, black past the lamps, whatever
+   * reaches everywhere in a scene
+   */
+  const lightAt = (cell: number): number => {
+    if (!isLit(lighting)) {
+      return 1;
+    }
+
+    const square = shifted(boardCellOf(cell));
+    const veiled = staged == null && props.underground && props.lit !== true;
+    const reading = litAt(
+      veiled ? { ambient: CAVE_LIGHT, sources: lighting.sources } : lighting,
+      square.x + 0.5,
+      square.y + 0.5,
+    );
+
+    // A scene lights its ground in plain light, which a painter's colours
+    // are not: bent onto the page's curve, as the sprites are, so a mark
+    // is as lit as the ground under it
+    const seen = veiled ? reading : encoded(reading, overLight);
+
+    return Math.max(seen[0], seen[1], seen[2]);
+  };
+
+  /** The board measured once, for a layer over it asking about many cells in a frame */
+  const measure = (): CellPlacer | null => {
+    const bounds = canvas.getBoundingClientRect();
+
+    setBoardScreen(bounds.width, bounds.height, props.framing ?? null);
+
+    const frame = fitPicture(bounds.width, bounds.height, props.framing ?? null);
+
+    if (frame.width === 0 || frame.height === 0) {
+      return null;
+    }
+
+    const toClient = (point: ProjectedPoint): CellSpot => ({
+      x: bounds.left + frame.x + point.x * frame.width,
+      y: bounds.top + frame.y + point.y * frame.height,
+      scale: point.scale,
+    });
+
+    return {
+      spotOf: (cell) => toClient(groundPoint(cell)),
+      quadOf: (cell) => {
+        const square = boardCellOf(cell);
+        // On the cell's own level, the way `groundPoint` stands things on it
+        const lift =
+          boardView().mode === '2d' ? 0 : props.ground.level(square.x, square.y) * TERRACE_LIFT;
+        const corners: CellSpot[] = [];
+
+        for (const corner of projectBoardCellQuad(shifted(square), yaw(), lift)) {
+          corners.push(toClient(corner));
+        }
+        return corners;
+      },
+      lightAt,
+    };
+  };
+
+  // Handed up once, since it reads the canvas and the yaw as it is
+  // called rather than closing over either
+  props.onPlaced?.(spotOf, { measure });
   /**
    * The ambient in hand, and what it is on its way from and to. A
    * sky turning over swaps its light as slowly as it swaps its rain,
@@ -1890,11 +2003,25 @@ export default function createChunkView(
    * as much as to the ground, and a picture lit cell by cell leaves
    * everything that is not a cell standing at noon
    */
+  /** The light a dim cave lets reach everywhere, kept rather than made every frame */
+  const caveDim: Colour = [0, 0, 0, 1];
+
   const ambientLight = (now: number): Colour => {
     let wanted = DAYLIGHT;
 
     if (props.underground) {
-      wanted = props.lit === true ? DAYLIGHT : CAVE_LIGHT;
+      const dim = props.caveAmbient ?? 0;
+
+      if (props.lit === true) {
+        wanted = DAYLIGHT;
+      } else if (dim > 0) {
+        caveDim[0] = dim;
+        caveDim[1] = dim;
+        caveDim[2] = dim;
+        wanted = caveDim;
+      } else {
+        wanted = CAVE_LIGHT;
+      }
     } else if (props.weather === Weather.DarkDay) {
       wanted = DARK_DAY_LIGHT;
     }
@@ -2168,11 +2295,11 @@ export default function createChunkView(
     // single point is put through it: a screen taller than it is
     // wide is drawn flat, and so is any screen when the player asked
     setBoardFlat(settings().flatBoard);
-    setBoardScreen(screen.width, screen.height);
+    setBoardScreen(screen.width, screen.height, props.framing ?? null);
     // Nothing stands above a flat board, so there is nothing for the
     // camera to climb there either
     setBoardStand(boardView().mode === '2d' ? 0 : underfoot.at);
-    placed = fitPicture(screen.width, screen.height);
+    placed = fitPicture(screen.width, screen.height, props.framing ?? null);
     magnify = placed.width / pictureWidth();
 
     /**
@@ -2191,7 +2318,7 @@ export default function createChunkView(
     // it: what is ruled on the ground lands on the ground
     show?.look(yaw(), screen, placed, ratio, camera());
 
-    const hazy = settings().boardEdge === 'haze';
+    const hazy = settings().boardEdge === 'haze' && props.plainBoard !== true;
 
     /**
      * The light this frame is drawn under: what reaches everywhere,
@@ -2668,7 +2795,7 @@ export default function createChunkView(
      * ruled while the player has grid lines on
      */
     const gridLines = settings().gridLines;
-    const chunkLines = settings().chunkLines;
+    const chunkLines = settings().chunkLines && props.plainBoard !== true;
 
     /**
      * The edges of this cell that are a chunk's edge: its far side
@@ -3066,7 +3193,7 @@ export default function createChunkView(
       // colour of what walking up to them does, which the coat they
       // are drawn in does not tell anybody
       if (drawnAsPerson(index)) {
-        if (landmark != null) {
+        if (landmark != null && props.quietPeople !== true) {
           callOut(outline, landmarkCallOut(landmark));
         }
         continue;
@@ -3376,7 +3503,7 @@ export default function createChunkView(
       }
     }
 
-    const reach = reachOutline();
+    const reach = props.plainBoard === true ? null : reachOutline();
 
     if (reach != null) {
       marks?.depth(floorOf(midCell, liftOf(midCell), RING_SPREAD));
@@ -3832,14 +3959,15 @@ export default function createChunkView(
         person.facing =
           SPRITE_DIRECTIONS[
             facingFrom(
-              SPRITE_DIRECTIONS.indexOf(
-                facingToward(
-                  index % BOARD_CELLS,
-                  Math.floor(index / BOARD_CELLS),
-                  BOARD_CENTER,
-                  BOARD_CENTER,
+              props.facings?.get(index) ??
+                SPRITE_DIRECTIONS.indexOf(
+                  facingToward(
+                    index % BOARD_CELLS,
+                    Math.floor(index / BOARD_CELLS),
+                    BOARD_CENTER,
+                    BOARD_CENTER,
+                  ),
                 ),
-              ),
               yaw(),
             )
           ];
@@ -4249,7 +4377,7 @@ export default function createChunkView(
      */
     const hub = at(projectAir({ u: 0.5, v: 0.5 }, boardStand(), yaw()));
 
-    for (const mark of compassMarks(yaw())) {
+    for (const mark of props.plainBoard === true ? [] : compassMarks(yaw())) {
       const spot = at(mark);
       // Which way is out, measured on the screen rather than on the
       // ground: the picture is taller than it is wide in the

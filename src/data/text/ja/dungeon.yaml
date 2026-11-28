@@ -1,0 +1,54 @@
+# ダンジョンの フロアで ひょうじする ことば。 {name} の ぶぶんは ボードが いれる
+
+kind_hideout: アジト
+kind_lair: すみか
+kind_league: リーグタワー
+kind_frontier: バトルフロンティア
+kind_stair: はてしない かいだん
+kind_trail: なかまの こみち
+kind_summit: いただき
+
+hud_floor: '{floor}かい'
+hud_foes: 'のこりの あいて: {count}'
+hud_clear: 'フロア クリア'
+hud_party: つれている ポケモン
+hud_level: 'Lv{level}'
+hud_out: ひんし
+hud_leave: でる
+hud_waiting: サーバーの へんじを まっている
+
+entry_open: 'あたらしい ちょうせん。 ポケモンを {max}ひきまで つれていける。 おわるまで ほかでは つかえず、 かいふくは じぶんの どうぐだけ。'
+entry_resume: 'まだ {floor}かいで ちょうせんの とちゅうだ。'
+entry_cleared: 'この じかんたいは クリアずみ。 ゲートは {when} また ひらく。'
+entry_locked: 'その なかに バトルか レイドか ほかの ちょうせんに でている ポケモンが いる。 えらびなおそう。'
+entry_busy: 'この ゲートでは もう ちょうせんが はじまっている。 すこし まってから ためそう。'
+entry_choose: ポケモンを えらぶ
+entry_go_in: なかに もどる
+
+foe_room: トレーナー
+foe_guard: かいだんの ばんにん
+foe_boss: ボス
+foe_horde: やせいの むれ
+engage_spotted: 'みつかった! うければ バトルが はじまる。'
+engage_faced: 'あいては しょうぶする きだ。'
+engage_fight: たたかう
+
+stairs_title: かいだん
+stairs_guarded: 'ばんにんが かいだんの まえに たっている。 さきに たおそう。'
+stairs_ok: フロアに もどる
+
+stash_taken: 'この かくしばしょは この じかんたい もう からっぽだ。'
+refused: 'サーバーが その うごきを みとめなかった。'
+
+result_cleared: クリア
+result_failed: ちょうせん しっぱい
+result_left: ちょうせんを やめた
+result_floor: '{floor}かいまで すすんだ。'
+result_gold: 'かせいだ おかね: {gold}'
+result_found: 'とちゅうで みつけた もの:'
+result_nothing: 'とちゅうで みつけた ものは ない。'
+result_done: せかいに もどる
+
+leave_title: ちょうせんを やめる?
+leave_prompt: 'ポケモンは じゆうに なり、 この じかんたいは ゲートも ひらいた まま。 つぎは 1かいから はじまる。'
+leave_confirm: ちょうせんを やめる

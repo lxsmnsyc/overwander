@@ -1,0 +1,215 @@
+import { For, Show } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import type { DungeonEntry } from '../../../game/dungeon/entry';
+import {
+  DUNGEON_WINDOW,
+  type DungeonRunRecord,
+  RUN_PARTY_LIMIT,
+  getSharedWindow,
+} from '../../../model/dungeon-record';
+import type { FloorFoe } from '../../../overworld/dungeon/floor';
+import { formatNumber, formatRelative } from '../../../i18n/format';
+import { describeItem } from '../../details';
+import { defineForm } from '../../forms/form';
+import ItemSprite from '../../items/ItemSprite';
+import { Button, DialogActions, LIST_PAGE, Note, Status, createPager } from '../../styled';
+import type { DungeonTally } from './run';
+import { nameDungeonKind, nameFoe, sayDungeon } from './words';
+
+/**
+ * The dungeon's questions, each an action form: the entrance, a foe's
+ * challenge, the guarded stairs, the run's result and leaving it. Each
+ * draws its own lines and dock; whoever opens it awaits the answer
+ */
+
+/** Why the last open was refused, said over the entrance when it opens again */
+export type EntryNotice = 'locked' | 'busy' | null;
+
+export interface EntryInput {
+  entry: DungeonEntry;
+  notice: EntryNotice;
+  /** The clock the window is read against */
+  now: number;
+}
+
+/** What the entrance is asked for: a fresh run, or back into the open one */
+export type EntryAnswer = 'open' | 'resume';
+
+/** When a cleared gate opens again: the turn of the window the clear counted in */
+export function findReopening(entry: DungeonEntry, now: number): number {
+  const window = entry.run?.ref.windowAt ?? getSharedWindow(now);
+
+  return window + DUNGEON_WINDOW;
+}
+
+/** The line the entrance says for its state */
+export function describeEntry(input: EntryInput): string {
+  const { entry } = input;
+
+  if (entry.state === 'resume') {
+    return sayDungeon('entry_resume', { floor: (entry.run?.floor ?? 0) + 1 });
+  }
+  if (entry.state === 'cleared') {
+    return sayDungeon('entry_cleared', {
+      when: formatRelative(findReopening(entry, input.now), input.now),
+    });
+  }
+  return sayDungeon('entry_open', { max: RUN_PARTY_LIMIT });
+}
+
+export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
+  title: (input) => nameDungeonKind(input.entry.ref.kind),
+  prompt: (input) => describeEntry(input),
+  view: (props) => (
+    <>
+      <Status
+        tone="alert"
+        message={
+          props.input.notice == null
+            ? null
+            : sayDungeon(props.input.notice === 'locked' ? 'entry_locked' : 'entry_busy')
+        }
+      />
+      <DialogActions>
+        <Show when={props.input.entry.state === 'resume'}>
+          <Button
+            tone="primary"
+            onClick={() => {
+              props.submit('resume');
+            }}
+          >
+            {sayDungeon('entry_go_in')}
+          </Button>
+        </Show>
+        <Show when={props.input.entry.state === 'open'}>
+          <Button
+            tone="primary"
+            onClick={() => {
+              props.submit('open');
+            }}
+          >
+            {sayDungeon('entry_choose')}
+          </Button>
+        </Show>
+        <Button onClick={props.cancel}>{props.leave}</Button>
+      </DialogActions>
+    </>
+  ),
+});
+
+export interface EngageInput {
+  foe: FloorFoe;
+  /** Whether the foe saw the player, rather than being walked into or faced */
+  spotted: boolean;
+}
+
+export const DungeonEngageForm = defineForm<EngageInput, true>({
+  title: (input) => nameFoe(input.foe),
+  prompt: (input) => sayDungeon(input.spotted ? 'engage_spotted' : 'engage_faced'),
+  view: (props) => (
+    <DialogActions>
+      <Button
+        tone="primary"
+        onClick={() => {
+          props.submit(true);
+        }}
+      >
+        {sayDungeon('engage_fight')}
+      </Button>
+      <Button onClick={props.cancel}>{props.leave}</Button>
+    </DialogActions>
+  ),
+});
+
+/** The stairs, shut while their guard stands. One way out, back onto the floor */
+export const DungeonStairsForm = defineForm<null, never>({
+  title: () => sayDungeon('stairs_title'),
+  prompt: () => sayDungeon('stairs_guarded'),
+  view: (props) => (
+    <DialogActions>
+      <Button onClick={props.cancel}>{sayDungeon('stairs_ok')}</Button>
+    </DialogActions>
+  ),
+});
+
+export interface ResultInput {
+  run: DungeonRunRecord;
+  tally: DungeonTally;
+}
+
+/** The heading a closed run is given, by how it ended */
+export function nameResult(run: DungeonRunRecord): string {
+  if (run.status === 'cleared') {
+    return sayDungeon('result_cleared');
+  }
+  return sayDungeon(run.status === 'failed' ? 'result_failed' : 'result_left');
+}
+
+/** What the run paid, counted for this run only */
+export function readTally(input: ResultInput): DungeonTally {
+  return input.tally.run === input.run.id
+    ? input.tally
+    : { run: input.run.id, gold: 0, items: [], floor: input.run.floor };
+}
+
+export const DungeonResultForm = defineForm<ResultInput, never>({
+  title: (input) => nameResult(input.run),
+  prompt: (input) => sayDungeon('result_floor', { floor: readTally(input).floor + 1 }),
+  view: (props) => {
+    const tally = (): DungeonTally => readTally(props.input);
+    // A long run finds a lot, so the finds are paged like any list
+    const finds = createPager(() => tally().items, LIST_PAGE);
+
+    return (
+      <>
+        <Status
+          message={
+            tally().gold > 0
+              ? sayDungeon('result_gold', { gold: formatNumber(tally().gold) })
+              : null
+          }
+        />
+        <Show
+          when={tally().items.length > 0}
+          fallback={<Note>{sayDungeon('result_nothing')}</Note>}
+        >
+          <p class="m-0 text-sm font-bold">{sayDungeon('result_found')}</p>
+          <ul class="m-0 flex list-none flex-col gap-1 p-0">
+            <For each={finds.shown()}>
+              {(stack) => (
+                <li class="flex items-center gap-2 text-sm">
+                  <ItemSprite item={stack.item} size={24} label="" />
+                  <span>
+                    {describeItem(stack.item)} ×{stack.amount}
+                  </span>
+                </li>
+              )}
+            </For>
+          </ul>
+          {finds.controls()}
+        </Show>
+        <DialogActions>
+          <Button onClick={props.cancel}>{sayDungeon('result_done')}</Button>
+        </DialogActions>
+      </>
+    );
+  },
+});
+
+export const DungeonLeaveForm = defineForm<null, true>({
+  title: () => sayDungeon('leave_title'),
+  prompt: () => sayDungeon('leave_prompt'),
+  view: (props): JSX.Element => (
+    <DialogActions>
+      <Button
+        tone="danger"
+        onClick={() => {
+          props.submit(true);
+        }}
+      >
+        {sayDungeon('leave_confirm')}
+      </Button>
+      <Button onClick={props.cancel}>{props.leave}</Button>
+    </DialogActions>
+  ),
+});

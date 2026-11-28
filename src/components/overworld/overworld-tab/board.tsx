@@ -96,6 +96,9 @@ import {
 } from '../../../game/overworld/board-metrics';
 import playEffect, { Effect } from '../../app/sound';
 import describeFailure from '../../../i18n/refusals';
+import { dungeonAt } from '../../../overworld/dungeon/entrances';
+import DungeonLayer, { DUNGEON_FADE, openDungeonEntry } from '../dungeon';
+import { attachDungeonBoard, dungeonRun, dungeonTally, readCovered } from '../dungeon/run';
 
 /**
  * The overworld as the player walks it: the arrows or the bound keys
@@ -367,6 +370,8 @@ export default function OverworldBoard(props: {
 
   const acts = createBoardInteractions({
     user: () => untrack(auth.user),
+    // The clock fills the entrance's window for the browser's own use; the server sets its own
+    dungeonAt: (chunk, cell) => dungeonAt(chunk, cell, Date.now()),
     walk,
     windows: boardWindows,
     setEncounter: game.setEncounter,
@@ -427,7 +432,62 @@ export default function OverworldBoard(props: {
   };
   const eggOpen = (): Extract<Opened, { kind: Opening.Egg }> | null =>
     getOpened(opened(), Opening.Egg);
-  const engaged = acts.engaged;
+  const dungeonEntry = (): Extract<Opened, { kind: Opening.Dungeon }> | null =>
+    getOpened(opened(), Opening.Dungeon);
+
+  // A dungeon's entrance is a run of forms (the gate, the party, a
+  // refusal and back) rather than one dialog, so it is opened from here
+  // and the opening closed once they are answered
+  createEffect(dungeonEntry, (open) => {
+    if (open == null) {
+      return;
+    }
+    openDungeonEntry(open.entry, dungeonRun)
+      .catch((caught: unknown) => {
+        remark(describeFailure(caught), 'ember');
+      })
+      .finally(() => {
+        if (acts.opened.get() === open) {
+          acts.close(Opening.Dungeon);
+        }
+      });
+  });
+  /**
+   * Whether the world walk is held: by a dialog or a claim on the world,
+   * or by a dungeon floor laid over it. The saved world position stays
+   * at the entrance for as long as a run is open
+   */
+  const engaged = (): boolean => acts.engaged() || dungeonRun.walk.get() != null;
+
+  /** Whether a dungeon run is open, which lays its floor over the world */
+  const dungeonOpen = createStoreSignal(dungeonRun.walk);
+  const inDungeon = createMemo(() => dungeonOpen() != null);
+  /**
+   * Whether the floor has finished fading in over the world. The world's
+   * board is put away then, so the two do not both draw, and is back the
+   * moment the run closes, under the floor fading out. Its walk, its
+   * position and its windows are the board's own and stay as they were
+   */
+  // Already covered when the board mounts inside a run (back from a
+  // fight), so the world is not built only to be put away again
+  const [covered, setCovered] = createSignal(readCovered(dungeonRun.walk.get()));
+
+  createEffect(inDungeon, (open) => {
+    if (!open) {
+      setCovered(false);
+      return undefined;
+    }
+
+    const under = setTimeout(() => {
+      setCovered(true);
+      // The world's board is put away, so nothing may hang a note off its cells
+      setSpotOf(null);
+    }, DUNGEON_FADE);
+
+    return () => {
+      clearTimeout(under);
+    };
+  });
   const showing = acts.showing;
   const holdsSomething = acts.holdsSomething;
   const withinReach = acts.withinReach;
@@ -1021,7 +1081,8 @@ export default function OverworldBoard(props: {
     }
 
     const down = (event: KeyboardEvent): void => {
-      if (event.repeat || !forTheGame(event)) {
+      // A dungeon floor over the board takes the keys itself
+      if (event.repeat || !forTheGame(event) || dungeonRun.walk.get() != null) {
         return;
       }
 
@@ -1253,71 +1314,86 @@ export default function OverworldBoard(props: {
                   : getSkybox(localNow(), latitudeOf(loaded().chunkY)).horizon,
               }}
             >
-              <ChunkCanvas
-                biome={loaded().biome}
-                weather={loaded().weather}
-                lamp={loaded().lamp}
-                underground={loaded().underground}
-                charset={charset()}
-                strangers={sight()?.strangers ?? null}
-                mount={mount()}
-                // The camera belongs to the player rather than to the
-                // chunk: walking over a boundary swaps the board out
-                // and a camera living down there would face front
-                // again every time
-                yaw={yaw()}
-                // How far north or south this is, which is the one
-                // thing about the light that is the world's rather
-                // than the clock's
-                latitude={latitudeOf(loaded().chunkY)}
-                onTurn={(turned) => {
-                  setYaw(turned);
-                }}
-                caption={naming(loaded())}
-                at={[atX(), atY()]}
-                origin={[originX(), originY()]}
-                facing={facing()}
-                landmarks={loaded().landmarks}
-                phenomena={afoot()}
-                ground={loaded().ground}
-                wanderers={loaded().wanderers}
-                coats={loaded().coats}
-                // What is on each bush this window, which is what
-                // decides the plant drawn on the patch
-                berries={loaded().berries}
-                picked={pickedHere()}
-                dug={dugHere()}
-                auras={auras()}
-                beacons={loaded().beacons}
-                decorations={loaded().decorations}
-                spawns={standingHere()}
-                goal={walkGoal()}
-                label={titleOf}
-                // Said when one is actually drawn rather than when a
-                // window says one was rolled: the board straddles
-                // several chunks and reaches further than it draws, so
-                // the two are not the same shiny and were never the
-                // same moment
-                onShiny={() => {
-                  playEffect(Effect.ShinySparkle);
-                }}
-                onHerald={(rank) => {
-                  playEffect(
-                    rank === 'mythical' ? Effect.MythicalAppears : Effect.LegendaryAppears,
-                  );
-                }}
-                onPress={press}
-                onPlaced={(found) => {
-                  // Stored rather than called: a setter handed a
-                  // function would run it as an updater
-                  setSpotOf(() => found);
-                }}
-              />
+              <Show when={!covered()}>
+                <ChunkCanvas
+                  biome={loaded().biome}
+                  weather={loaded().weather}
+                  lamp={loaded().lamp}
+                  underground={loaded().underground}
+                  charset={charset()}
+                  strangers={sight()?.strangers ?? null}
+                  mount={mount()}
+                  // The camera belongs to the player rather than to the
+                  // chunk: walking over a boundary swaps the board out
+                  // and a camera living down there would face front
+                  // again every time
+                  yaw={yaw()}
+                  // How far north or south this is, which is the one
+                  // thing about the light that is the world's rather
+                  // than the clock's
+                  latitude={latitudeOf(loaded().chunkY)}
+                  onTurn={(turned) => {
+                    setYaw(turned);
+                  }}
+                  caption={naming(loaded())}
+                  at={[atX(), atY()]}
+                  origin={[originX(), originY()]}
+                  facing={facing()}
+                  landmarks={loaded().landmarks}
+                  phenomena={afoot()}
+                  ground={loaded().ground}
+                  wanderers={loaded().wanderers}
+                  coats={loaded().coats}
+                  // What is on each bush this window, which is what
+                  // decides the plant drawn on the patch
+                  berries={loaded().berries}
+                  picked={pickedHere()}
+                  dug={dugHere()}
+                  auras={auras()}
+                  beacons={loaded().beacons}
+                  decorations={loaded().decorations}
+                  spawns={standingHere()}
+                  goal={walkGoal()}
+                  label={titleOf}
+                  // Said when one is actually drawn rather than when a
+                  // window says one was rolled: the board straddles
+                  // several chunks and reaches further than it draws, so
+                  // the two are not the same shiny and were never the
+                  // same moment
+                  onShiny={() => {
+                    playEffect(Effect.ShinySparkle);
+                  }}
+                  onHerald={(rank) => {
+                    playEffect(
+                      rank === 'mythical' ? Effect.MythicalAppears : Effect.LegendaryAppears,
+                    );
+                  }}
+                  onPress={press}
+                  onPlaced={(found) => {
+                    // Stored rather than called: a setter handed a
+                    // function would run it as an updater
+                    setSpotOf(() => found);
+                  }}
+                />
+              </Show>
               {notes.view()}
             </div>
           </>
         )}
       </Show>
+
+      {/* A dungeon floor, laid over the world while a run is open */}
+      <DungeonLayer
+        store={dungeonRun}
+        attach={attachDungeonBoard}
+        tally={dungeonTally}
+        charset={charset()}
+        onFight={(battle) => {
+          game.setBattle(battle);
+        }}
+        onClosed={recheck}
+        refresh={game.records()}
+      />
 
       {/* The walk went to another screen, so this one is a picture of
           where the player used to be. It is drawn over the board

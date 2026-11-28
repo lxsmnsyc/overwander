@@ -1,0 +1,111 @@
+import Biome from '../../data/ids/biome';
+import { CAVE_DARK_CELLS } from '../../data/overworld/cave';
+import { FloorTile, isTile } from '../../data/overworld/dungeon-floors';
+import Npc from '../../data/overworld/npc';
+import { DungeonKind } from '../../model/dungeon-record';
+import type { Floor, FloorFoe } from '../../overworld/dungeon/floor';
+import { PuzzleTheme } from '../../overworld/dungeon/puzzles';
+import { npcSheet } from '../../overworld/npcs';
+
+/**
+ * What a floor is drawn as on the board: which countries the terrain
+ * sheet lends its ground and its rock, and how far the player's light
+ * reaches.
+ *
+ * The floor goes through the board's own terrain drawing, the way a cave
+ * chunk does: floor cells are cave ground, rock cells are `wall` cells a
+ * level up, bare, so the sheet rings them with its cliff and the
+ * laid-back board stands that cliff up as a face. The League tower and a
+ * plain cave are the mountain's stone, a lair is the volcano, and a
+ * hideout is the volcano's grey cobbles paved over its floor inside the
+ * mountain's rock
+ */
+export interface FloorLook {
+  /** The country of a floor cell, whose ground (or paving) is the floor */
+  ground: Biome;
+  /** Whether the floor is paved in its country's paving */
+  paved: boolean;
+  /** The country of a rock cell, whose cliff rings the rock */
+  rock: Biome;
+  /** How far the player's own light reaches, in cells */
+  light: number;
+  /** How much light reaches past it, from 0 (the cave's black) to 1 */
+  dim: number;
+}
+
+type KindLook = Omit<FloorLook, 'light' | 'dim'>;
+
+/** The League tower's grey stone, which a plain cave shares */
+const STONE: KindLook = { ground: Biome.Mountain, paved: false, rock: Biome.Mountain };
+
+/** Each kind's look; a kind left out is a plain cave */
+const LOOKS: Partial<Record<DungeonKind, KindLook>> = {
+  // The volcano's paving is the sheet's dark cobbles at their greyest, the nearest to slate
+  [DungeonKind.Hideout]: { ground: Biome.Volcano, paved: true, rock: Biome.Mountain },
+  [DungeonKind.Lair]: { ground: Biome.Volcano, paved: false, rock: Biome.Volcano },
+  [DungeonKind.EliteFour]: STONE,
+  [DungeonKind.VictoryRoad]: STONE,
+};
+
+/**
+ * How far the light reaches on a floor, in cells, and how dark it is past
+ * it. A floor is dim rather than black: the way on is seen a room ahead,
+ * and the pool round the player is where it is bright
+ */
+const FLOOR_LIGHT = 7.5;
+/** The mockup's 0.72 dark past the light, as the light that still reaches */
+const FLOOR_DIM = 1 - 0.72;
+/** A floor with a Dark room keeps only a glimmer past its two cells */
+const DARK_FLOOR_DIM = 0.08;
+
+/**
+ * Cells round the player a wide screen frames on a floor, about twenty
+ * across, so a charset stands about two cells tall as in the mockup. The
+ * chunk view drawing the floor takes it as its own `framing`
+ */
+export const FLOOR_FRAMING = 8;
+
+/** Whether a floor holds a dark room, which cuts the light to the dark-cave reach */
+function hasDarkRoom(floor: Floor): boolean {
+  for (const puzzle of floor.puzzles) {
+    if (puzzle.theme === PuzzleTheme.Dark) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** How a kind's floor is drawn */
+export function getFloorLook(kind: DungeonKind, floor: Floor): FloorLook {
+  const dark = hasDarkRoom(floor);
+
+  return {
+    ...(LOOKS[kind] ?? STONE),
+    light: dark ? CAVE_DARK_CELLS : FLOOR_LIGHT,
+    dim: dark ? DARK_FLOOR_DIM : FLOOR_DIM,
+  };
+}
+
+/** Whether a floor cell is rock; anything off the grid is */
+export function isRock(floor: Floor, x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x >= floor.width || y >= floor.height) {
+    return true;
+  }
+  return isTile(floor.tiles, y * floor.width + x, FloorTile.Wall);
+}
+
+/** The ace trainers the mockup stands on a floor, one coat or the other by foe */
+const ACE_SHEETS = ['characters/hgss/ace-trainer', 'characters/hgss/ace-trainer-f'];
+
+/**
+ * The charset a foe stands in. A hideout is a syndicate's, so its foes
+ * wear the grunt's coat; everywhere else an ace trainer's, picked by the
+ * foe's place in the floor's list so a floor keeps its coats. A kind
+ * that wants its own coats can pick by `foe.label` here once it has them
+ */
+export function getFoeSheet(kind: DungeonKind, floor: Floor, foe: FloorFoe): string {
+  if (kind === DungeonKind.Hideout) {
+    return npcSheet(Npc.RocketGrunt);
+  }
+  return ACE_SHEETS[floor.foes.indexOf(foe) % ACE_SHEETS.length] ?? ACE_SHEETS[0];
+}

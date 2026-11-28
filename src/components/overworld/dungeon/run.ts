@@ -1,0 +1,137 @@
+import type { ItemStack } from '../../../data/overworld/item-pool';
+import createDungeonStore, {
+  type DungeonDeps,
+  type DungeonStore,
+  type DungeonWalk,
+} from '../../../game/dungeon/store';
+import type { ActiveBattle } from '../../../game/session/types';
+import { createStore } from '../../../game/store';
+import type { DungeonFightResult, DungeonRunRecord } from '../../../model/dungeon-record';
+import type { FloorDoorKind, FloorFoe } from '../../../overworld/dungeon/floor';
+
+/**
+ * The one dungeon store the game holds, and what the run has paid so far.
+ *
+ * It lives outside the board on purpose. A battle takes the page and
+ * unmounts the board, and the walk has to be standing where it was when
+ * the board comes back: the fight's foe is still marked as fighting,
+ * and `fought` is what settles it. The store's callbacks go to whichever
+ * board is mounted (`attachDungeonBoard`); with none mounted, a prompt
+ * is declined and a notice dropped.
+ */
+
+/** What the mounted board does for the store */
+export type DungeonBoard = Omit<DungeonDeps, 'fieldMoves'>;
+
+/** What a run has paid, for the result dialog */
+export interface DungeonTally {
+  run: string | null;
+  gold: number;
+  items: ItemStack[];
+  /** The highest floor stood on, 0 the first */
+  floor: number;
+}
+
+const EMPTY_TALLY: DungeonTally = { run: null, gold: 0, items: [], floor: 0 };
+
+/**
+ * The field-move blocks a run's party can clear. None yet: the node that
+ * draws cut, smash and surf blocks reads the party here
+ */
+const NO_FIELD_MOVES: ReadonlySet<FloorDoorKind> = new Set();
+
+let board: DungeonBoard | null = null;
+
+/**
+ * A run that closed while no board was mounted (a fight lost on the
+ * battle screen ends the run there), kept so the next board to mount
+ * still says how it ended
+ */
+let unsaid: DungeonRunRecord | null = null;
+
+export const dungeonTally = createStore<DungeonTally>(EMPTY_TALLY);
+
+/** Count a run's paid items, starting a fresh tally for a new run */
+function addToTally(run: DungeonRunRecord, gold: number, items: ItemStack[]): void {
+  const current = dungeonTally.get();
+  const base = current.run === run.id ? current : { ...EMPTY_TALLY, run: run.id };
+
+  dungeonTally.set({
+    run: run.id,
+    gold: base.gold + gold,
+    items: [...base.items, ...items],
+    floor: Math.max(base.floor, run.floor),
+  });
+}
+
+export const dungeonRun: DungeonStore = createDungeonStore({
+  fieldMoves: () => NO_FIELD_MOVES,
+  engage: async (foe: FloorFoe, spotted: boolean) => board?.engage(foe, spotted) ?? false,
+  fight: (battle: ActiveBattle) => {
+    board?.fight(battle);
+  },
+  found: (items: ItemStack[]) => {
+    const run = dungeonRun.walk.get()?.run;
+
+    if (run != null) {
+      addToTally(run, 0, items);
+    }
+    board?.found(items);
+  },
+  notify: (notice) => {
+    board?.notify(notice);
+  },
+  closed: (run: DungeonRunRecord) => {
+    addToTally(run, 0, []);
+    if (board == null) {
+      unsaid = run;
+      return;
+    }
+    board.closed(run);
+  },
+});
+
+// Every floor stood on counts toward the floor the result names
+dungeonRun.walk.subscribe((walk) => {
+  const current = dungeonTally.get();
+
+  if (walk != null && (current.run !== walk.run.id || current.floor < walk.run.floor)) {
+    addToTally(walk.run, 0, []);
+  }
+});
+
+/**
+ * Whether a board mounting now starts with the world put away under a
+ * floor: it does while a run is open, as on coming back from a fight
+ */
+export function readCovered(walk: DungeonWalk | null): boolean {
+  return walk != null;
+}
+
+/** Hand the store's callbacks to a mounted board; returns the detach */
+export function attachDungeonBoard(next: DungeonBoard): () => void {
+  board = next;
+
+  // A close nobody was there to hear, said now
+  const pending = unsaid;
+
+  unsaid = null;
+  if (pending != null) {
+    next.closed(pending);
+  }
+  return () => {
+    if (board === next) {
+      board = null;
+    }
+  };
+}
+
+/**
+ * Settle a fight with the walk: count its gold and prize, then let the
+ * store mark the foe beaten, close a lost run or clear the last boss.
+ * The battle screen calls this with `settleDungeonFight`'s answer
+ */
+export function settleDungeonWalk(result: DungeonFightResult): void {
+  addToTally(result.run, result.gold, result.prize?.items ?? []);
+  dungeonRun.fought(result);
+}

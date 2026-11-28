@@ -1,0 +1,102 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { DungeonBoard } from '../../../src/components/overworld/dungeon/run';
+import { DungeonKind, type DungeonRunRecord } from '../../../src/model/dungeon-record';
+
+/**
+ * The game's one dungeon store, with the server answered here: a run
+ * that closes with no board mounted is still said to the next board,
+ * and an open whose call fails says so rather than passing for inside
+ */
+
+const answers = vi.hoisted(() => ({ failOpen: false }));
+
+vi.mock('../../../src/auth/dungeon', () => ({
+  openDungeonRun: async () => {
+    if (answers.failOpen) {
+      throw new Error('offline');
+    }
+    return Promise.resolve('busy');
+  },
+  readDungeonRun: async () => Promise.resolve(null),
+  advanceDungeonRun: async () => Promise.resolve('refused'),
+  clearDungeonRun: async () => Promise.resolve('refused'),
+  leaveDungeonRun: async () => Promise.resolve(),
+  claimDungeonStash: async () => Promise.resolve('refused'),
+  startDungeonFight: async () => Promise.resolve('refused'),
+}));
+
+const { attachDungeonBoard, dungeonRun, readCovered } = await import(
+  '../../../src/components/overworld/dungeon/run'
+);
+
+const REF = { kind: DungeonKind.EliteFour, key: '1:3:0:0,0:5', cell: 5, windowAt: 0 };
+
+const RUN: DungeonRunRecord = {
+  id: 'run',
+  ref: REF,
+  floor: 0,
+  status: 'active',
+  party: ['a'],
+  partner: null,
+  seedKey: 'seed',
+  startedAt: 0,
+  updatedAt: 0,
+  beaten: [],
+};
+
+function createBoard(closed: DungeonRunRecord[], failed: unknown[]): DungeonBoard {
+  return {
+    engage: async () => Promise.resolve(false),
+    fight: () => {},
+    found: () => {},
+    notify: (notice) => {
+      if (notice.kind === 'failed') {
+        failed.push(notice.error);
+      }
+    },
+    closed: (run) => {
+      closed.push(run);
+    },
+  };
+}
+
+describe('the dungeon run', () => {
+  it('says a run that closed with no board mounted to the next board, once', async () => {
+    dungeonRun.enter(RUN);
+    // No board: the battle screen has the page
+    await dungeonRun.leave();
+    expect(dungeonRun.walk.get()).toBeNull();
+
+    const closed: DungeonRunRecord[] = [];
+    const detach = attachDungeonBoard(createBoard(closed, []));
+
+    expect(closed).toHaveLength(1);
+    expect(closed[0]).toMatchObject({ id: 'run', status: 'left' });
+    detach();
+
+    // Said once: the next board hears nothing of it
+    const again: DungeonRunRecord[] = [];
+
+    attachDungeonBoard(createBoard(again, []))();
+    expect(again).toEqual([]);
+  });
+
+  it('starts a board covered while a run is open, so the world is not built to be put away', () => {
+    expect(readCovered(dungeonRun.walk.get())).toBe(false);
+    dungeonRun.enter(RUN);
+    expect(readCovered(dungeonRun.walk.get())).toBe(true);
+  });
+
+  it('answers a failed open as failed, not as inside', async () => {
+    const failed: unknown[] = [];
+    const detach = attachDungeonBoard(createBoard([], failed));
+
+    answers.failOpen = true;
+    await expect(dungeonRun.open(REF, ['a'])).resolves.toBe('failed');
+    expect(failed).toHaveLength(1);
+
+    answers.failOpen = false;
+    await expect(dungeonRun.open(REF, ['a'])).resolves.toBe('busy');
+    detach();
+  });
+});

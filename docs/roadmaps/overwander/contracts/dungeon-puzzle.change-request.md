@@ -55,3 +55,49 @@ dungeon-floors built the proposed shape. `PuzzleTheme`, the registry and the Pla
 ## Decision
 
 Accepted on 2026-11-28 after two review rounds; folded into v2.
+
+---
+
+# Change request: painter files (v2 to v3), from dungeon-board
+
+Status: open. Raised 2026-11-28 by dungeon-board.
+
+## What is wrong
+
+v2 says painters "are registered in `src/canvas/dungeon/painters.ts` by the puzzle-room node", and the dungeon-board brief has `painters.ts` load `painters/*.ts` by eager glob. A painter file that calls `registerPainter` at import runs while the glob inside `painters.ts` is still evaluating, so the registry's `Map` does not exist yet. That is the same cycle the theme files avoid by default-exporting a factory.
+
+## Proposed shape
+
+```ts
+// src/canvas/dungeon/painters.ts
+export interface PaintedCell {
+  floor: Floor; cell: number; tile: FloorTile;
+  corners: ProjectedPoint[];     // CSS pixels on the canvas over the board, clockwise from the far left
+                                 // corner, lying flat on the cell's own level (the board hands them up)
+  light: number;                 // 0 to 1, the board's light at the cell: lamp falloff over the floor's dim,
+                                 // or the cave's black past the lamp without WebGL
+  puzzle: InPuzzle | null;       // the room the walker stands in and its theme's state
+  clock: number;
+}
+export type TilePainter = (target: CanvasRenderingContext2D, at: PaintedCell) => void;
+export interface TilePainterSpec { tile: FloorTile; paint: TilePainter }
+registerPainter(tile, paint): void  // tests and stubs
+getPainter(tile): TilePainter       // its own, or paintUnknownTile (a crossed magenta square)
+hasPainter(tile): boolean
+isBoardTile(tile): boolean          // Wall and Floor: drawn by the board from the terrain sheet
+
+// src/canvas/dungeon/painters/<theme>.ts, loaded by eager glob and called on first use
+export default function createIcePainters(): TilePainterSpec[]
+```
+
+Two files painting one tile throw. The folder holds no helper files. The board lays the ground under every non-board tile before its painter runs, so a painter draws only what stands on or replaces the floor.
+
+Painters draw on a 2D canvas over the board's chunk view, after it. The overlay draws each painter through its cell's light (a `brightness` filter), so a painter does not light itself; it reads `light` only for something that should not dim. There is no depth: a painter draws over everything the board drew, walls and sprites included. A painter that stands something up (a boulder, a barrier) accepts that a wall or a sprite in front of it does not hide it.
+
+## Affected nodes
+
+dungeon-gimmicks, dungeon-gimmicks-floor, dungeon-gimmicks-links, dungeon-gimmicks-blocks.
+
+## Workaround in place
+
+dungeon-board built the proposed shape. The `painters/` folder does not exist yet; the glob reads it as empty.

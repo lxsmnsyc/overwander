@@ -8,6 +8,10 @@ import { BIOME_NAMES } from '../../data/biome';
 import type Decoration from '../../data/overworld/decoration';
 import Weather, { DARK_DAY_LAMP_CELLS, WEATHER_NAMES } from '../../data/overworld/weather';
 import ChunkCanvas from '../overworld/chunk-canvas';
+import DungeonDemoLayer, {
+  DEMO_FLOOR_OPTIONS,
+  DemoFloor,
+} from '../overworld/dungeon/demo';
 import { CellAura, type SpawnCoat, rankOf } from '../../canvas/overworld/scenery';
 import { BOARD_CELLS, BOARD_CENTER, boardIndexOf, viewFor } from '../../canvas/overworld/board';
 import { SLIDE_PACE } from '../../canvas/overworld/metrics';
@@ -584,6 +588,8 @@ export default function BoardDemo(): JSX.Element {
   const [seed, setSeed] = createSignal(WORLD_SEED);
   const [generation, setGeneration] = createSignal(Generation.First);
   const [depth, setDepth] = createSignal<Depth>(Depth.Surface);
+  /** A dungeon floor laid over the board, or none */
+  const [floor, setFloor] = createSignal<DemoFloor>(DemoFloor.None);
 
   /** How far the light carries, which is what a cave and a dark day are worth */
   const lampCells = (): number => {
@@ -805,7 +811,8 @@ export default function BoardDemo(): JSX.Element {
     const walked = (event: KeyboardEvent): void => {
       const step = STEPS.get(event.key);
 
-      if (step == null) {
+      // A dungeon floor over the board takes the keys itself
+      if (step == null || floor() !== DemoFloor.None) {
         return;
       }
       event.preventDefault();
@@ -992,6 +999,15 @@ export default function BoardDemo(): JSX.Element {
         >
           {gateAnchor() == null ? 'Place gates' : 'Clear gates'}
         </Button>
+        <Select
+          label="Dungeon"
+          class="w-56"
+          value={floor()}
+          options={DEMO_FLOOR_OPTIONS}
+          onChange={(chosen) => {
+            setFloor(chosen);
+          }}
+        />
       </Row>
 
       {/* The board takes the whole of whatever it is put in, so the
@@ -1036,6 +1052,7 @@ export default function BoardDemo(): JSX.Element {
             headFor(cell);
           }}
         />
+        <DungeonDemoLayer floor={floor()} />
       </div>
     </div>
   );

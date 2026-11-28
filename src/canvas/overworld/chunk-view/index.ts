@@ -1877,7 +1877,10 @@ export default function createChunkView(
     }
 
     const square = shifted(boardCellOf(cell));
-    const veiled = staged == null && props.underground && props.lit !== true;
+    // The same test the frame uses before it blacks the cave out, so a
+    // mark is never lit where the board under it is dark
+    const painting = staged?.marks ?? layerBatch;
+    const veiled = painting == null && props.underground && props.lit !== true;
     const reading = litAt(
       veiled ? { ambient: CAVE_LIGHT, sources: lighting.sources } : lighting,
       square.x + 0.5,

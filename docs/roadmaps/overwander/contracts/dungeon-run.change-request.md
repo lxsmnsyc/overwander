@@ -138,8 +138,8 @@ registerDungeonKind(kind: DungeonKind, spec: {
 # Change request: dungeon-run v6 to v7
 
 - From node: dungeon-gate-states
-- Status: open
-- Decision: left to the orchestrator.
+- Status: accepted
+- Decision: accepted on 2026-11-28 after three review rounds; folded into v7.
 
 ## Problem
 

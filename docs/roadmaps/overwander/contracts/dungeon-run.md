@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 6
+version: 7
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -65,7 +65,7 @@ canReopenRun(last, now): 'open' | 'busy' | 'cleared'
 Server functions (wrappers and their inner `'use server'` bodies in `src/auth/dungeon.ts`, which call `src/server/dungeons.ts` with the uid and `Date.now()`; every argument is checked, writes use `requireUid`, reads `requireReader` and `readOnly`). The browser signatures take `DungeonRef`; the wrapper sends only the `DungeonGate`, checked by `DUNGEON_GATE`:
 
 ```ts
-openDungeonRun(ref: DungeonRef, party: string[], partner?: number): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy'>
+openDungeonRun(ref: DungeonRef, party: string[], partner?: number): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 'barred'> // 'locked': a catch is busy; 'barred': the kind's lock refuses the player
 readDungeonRun(ref: DungeonRef): Promise<DungeonRunRecord | null>          // the caller's active run whatever its window, otherwise their last run this window
 advanceDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'>    // up one floor, only when the stairs guard is beaten
 failDungeonRun(runId: string): Promise<DungeonRunRecord>                   // also reached from a lost fight
@@ -145,6 +145,29 @@ GATE_SHADE = 4; getGateShade(cell): number[]     // the cells the emblem hangs o
 - The entrance and gate registries seal on the first `placeDungeonGates` (the first chunk read). Registering after that throws. A kind registers from its file in `src/overworld/dungeon/kinds/`, loaded by eager glob and run before the seal, never from a lazily imported module. The first kind node builds that loader.
 - With no gate plan registered, chunks are identical to before (pinned by the fingerprint and 2000-chunk digests on both layers).
 
+Gate states (implemented by dungeon-gate-states):
+
+```ts
+// src/model/dungeon-record.ts (shared)
+export type GateAnswer = 'cleared' | 'locked';
+export interface GateRead { windowAt: number; gates: [key: string, answer: GateAnswer][] }
+
+// src/server/dungeon-gates.ts (server only)
+export interface DungeonAccount { awards: ReadonlySet<Awards> }   // may widen (a legend's mark)
+export type DungeonLockCheck = (account: DungeonAccount) => boolean;
+registerDungeonLock(kind: DungeonKind, check: DungeonLockCheck): void   // one per kind, a second throws
+resetDungeonLocks(): void                                            // tests only
+isDungeonBarred(sql: Sql | Tx, uid, kind): Promise<boolean>        // false with no query when the kind has no check
+readDungeonGates(uid, keys: string[], now): Promise<GateRead>       // windowAt is getSharedWindow(now)
+
+// src/auth/dungeon.ts (browser)
+readDungeonGates(keys: string[]): Promise<GateRead>  // requireReader, readOnly, ID_BATCH, first 50 keys
+openDungeonRun(...): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 'barred'>
+```
+
+- A gate reads Cleared when the player cleared a run at its key in the current window (the run's own window, 0 for the Endless Stair), Locked when its kind's lock check refuses the player (a lock wins over a clear), else Open. One read per board build, merged per key and window in the browser; a failed read leaves gates as they stood and is asked again after 30 s; the next read is scheduled from the answer's `windowAt` against `serverNow()`.
+- `openDungeonRun` runs `isDungeonBarred` after its shape checks and before any write, and answers `'barred'`.
+
 ## Behavior
 
 - A run is keyed by (player, `ref.key`, window). One active run per player and per key, and one per gate (a partial unique index; a second answers `'busy'`). A failed run may be reopened in the same window from floor 0; a cleared run refuses `open` until the window turns.
@@ -180,3 +203,4 @@ GATE_SHADE = 4; getGateShade(cell): number[]     // the cells the emblem hangs o
 - v4 (2026-11-28): floors are drawn by the shared `run-floor.ts` and `kinds/` files; `registerDungeonFloors` becomes `registerDungeonStash` (the stash roll only). Built by dungeon-walking.
 - v5 (2026-11-28): the dungeon key carries the layer; gate placement (`registerDungeonGate`, `GateSite`, `GatePlan`), styles, `findDungeonEntrance`, `GATE_SHADE`; registries seal on the first chunk read; optional `now` on `dungeonAt`. Built by dungeon-entrances.
 - v6 (2026-11-28): kind hooks take the transaction; fights settle in one transaction; an unsettled fight is settled or fails the run at the next start. Built by dungeon-fights.
+- v7 (2026-11-28): gate states (`readDungeonGates`, `GateRead`, `GateAnswer`), kind lock checks (`registerDungeonLock`, `isDungeonBarred`), and the open's `'barred'` answer. Built by dungeon-gate-states.

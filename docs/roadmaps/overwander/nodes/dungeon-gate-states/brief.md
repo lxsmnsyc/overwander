@@ -1,7 +1,8 @@
 ---
 id: dungeon-gate-states
 title: Gates show cleared and locked
-status: active
+status: done
+spent: 1290000
 priority: should
 type: feature
 outline: false

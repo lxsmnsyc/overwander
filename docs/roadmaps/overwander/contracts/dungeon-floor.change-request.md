@@ -1,0 +1,69 @@
+# Change request: dungeon-floor v1 to v2
+
+- From node: dungeon-floors
+- Status: open
+
+## Problem
+
+The draft names types it never defines, and some of its rules needed a decision before the generator could follow them.
+
+1. `FloorDoor`, `Rect` and `DungeonKind` are used but not defined, and `DungeonKind` comes from `src/model/dungeon-record.ts`, which dungeon-runs has not written yet.
+2. `FloorPuzzle` has no way to reach the built room, but the walker needs it for `step` and `checkFloor` needs it for `solve`.
+3. Nothing says when `stairs` is null.
+4. The gold rule allows 2 paying room fights, but hordes are a lair's room fights and the draft caps only `room`.
+5. The brief asks for a `style` input (straight or wandering) that the request does not carry.
+6. `FloorTile` in `floor.ts` makes every generator file import `floor.ts` for a value while `floor.ts` imports them, which oxlint's `import/no-cycle` rejects.
+
+## Proposed change
+
+```ts
+// src/overworld/dungeon/floor.ts
+export interface FloorRequest {
+  seedKey: string; floor: number;
+  kind: DungeonKind;             // a number until dungeon-runs lands the enum
+  theme: PuzzleTheme | null;     // null: no puzzle rooms (ladders, the Companion Trail)
+  foes: FoeSpec[];               // a 'boss' marks the last floor: stairs is null and the boss stands there
+  style?: 'straight' | 'wandering'; // overrides the kind's default (Lair wanders, the rest run straight)
+}
+export interface Rect { x: number; y: number; w: number; h: number }
+export type FloorDoorKind = 'key' | 'lock' | 'cut' | 'smash' | 'surf' | 'switch' | 'barrier';
+export interface FloorDoor {
+  id: string; kind: FloorDoorKind;
+  room: number;      // the room the door leads into, or a key's own room
+  cells: number[];   // every cell the door covers (a corridor's width)
+  pair: string | null; // a lock's key id, a key's lock id
+}
+export interface FloorPuzzle { room: number; theme: PuzzleTheme; gate: boolean; built: BuiltRoom; solved(state: PuzzleState): boolean }
+export { FloorTile, Direction, moveCell, isTile, turnBack } // defined in src/data/overworld/dungeon-floors.ts, re-exported here
+
+checkFloor(floor): { ok; steps }  // also fails a floor whose rock is not paired, or whose gate puzzle can be walked round
+getFloorGoal(floor): number        // the stairs, or the boss's cell on the last floor (in solver.ts)
+walkFloor(floor): Int32Array       // the solver walk's distance to every cell, -1 where unreached (in solver.ts)
+hasPairedWalls(tiles, width, height): boolean // in solver.ts
+```
+
+Behaviour added:
+
+- Defaults: a lock is closed until the walk reaches its key; cut, smash and surf blocks are closed; a key is a pickup. Switches and barriers belong to puzzle rooms.
+- Hordes count toward the 2 paying room fights. Extra `room` or `horde` specs are dropped.
+- At most one `guard` and one `boss` per floor, in `generateFloor`, `ladderFloor` and the fallback maze alike; extras are dropped. A `boss` still means the last floor: no separate flag.
+- `kind` is a plain number for now (`FloorKind`, with `LAIR_KIND = 2` matching `DungeonKind.Lair`), to be retyped to `DungeonKind` when dungeon-runs lands it.
+- The fallback maze gives every foe sight 0: they are walked into.
+- A theme that is not registered yet falls back to Plain rooms. The floors drawn for that theme change when its puzzle-room node lands, which is fine before release.
+- `Block` cells (cut, smash, surf) are drawn with their own sprite for the breakable obstacle, not as paired rock, so `hasPairedWalls` counts `Wall` cells only.
+- A puzzle room's corridors are one cell wide where they meet it, so its rim has exactly two open cells, beside `entry` and beside `exit`.
+- Every corridor opens only into its own two rooms; a floor where one would meet another corridor or room is drawn again.
+- Every floor has at least one loop; locks and field-move blocks sit only on corridors into `branch` rooms.
+- Stash ids are `${floor}:${room}:stash`, door ids `${floor}:${room}:${kind}`.
+
+## Affected nodes
+
+dungeon-fights, dungeon-walking, dungeon-board, the kind nodes (dungeon-hideouts, dungeon-lairs, dungeon-elite-four, dungeon-victory-road, dungeon-frontier, dungeon-endless-stair, dungeon-companion-trail, dungeon-summit) and the puzzle-room nodes.
+
+## Workaround in place
+
+dungeon-floors built the proposed shape. `FloorKind` in `src/data/overworld/dungeon-floors.ts` stands in for `DungeonKind` as a plain number, with `LAIR_KIND = 2` matching `DungeonKind.Lair`.
+
+## Decision
+
+<Filled in by the orchestrator.>

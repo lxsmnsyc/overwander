@@ -1,0 +1,104 @@
+/**
+ * The numbers the dungeon floor generator draws within. A floor is laid out on a grid of
+ * blocks, each 2x2 cells, so the rock always comes in pairs.
+ */
+
+/**
+ * What a floor cell holds. Re-exported by `src/overworld/dungeon/floor.ts`, and kept here so the
+ * generator's own files share it without importing one another.
+ */
+export const enum FloorTile {
+  Wall = 0,
+  Floor = 1,
+  Ledge = 2,
+  Ice = 3,
+  Pit = 4,
+  Cracked = 5,
+  Dark = 6,
+  Arrow = 7,
+  Pad = 8,
+  Boulder = 9,
+  Switch = 10,
+  Barrier = 11,
+  Gate = 12,
+  Door = 13,
+  Block = 14,
+} // append-only; drawing and treading are registered per tile by the puzzle-room nodes
+
+/** 0 north, 1 east, 2 south, 3 west. */
+export type Direction = 0 | 1 | 2 | 3;
+
+const BACK: Direction[] = [2, 3, 0, 1];
+const OFFSETS = [-1, 1, 1, -1];
+
+/** The way opposite `direction`. */
+export function turnBack(direction: number): Direction {
+  return BACK[direction & 3];
+}
+
+/** The cell one step away. The caller checks it did not run off the grid or wrap a row. */
+export function moveCell(cell: number, direction: Direction, width: number): number {
+  return (
+    cell + (direction === 0 || direction === 2 ? OFFSETS[direction] * width : OFFSETS[direction])
+  );
+}
+
+/** Whether a cell of a floor's grid holds `tile`. */
+export function isTile(tiles: Uint8Array, cell: number, tile: FloorTile): boolean {
+  // oxlint-disable-next-line typescript/no-unsafe-enum-comparison
+  return tiles[cell] === tile;
+}
+
+/** Stands in for `DungeonKind` from `src/model/dungeon-record.ts` until dungeon-runs adds it. */
+export type FloorKind = number;
+
+/** `DungeonKind.Lair`, the one kind whose corridors wander. */
+export const LAIR_KIND: FloorKind = 2;
+
+export type CorridorStyle = 'straight' | 'wandering';
+
+/** How many times a floor is drawn again before it settles for a plain maze. */
+export const FLOOR_TRIES = 12;
+
+/** The longest line of sight a trainer or guard gets, in cells. */
+export const SIGHT_MAX = 4;
+
+/** Paying fights in a floor's rooms, the stairs' guard aside (the gold rule). */
+export const ROOM_FIGHTS_MAX = 2;
+
+/** A room's size in cells: [min width, max width, min height, max height]. */
+export const PLAIN_ROOM: readonly [number, number, number, number] = [5, 9, 5, 7];
+export const PUZZLE_ROOM: readonly [number, number, number, number] = [8, 11, 7, 9];
+
+/** The smallest leaf the binary partition leaves, in blocks: a 3-block room and a block of rock each side. */
+export const LEAF_MIN = 5;
+
+/** A leaf this size or smaller may stop splitting, in blocks. */
+export const LEAF_STOP = 9;
+
+export interface FloorShape {
+  /** The floor's size in blocks. */
+  blocks: [width: number, height: number];
+  /** Rooms on the main path, entry and guard included. */
+  path: [min: number, max: number];
+  /** Puzzle rooms that gate the main path, when the floor has a theme. */
+  gates: number;
+  /** Side branches tried, before any fail to fit. */
+  branches: [min: number, max: number];
+}
+
+/** What a floor at a depth looks like: early floors are short, deeper ones long. */
+export function getFloorShape(floor: number): FloorShape {
+  if (floor < 2) {
+    return { blocks: [30, 24], path: [4, 6], gates: 1, branches: [2, 3] };
+  }
+  if (floor < 4) {
+    return { blocks: [36, 28], path: [6, 8], gates: 2, branches: [2, 4] };
+  }
+  return { blocks: [42, 32], path: [8, 10], gates: 2, branches: [3, 4] };
+}
+
+/** A lair's corridors wander like a cave's; every other kind's run straight. */
+export function getCorridorStyle(kind: FloorKind): CorridorStyle {
+  return kind === LAIR_KIND ? 'wandering' : 'straight';
+}

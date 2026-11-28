@@ -295,6 +295,8 @@ export function assembleCaught(
     ...(parts.has('items') ? { items: itemIds } : {}),
     ...(parts.has('history') ? { history: owners } : {}),
     lockedAt: row.locked_at,
+    // The run holding it, which `isCatchLocked` reads beside the stamp
+    dungeonRun: row.dungeon_run,
     steps: row.steps,
     hatchSteps: row.hatch_steps,
     steppedAt: row.stepped_at,

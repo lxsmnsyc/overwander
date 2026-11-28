@@ -19,6 +19,10 @@ import { asNumber } from './read';
  * timeout has passed, so a party walked out on does not stay held. The
  * check itself is a plain field read; no row is fetched to answer it.
  *
+ * A dungeon run holds its party the same way for as long as the run
+ * is active: `caught.dungeon_run` names it, and `isCatchLocked` answers
+ * true while it is set.
+ *
  * This is the *battle* lock and nothing else. The `guarded` flag is a
  * different hold: the player putting a pokemon away by hand, lifted
  * whenever they say. What each refuses differs too, since a guarded
@@ -31,9 +35,29 @@ import { asNumber } from './read';
  * a lock into looking expired
  */
 export function isCatchLocked(caught: Record<string, unknown>): boolean {
+  return isCatchFighting(caught) || getCatchRun(caught) != null;
+}
+
+/**
+ * Whether a catch is fielded in a live battle, leaving the dungeon
+ * lock out. A run's own fights and medicine ask this, since the run
+ * that holds the party is the one using it
+ */
+export function isCatchFighting(caught: Record<string, unknown>): boolean {
   const lockedAt = asNumber(caught.locked_at ?? caught.lockedAt);
 
   return lockedAt > 0 && Date.now() - lockedAt < BATTLE_TIMEOUT;
+}
+
+/**
+ * The dungeon run a catch is locked into, or null. Unlike the battle
+ * lock it does not expire on its own: a run outlasts a fight, and the
+ * sweep is what ends an abandoned one and clears the column
+ */
+export function getCatchRun(caught: Record<string, unknown>): string | null {
+  const run: unknown = caught.dungeon_run ?? caught.dungeonRun;
+
+  return typeof run === 'string' && run !== '' ? run : null;
 }
 
 /**

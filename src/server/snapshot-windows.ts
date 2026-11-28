@@ -3,6 +3,7 @@ import type { SpawnRoll } from '../model/snapshot-record';
 import { WORLD_GENERATION } from '../overworld/current';
 import { asOffset, toZoneKey } from '../model/local-time';
 import { getSql, tx } from './db';
+import { sweepDungeonRunsSoon } from './dungeons';
 import { asNumber } from './read';
 
 /**
@@ -62,7 +63,7 @@ export async function writeSnapshotWindow(
   const zoneOffset = asOffset(offset);
   const zone = toZoneKey(zoneOffset);
 
-  await tx(async (sql) => {
+  const turned = await tx(async (sql) => {
     const stored = await sql`
       insert into snapshots (generation, chunk_seed, zone, utc_offset, window_at)
       values (${WORLD_GENERATION}, ${seed}, ${zone}, ${zoneOffset}, ${windowAt})
@@ -73,14 +74,14 @@ export async function writeSnapshotWindow(
     `;
 
     if (stored.length === 0) {
-      return;
+      return false;
     }
     await sql`
       delete from snapshot_spawns
       where generation = ${WORLD_GENERATION} and chunk_seed = ${seed} and zone = ${zone}
     `;
     if (spawns.length === 0) {
-      return;
+      return true;
     }
 
     const rows: Record<string, unknown>[] = [];
@@ -97,5 +98,17 @@ export async function writeSnapshotWindow(
       });
     }
     await sql`insert into snapshot_spawns ${sql(rows)}`;
+    return true;
   });
+
+  // A window that turned over here is when the dungeon runs are swept
+  // too: an idle run frees its party, and one from a past window ends.
+  // The server's clock decides, never the window the caller sent. It
+  // is not awaited and its failure is only logged, so a sweep that
+  // goes wrong never fails the player's write
+  if (turned) {
+    sweepDungeonRunsSoon(Date.now()).catch((error: unknown) => {
+      console.error('The dungeon run sweep failed:', error);
+    });
+  }
 }

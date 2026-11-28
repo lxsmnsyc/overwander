@@ -1,0 +1,686 @@
+import 'server-only';
+import type { ItemStack } from '../data/overworld/item-pool';
+import { asCaughtPokemon } from '../model/caught-record';
+import {
+  type DungeonFightResult,
+  type DungeonFightStart,
+  type DungeonGate,
+  DungeonKind,
+  type DungeonRef,
+  type DungeonRunRecord,
+  type DungeonStashPrize,
+  RUN_IDLE_LIMIT,
+  RUN_PARTY_LIMIT,
+  asDungeonRunRecord,
+  canReopenRun,
+  getDungeonWindow,
+  getSharedWindow,
+  isRunLive,
+  readDungeonKey,
+} from '../model/dungeon-record';
+import { isFainted } from '../model/health';
+import { ITEM_STACKS } from '../model/stacks';
+import { refuse } from '../model/refusal';
+import { WORLD_GENERATION } from '../overworld/current';
+import { type Floor, type FloorStash, generateFloor } from '../overworld/dungeon/floor';
+import { WORLD_MAX, WORLD_MIN } from '../overworld/world';
+import { isEggRecord, isGuardedRecord } from './catch-fields';
+import { readCaughtMany } from './caught-io';
+import { type Sql, type Tx, getSql, jsonOf, newDocId, tx } from './db';
+import { grantStacksIn } from './stacks';
+import { isCatchLocked } from './locks';
+import { isAnyCatchQueued } from './raids';
+import { asNumber, asString, asStringArray } from './read';
+
+/**
+ * Dungeon runs, written with admin credentials.
+ *
+ * A run is one player's climb through one entrance in one window. It
+ * locks the party it was opened with (`caught.dungeon_run`) until it
+ * fails, clears, is left or is swept, and it moves only when the
+ * server can check the move against the floor it derives from the
+ * run's seed: a guard beaten before the stairs, a boss before the
+ * clear, a stash that is really there. The browser plays the puzzles
+ * and the server never checks them.
+ *
+ * The window and every idle check read the server's clock, passed in
+ * as `now` by the server functions in `src/auth/dungeon.ts`.
+ */
+
+/** How a kind lays out its floors and fills its stashes */
+export interface DungeonFloorSpec {
+  /** The floor a run stands on, derived from `run.seedKey` and `run.floor` */
+  floor(run: DungeonRunRecord): Floor;
+  /** What a stash on that floor holds; nothing when left out */
+  stash?(run: DungeonRunRecord, stash: FloorStash): ItemStack[];
+}
+
+const FLOOR_SPECS = new Map<DungeonKind, DungeonFloorSpec>();
+
+/** How long ended runs and window markers are kept after their window, for a late read */
+const DUNGEON_SWEEP_KEEP = 24 * 60 * 60 * 1000;
+
+/** How many derived floors are kept, since a run asks for its floor on every move */
+const FLOOR_CACHE_LIMIT = 64;
+
+const FLOORS = new Map<string, Floor>();
+
+/**
+ * Register how a kind's floors are drawn. A kind not registered yet
+ * climbs plain floors with one guard before the stairs and no boss,
+ * so it can be walked but never cleared
+ */
+export function registerDungeonFloors(kind: DungeonKind, spec: DungeonFloorSpec): void {
+  FLOOR_SPECS.set(kind, spec);
+  FLOORS.clear();
+}
+
+function drawDefaultFloor(run: DungeonRunRecord): Floor {
+  return generateFloor({
+    seedKey: run.seedKey,
+    floor: run.floor,
+    kind: run.ref.kind,
+    theme: null,
+    foes: [{ tier: 'guard', label: 'guard' }],
+  });
+}
+
+/** The floor a run stands on, from the generator its kind registered */
+export function getRunFloor(run: DungeonRunRecord): Floor {
+  const id = `${run.ref.kind}:${run.seedKey}:${run.floor}`;
+  const kept = FLOORS.get(id);
+
+  if (kept != null) {
+    return kept;
+  }
+
+  // The oldest floor goes first once the cache is full; a Map keeps
+  // insertion order, so that is the first key
+  const spec = FLOOR_SPECS.get(run.ref.kind);
+  const floor = spec == null ? drawDefaultFloor(run) : spec.floor(run);
+
+  if (FLOORS.size >= FLOOR_CACHE_LIMIT) {
+    const oldest = FLOORS.keys().next();
+
+    if (oldest.done !== true) {
+      FLOORS.delete(oldest.value);
+    }
+  }
+  FLOORS.set(id, floor);
+  return floor;
+}
+
+/** A stored run row in the record shape */
+function readRunRow(row: Record<string, unknown>): DungeonRunRecord {
+  const partner: unknown = row.partner;
+
+  return asDungeonRunRecord({
+    id: row.id,
+    ref: { kind: row.kind, key: row.key, cell: row.cell, windowAt: asNumber(row.window_at) },
+    floor: row.floor,
+    status: row.status,
+    party: asStringArray(row.party),
+    partner: partner == null ? null : asNumber(partner),
+    startedAt: asNumber(row.started_at),
+    updatedAt: asNumber(row.updated_at),
+    beaten: asStringArray(row.beaten),
+  });
+}
+
+/**
+ * The run by id, for the player who owns it. A run that is missing or
+ * belongs to somebody else refuses alike, so a guessed id says nothing
+ */
+async function readOwnRun(
+  sql: Sql | Tx,
+  uid: string,
+  runId: string,
+  lock: boolean,
+): Promise<DungeonRunRecord> {
+  const rows = lock
+    ? await sql`
+        select * from dungeon_runs
+        where generation = ${WORLD_GENERATION} and id = ${runId} for update
+      `
+    : await sql`select * from dungeon_runs where generation = ${WORLD_GENERATION} and id = ${runId}`;
+  const row = rows.at(0);
+
+  if (row == null || asString(row.player) !== uid) {
+    throw refuse('not-yours');
+  }
+  return readRunRow(row);
+}
+
+/** End a run and free the party it held */
+async function endRun(
+  transaction: Tx,
+  run: DungeonRunRecord,
+  status: 'failed' | 'cleared' | 'left',
+  now: number,
+): Promise<DungeonRunRecord> {
+  await transaction`
+    update dungeon_runs set status = ${status}, updated_at = ${now}
+    where generation = ${WORLD_GENERATION} and id = ${run.id}
+  `;
+  await transaction`update caught set dungeon_run = null where dungeon_run = ${run.id}`;
+  return { ...run, status, updatedAt: now };
+}
+
+/**
+ * A run that has gone idle or outlived its window, ended as the sweep
+ * would end it. Answers whether it was
+ */
+async function endIfStale(transaction: Tx, run: DungeonRunRecord, now: number): Promise<boolean> {
+  if (run.status !== 'active' || isRunLive(run, now)) {
+    return false;
+  }
+  await endRun(transaction, run, 'left', now);
+  return true;
+}
+
+/**
+ * The entrance a ref names, checked against the key it carries: the
+ * key must be this world's, of this kind and at this cell
+ */
+function checkRef(ref: DungeonGate): void {
+  const parts = readDungeonKey(ref.key);
+
+  if (
+    parts == null ||
+    parts.generation !== WORLD_GENERATION ||
+    parts.kind !== ref.kind ||
+    parts.cell !== ref.cell ||
+    parts.chunkX < WORLD_MIN ||
+    parts.chunkX > WORLD_MAX ||
+    parts.chunkY < WORLD_MIN ||
+    parts.chunkY > WORLD_MAX
+  ) {
+    throw refuse('invalid');
+  }
+}
+
+/** The player's last run at an entrance in a window, or null */
+async function readLastRun(
+  sql: Sql | Tx,
+  uid: string,
+  key: string,
+  windowAt: number,
+): Promise<DungeonRunRecord | null> {
+  const rows = await sql`
+    select * from dungeon_runs
+    where generation = ${WORLD_GENERATION} and player = ${uid} and key = ${key}
+      and window_at = ${windowAt}
+    order by started_at desc, id desc
+    limit 1
+  `;
+  const row = rows.at(0);
+
+  return row == null ? null : readRunRow(row);
+}
+
+/**
+ * Open a run at an entrance with a party, locking the party in the
+ * same transaction. The window is the server's, never the caller's.
+ *
+ * Resolves the run, `'cleared'` when this window's run is already
+ * cleared, `'busy'` when a run here is still going, or `'locked'` when
+ * a pokemon in the party is fighting, waiting in a lobby or held by
+ * another run. A party that is not the player's, holds an egg or a
+ * guarded pokemon, or has nobody standing is refused
+ */
+export async function openDungeonRun(
+  uid: string,
+  ref: DungeonGate,
+  party: string[],
+  partner: number | null,
+  now: number,
+): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy'> {
+  // The shape of the call: a real entrance key, a party of one to six
+  // with nobody twice, and a partner only on the Companion Trail
+  checkRef(ref);
+  if (
+    party.length === 0 ||
+    party.length > RUN_PARTY_LIMIT ||
+    new Set(party).size !== party.length
+  ) {
+    throw refuse('invalid');
+  }
+  if ((partner != null) !== (ref.kind === DungeonKind.CompanionTrail)) {
+    throw refuse('invalid');
+  }
+
+  // Runs the player walked out of end first, so their parties and
+  // their place at this gate are free again
+  await endStaleRuns(uid, now);
+
+  // A pokemon waiting in a raid or duel lobby is spoken for
+  if (await isAnyCatchQueued(uid, party)) {
+    return 'locked';
+  }
+
+  const windowAt = getDungeonWindow(ref.kind, now);
+  const opened: DungeonRef = { kind: ref.kind, key: ref.key, cell: ref.cell, windowAt };
+
+  return tx(async (transaction) => {
+    // This window's last run here decides whether another may open
+    const last = await readLastRun(transaction, uid, ref.key, windowAt);
+    const reopen = canReopenRun(last, now);
+
+    if (reopen !== 'open') {
+      return reopen;
+    }
+
+    // Every pokemon must be the player's, out of the box's guard, not
+    // an egg and not held by a fight or another run; at least one must
+    // be standing
+    const found = await readCaughtMany(transaction, party, true, []);
+    let standing = false;
+
+    for (const id of party) {
+      const caught = found.get(id);
+
+      if (caught?.owner !== uid) {
+        throw refuse('not-yours');
+      }
+      if (isEggRecord(caught) || isGuardedRecord(caught)) {
+        throw refuse('invalid');
+      }
+      if (isCatchLocked(caught)) {
+        return 'locked';
+      }
+      if (!isFainted(asCaughtPokemon(caught))) {
+        standing = true;
+      }
+    }
+    if (!standing) {
+      throw refuse('invalid');
+    }
+
+    // The partial unique index keeps one active run per entrance even
+    // when two opens race; the loser finds the winner's run
+    const id = newDocId();
+    const inserted = await transaction`
+      insert into dungeon_runs
+        (id, player, key, kind, cell, window_at, floor, status, party, partner, beaten,
+         started_at, updated_at, generation)
+      values
+        (${id}, ${uid}, ${ref.key}, ${ref.kind}, ${ref.cell}, ${windowAt}, 0, 'active',
+         ${jsonOf(transaction, party)}, ${partner}, ${jsonOf(transaction, [])}, ${now}, ${now},
+         ${WORLD_GENERATION})
+      on conflict (generation, player, key) where status = 'active' do nothing
+      returning id
+    `;
+
+    if (inserted.length === 0) {
+      return 'busy';
+    }
+    await transaction`update caught set dungeon_run = ${id} where id in ${transaction(party)}`;
+
+    return asDungeonRunRecord({
+      id,
+      ref: opened,
+      floor: 0,
+      status: 'active',
+      party,
+      partner,
+      startedAt: now,
+      updatedAt: now,
+      beaten: [],
+    });
+  });
+}
+
+/**
+ * The player's active or last run at an entrance this window, or null.
+ * A run still marked active that has gone idle or outlived its window
+ * reads as left, which is what the sweep will make it
+ */
+export async function readDungeonRun(
+  uid: string,
+  ref: DungeonGate,
+  now: number,
+): Promise<DungeonRunRecord | null> {
+  checkRef(ref);
+
+  const run = await readLastRun(getSql(), uid, ref.key, getDungeonWindow(ref.kind, now));
+
+  if (run == null) {
+    return null;
+  }
+  return run.status === 'active' && !isRunLive(run, now) ? { ...run, status: 'left' } : run;
+}
+
+/** How many foes of a tier stand on the floor, and how many of them the run has beaten */
+function countTier(
+  run: DungeonRunRecord,
+  floor: Floor,
+  tier: 'guard' | 'boss',
+): { placed: number; beaten: number } {
+  const count = { placed: 0, beaten: 0 };
+
+  for (const foe of floor.foes) {
+    if (foe.tier === tier) {
+      count.placed += 1;
+      if (run.beaten.includes(foe.id)) {
+        count.beaten += 1;
+      }
+    }
+  }
+  return count;
+}
+
+/**
+ * Climb to the next floor. Only a live run on a floor with stairs
+ * climbs, and only once every guard on it is beaten (a floor with no
+ * guard lets the player straight up)
+ */
+export async function advanceDungeonRun(
+  uid: string,
+  runId: string,
+  now: number,
+): Promise<DungeonRunRecord | 'refused'> {
+  return tx(async (transaction) => {
+    const run = await readOwnRun(transaction, uid, runId, true);
+
+    if (run.status !== 'active' || (await endIfStale(transaction, run, now))) {
+      return 'refused';
+    }
+
+    const floor = getRunFloor(run);
+    const guards = countTier(run, floor, 'guard');
+
+    if (floor.stairs == null || guards.beaten < guards.placed) {
+      return 'refused';
+    }
+    await transaction`
+      update dungeon_runs
+      set floor = ${run.floor + 1}, beaten = ${jsonOf(transaction, [])}, updated_at = ${now}
+      where generation = ${WORLD_GENERATION} and id = ${run.id}
+    `;
+    return { ...run, floor: run.floor + 1, beaten: [], updatedAt: now };
+  });
+}
+
+/**
+ * End a run as lost: a fight went against the party, or the player
+ * gave up. The window stays open, so the entrance may be opened again
+ * from floor 0. A run already ended is answered as it stands
+ */
+export async function failDungeonRun(
+  uid: string,
+  runId: string,
+  now: number,
+): Promise<DungeonRunRecord> {
+  return tx(async (transaction) => {
+    const run = await readOwnRun(transaction, uid, runId, true);
+
+    return run.status === 'active' ? endRun(transaction, run, 'failed', now) : run;
+  });
+}
+
+/**
+ * Clear a run: only a live run on its last floor, with every boss on
+ * that floor beaten. The first clear of the entrance is kept for the
+ * prizes paid once per account
+ */
+export async function clearDungeonRun(
+  uid: string,
+  runId: string,
+  now: number,
+): Promise<DungeonRunRecord | 'refused'> {
+  return tx(async (transaction) => {
+    const run = await readOwnRun(transaction, uid, runId, true);
+
+    if (run.status !== 'active' || (await endIfStale(transaction, run, now))) {
+      return 'refused';
+    }
+
+    const floor = getRunFloor(run);
+    const bosses = countTier(run, floor, 'boss');
+
+    if (floor.stairs != null || bosses.placed === 0 || bosses.beaten < bosses.placed) {
+      return 'refused';
+    }
+    await transaction`
+      insert into dungeon_clears (generation, player, key, first_at)
+      values (${WORLD_GENERATION}, ${uid}, ${run.ref.key}, ${now})
+      on conflict do nothing
+    `;
+    return endRun(transaction, run, 'cleared', now);
+  });
+}
+
+/** Walk out of a run. The party is freed and the window stays open */
+export async function leaveDungeonRun(uid: string, runId: string, now: number): Promise<void> {
+  await tx(async (transaction) => {
+    const run = await readOwnRun(transaction, uid, runId, true);
+
+    if (run.status === 'active') {
+      await endRun(transaction, run, 'left', now);
+    }
+  });
+}
+
+/**
+ * Open a stash on the run's floor. Each stash pays once per window,
+ * whichever run of the window reaches it, so a run restarted after a
+ * loss finds it `'taken'`. A stash the floor does not hold, or a run
+ * that is not live, is `'refused'`
+ */
+export async function claimDungeonStash(
+  uid: string,
+  runId: string,
+  stashId: string,
+  now: number,
+): Promise<DungeonStashPrize | 'taken' | 'refused'> {
+  return tx(async (transaction) => {
+    const run = await readOwnRun(transaction, uid, runId, true);
+
+    if (run.status !== 'active' || (await endIfStale(transaction, run, now))) {
+      return 'refused';
+    }
+
+    let stash: FloorStash | null = null;
+
+    for (const placed of getRunFloor(run).stashes) {
+      if (placed.id === stashId) {
+        stash = placed;
+        break;
+      }
+    }
+    if (stash == null) {
+      return 'refused';
+    }
+
+    // The marker is the whole claim: the entrance, the window and the
+    // stash, which names its floor and room
+    const marked = await transaction`
+      insert into dungeon_paid (generation, player, pay_key, window_at)
+      values (${WORLD_GENERATION}, ${uid}, ${`${run.seedKey}:${stash.id}`}, ${run.ref.windowAt})
+      on conflict do nothing
+      returning 1
+    `;
+
+    if (marked.length === 0) {
+      return 'taken';
+    }
+
+    // The kind decides what the stash holds, and the bag takes it in
+    // the marker's transaction, so a claim pays exactly once
+    const items = FLOOR_SPECS.get(run.ref.kind)?.stash?.(run, stash) ?? [];
+    const granted: [ItemStack['item'], number][] = [];
+
+    for (const stack of items) {
+      granted.push([stack.item, stack.amount]);
+    }
+    if (granted.length > 0) {
+      await grantStacksIn(transaction, ITEM_STACKS, uid, granted);
+    }
+    await transaction`
+      update dungeon_runs set updated_at = ${now}
+      where generation = ${WORLD_GENERATION} and id = ${run.id}
+    `;
+    return { stash: stash.id, items };
+  });
+}
+
+/**
+ * Mark a foe on the run's floor beaten, for dungeon-fights to call
+ * when it settles a won fight. Resolves the run, or `'refused'` when
+ * the run is not live or the foe does not stand on its floor
+ */
+export async function markDungeonFoeBeaten(
+  uid: string,
+  runId: string,
+  foeId: string,
+  now: number,
+): Promise<DungeonRunRecord | 'refused'> {
+  return tx(async (transaction) => {
+    const run = await readOwnRun(transaction, uid, runId, true);
+
+    if (run.status !== 'active' || (await endIfStale(transaction, run, now))) {
+      return 'refused';
+    }
+
+    let standing = false;
+
+    for (const foe of getRunFloor(run).foes) {
+      if (foe.id === foeId) {
+        standing = true;
+        break;
+      }
+    }
+    if (!standing) {
+      return 'refused';
+    }
+    if (run.beaten.includes(foeId)) {
+      return run;
+    }
+
+    const beaten = [...run.beaten, foeId];
+
+    await transaction`
+      update dungeon_runs set beaten = ${jsonOf(transaction, beaten)}, updated_at = ${now}
+      where generation = ${WORLD_GENERATION} and id = ${run.id}
+    `;
+    return { ...run, beaten, updatedAt: now };
+  });
+}
+
+/** Whether the player has ever cleared this entrance */
+export async function hasClearedDungeon(uid: string, key: string): Promise<boolean> {
+  const rows = await getSql()`
+    select 1 from dungeon_clears
+    where generation = ${WORLD_GENERATION} and player = ${uid} and key = ${key}
+  `;
+
+  return rows.length > 0;
+}
+
+/**
+ * Start a fight with a foe on the run's floor. Built by dungeon-fights;
+ * the stub keeps the contract's signature and refuses another
+ * player's run as the real one will
+ */
+export async function startDungeonFight(
+  uid: string,
+  runId: string,
+  _foeId: string,
+  _rented: number[],
+): Promise<DungeonFightStart | 'refused' | 'beaten'> {
+  await readOwnRun(getSql(), uid, runId, false);
+  throw new Error('startDungeonFight is built by dungeon-fights');
+}
+
+/**
+ * Settle a dungeon fight from its battle. Built by dungeon-fights; the
+ * stub keeps the contract's signature and refuses another player's
+ * run as the real one will
+ */
+export async function settleDungeonFight(
+  uid: string,
+  runId: string,
+  _foeId: string,
+  _battleId: string,
+): Promise<DungeonFightResult> {
+  await readOwnRun(getSql(), uid, runId, false);
+  throw new Error('settleDungeonFight is built by dungeon-fights');
+}
+
+/**
+ * End the active runs a filter picks that are idle past the limit or
+ * from a turned window, freeing their parties. The Endless Stair has
+ * no window, so only idleness ends a climb. Resolves how many ended
+ */
+async function endStaleRuns(player: string | null, now: number): Promise<number> {
+  const windowAt = getSharedWindow(now);
+  const idleSince = now - RUN_IDLE_LIMIT;
+
+  return tx(async (transaction) => {
+    const ended = await transaction`
+      update dungeon_runs set status = 'left', updated_at = ${now}
+      where generation = ${WORLD_GENERATION} and status = 'active'
+        ${player == null ? transaction`` : transaction`and player = ${player}`}
+        and (
+          updated_at < ${idleSince}
+          or (kind <> ${DungeonKind.EndlessStair} and window_at <> ${windowAt})
+        )
+      returning id
+    `;
+    const ids: string[] = [];
+
+    for (const row of ended) {
+      ids.push(asString(row.id));
+    }
+    if (ids.length > 0) {
+      await transaction`update caught set dungeon_run = null where dungeon_run in ${transaction(ids)}`;
+    }
+    return ids.length;
+  });
+}
+
+/**
+ * The sweep: end every run idle past the limit or from a turned
+ * window and free its party, then forget ended runs and stash markers
+ * from windows before the last. The Endless Stair's markers are kept.
+ * Resolves how many runs it ended
+ */
+export async function sweepDungeonRuns(now: number): Promise<number> {
+  const ended = await endStaleRuns(null, now);
+  const before = getSharedWindow(now) - DUNGEON_SWEEP_KEEP;
+  const sql = getSql();
+
+  await sql`
+    delete from dungeon_runs
+    where generation = ${WORLD_GENERATION} and status <> 'active'
+      and kind <> ${DungeonKind.EndlessStair} and window_at < ${before}
+  `;
+  await sql`
+    delete from dungeon_runs
+    where generation = ${WORLD_GENERATION} and status <> 'active'
+      and kind = ${DungeonKind.EndlessStair} and updated_at < ${now - DUNGEON_SWEEP_KEEP}
+  `;
+  await sql`
+    delete from dungeon_paid
+    where generation = ${WORLD_GENERATION} and window_at > 0 and window_at < ${before}
+  `;
+  return ended;
+}
+
+/** The least time between two sweeps started from the window writes */
+const SWEEP_EVERY = 5 * 60 * 1000;
+
+let sweptAt = 0;
+
+/**
+ * Sweep, unless this server swept in the last few minutes. Called
+ * where the server already turns windows over, so the sweep rides on
+ * traffic and needs no timer of its own
+ */
+export async function sweepDungeonRunsSoon(now: number): Promise<void> {
+  if (now - sweptAt < SWEEP_EVERY) {
+    return;
+  }
+  sweptAt = now;
+  await sweepDungeonRuns(now);
+}

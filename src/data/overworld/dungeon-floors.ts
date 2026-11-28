@@ -1,3 +1,5 @@
+import { DungeonKind } from '../../model/dungeon-record';
+
 /**
  * The numbers the dungeon floor generator draws within. A floor is laid out on a grid of
  * blocks, each 2x2 cells, so the rock always comes in pairs.
@@ -49,12 +51,6 @@ export function isTile(tiles: Uint8Array, cell: number, tile: FloorTile): boolea
   return tiles[cell] === tile;
 }
 
-/** Stands in for `DungeonKind` from `src/model/dungeon-record.ts` until dungeon-runs adds it. */
-export type FloorKind = number;
-
-/** `DungeonKind.Lair`, the one kind whose corridors wander. */
-export const LAIR_KIND: FloorKind = 2;
-
 export type CorridorStyle = 'straight' | 'wandering';
 
 /** How many times a floor is drawn again before it settles for a plain maze. */
@@ -99,6 +95,6 @@ export function getFloorShape(floor: number): FloorShape {
 }
 
 /** A lair's corridors wander like a cave's; every other kind's run straight. */
-export function getCorridorStyle(kind: FloorKind): CorridorStyle {
-  return kind === LAIR_KIND ? 'wandering' : 'straight';
+export function getCorridorStyle(kind: DungeonKind): CorridorStyle {
+  return kind === DungeonKind.Lair ? 'wandering' : 'straight';
 }

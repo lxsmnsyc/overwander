@@ -16,6 +16,7 @@ import { MAX_EFFORT_PER_STAT, MAX_PACKED_IVS, Stats } from '../data/constants/st
 import { MAX_LEVEL } from '../data/constants/levels';
 import Npc, { TRADER_OFFERS } from '../data/overworld/npc';
 import { RaidKind } from '../model/raid-record';
+import { DUNGEON_KINDS, RUN_PARTY_LIMIT } from '../model/dungeon-record';
 import TEAM_SIZE from '../model/team-size';
 import { BOX_COLOURS, BOX_LIMIT, BOX_NAME_LIMIT, BOX_SLOT_LIMIT } from '../model/box-record';
 import { FEATURES } from './switches';
@@ -326,6 +327,26 @@ export const RAID_KIND = v.picklist([
   RaidKind.Noble,
   RaidKind.Tera,
 ]);
+
+/** Which kind of dungeon an entrance opens */
+export const DUNGEON_KIND = v.picklist(DUNGEON_KINDS);
+
+/**
+ * Which dungeon a player stands at, without a window: the server reads
+ * the window off its own clock. The key's shape is checked here;
+ * whether it names this kind and cell is the server's to decide
+ */
+export const DUNGEON_GATE = v.object({
+  kind: DUNGEON_KIND,
+  key: ID,
+  cell: CELL,
+});
+
+/** The catches a dungeon run locks */
+export const DUNGEON_PARTY = listOf(ID, RUN_PARTY_LIMIT);
+
+/** The rented pokemon a dungeon fight is asked to field, by index into its hand */
+export const DUNGEON_RENTED = listOf(GAME_ID, RUN_PARTY_LIMIT);
 
 /** How a battle ended */
 export const BATTLE_OUTCOME = v.picklist([

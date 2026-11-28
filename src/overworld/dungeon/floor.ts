@@ -3,7 +3,6 @@ import {
   type CorridorStyle,
   type Direction,
   FLOOR_TRIES,
-  type FloorKind,
   FloorTile,
   ROOM_FIGHTS_MAX,
   getCorridorStyle,
@@ -11,6 +10,7 @@ import {
   isTile,
   turnBack,
 } from '../../data/overworld/dungeon-floors';
+import type { DungeonKind } from '../../model/dungeon-record';
 import { placeContents } from './contents';
 import { BlockGrid, type Corridor, carveCorridor, claimCorridor, routeCorridor } from './corridors';
 import { findNeighbours, partitionFloor, placeRoom } from './layout';
@@ -32,7 +32,7 @@ export interface FloorRequest {
   seedKey: string;
   /** 0 is the first floor. */
   floor: number;
-  kind: FloorKind;
+  kind: DungeonKind;
   /** One per floor, null for a floor without puzzles. */
   theme: PuzzleTheme | null;
   /** What the kind wants placed. A `boss` marks the last floor, which has no stairs. */

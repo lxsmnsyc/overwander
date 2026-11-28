@@ -1,0 +1,210 @@
+import { requireReader, requireUid } from '../server/auth';
+import check, {
+  DUNGEON_GATE,
+  DUNGEON_PARTY,
+  DUNGEON_RENTED,
+  ID,
+  MAYBE_GAME_ID,
+  TOKEN,
+} from '../server/validate';
+import {
+  advanceDungeonRun as advanceOnServer,
+  claimDungeonStash as claimOnServer,
+  clearDungeonRun as clearOnServer,
+  failDungeonRun as failOnServer,
+  leaveDungeonRun as leaveOnServer,
+  openDungeonRun as openOnServer,
+  readDungeonRun as readOnServer,
+  settleDungeonFight as settleOnServer,
+  startDungeonFight as startOnServer,
+} from '../server/dungeons';
+import type {
+  DungeonFightResult,
+  DungeonFightStart,
+  DungeonGate,
+  DungeonRef,
+  DungeonRunRecord,
+  DungeonStashPrize,
+} from '../model/dungeon-record';
+import { readOnly } from './server-calls';
+import getIdToken from './session';
+
+export type {
+  DungeonFightResult,
+  DungeonFightStart,
+  DungeonRef,
+  DungeonRunRecord,
+  DungeonStashPrize,
+} from '../model/dungeon-record';
+
+/**
+ * Dungeon runs as the browser sees them. Every one of these is a thin
+ * wrapper over [`src/server/dungeons.ts`](../server/dungeons.ts): the
+ * window, the party lock and whether a run may climb, clear or claim
+ * are the server's to decide against its own clock and the floor it
+ * derives from the run's seed
+ */
+
+/** The entrance alone: the server reads the window off its own clock */
+function toGate(ref: DungeonRef): DungeonGate {
+  return { kind: ref.kind, key: ref.key, cell: ref.cell };
+}
+
+/**
+ * Open a run at an entrance with a party, which stays locked until the
+ * run ends. Resolves the run, `'cleared'`, `'busy'` or `'locked'`
+ */
+export async function openDungeonRun(
+  ref: DungeonRef,
+  party: string[],
+  partner?: number,
+): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy'> {
+  return openRunOnServer(await getIdToken(), toGate(ref), party, partner ?? null);
+}
+
+async function openRunOnServer(
+  token: string,
+  ref: DungeonGate,
+  party: string[],
+  partner: number | null,
+): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy'> {
+  'use server';
+  check(TOKEN, token);
+  check(DUNGEON_GATE, ref);
+  check(DUNGEON_PARTY, party);
+  check(MAYBE_GAME_ID, partner);
+  return openOnServer(await requireUid(token), ref, party, partner, Date.now());
+}
+
+/** The player's active or last run at an entrance this window, or null */
+export async function readDungeonRun(ref: DungeonRef): Promise<DungeonRunRecord | null> {
+  return readRunOnServer(await getIdToken(), toGate(ref));
+}
+
+async function readRunOnServer(token: string, ref: DungeonGate): Promise<DungeonRunRecord | null> {
+  'use server';
+  check(TOKEN, token);
+  check(DUNGEON_GATE, ref);
+  return readOnServer(await requireReader(token), ref, Date.now());
+}
+readOnly(readRunOnServer);
+
+/** Climb one floor, once the stairs' guard is beaten */
+export async function advanceDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'> {
+  return advanceRunOnServer(await getIdToken(), runId);
+}
+
+async function advanceRunOnServer(
+  token: string,
+  runId: string,
+): Promise<DungeonRunRecord | 'refused'> {
+  'use server';
+  check(TOKEN, token);
+  check(ID, runId);
+  return advanceOnServer(await requireUid(token), runId, Date.now());
+}
+
+/** End a run as lost; the entrance may be opened again from floor 0 this window */
+export async function failDungeonRun(runId: string): Promise<DungeonRunRecord> {
+  return failRunOnServer(await getIdToken(), runId);
+}
+
+async function failRunOnServer(token: string, runId: string): Promise<DungeonRunRecord> {
+  'use server';
+  check(TOKEN, token);
+  check(ID, runId);
+  return failOnServer(await requireUid(token), runId, Date.now());
+}
+
+/** Clear a run, once the boss on its last floor is beaten */
+export async function clearDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'> {
+  return clearRunOnServer(await getIdToken(), runId);
+}
+
+async function clearRunOnServer(
+  token: string,
+  runId: string,
+): Promise<DungeonRunRecord | 'refused'> {
+  'use server';
+  check(TOKEN, token);
+  check(ID, runId);
+  return clearOnServer(await requireUid(token), runId, Date.now());
+}
+
+/** Walk out of a run; the party is freed and the window stays open */
+export async function leaveDungeonRun(runId: string): Promise<void> {
+  return leaveRunOnServer(await getIdToken(), runId);
+}
+
+async function leaveRunOnServer(token: string, runId: string): Promise<void> {
+  'use server';
+  check(TOKEN, token);
+  check(ID, runId);
+  return leaveOnServer(await requireUid(token), runId, Date.now());
+}
+
+/** Open a stash on the run's floor, once per window */
+export async function claimDungeonStash(
+  runId: string,
+  stashId: string,
+): Promise<DungeonStashPrize | 'taken' | 'refused'> {
+  return claimStashOnServer(await getIdToken(), runId, stashId);
+}
+
+async function claimStashOnServer(
+  token: string,
+  runId: string,
+  stashId: string,
+): Promise<DungeonStashPrize | 'taken' | 'refused'> {
+  'use server';
+  check(TOKEN, token);
+  check(ID, runId);
+  check(ID, stashId);
+  return claimOnServer(await requireUid(token), runId, stashId, Date.now());
+}
+
+/** Start a fight with a foe on the run's floor. Built by dungeon-fights */
+export async function startDungeonFight(
+  runId: string,
+  foeId: string,
+  rented?: number[],
+): Promise<DungeonFightStart | 'refused' | 'beaten'> {
+  return startFightOnServer(await getIdToken(), runId, foeId, rented ?? []);
+}
+
+async function startFightOnServer(
+  token: string,
+  runId: string,
+  foeId: string,
+  rented: number[],
+): Promise<DungeonFightStart | 'refused' | 'beaten'> {
+  'use server';
+  check(TOKEN, token);
+  check(ID, runId);
+  check(ID, foeId);
+  check(DUNGEON_RENTED, rented);
+  return startOnServer(await requireUid(token), runId, foeId, rented);
+}
+
+/** Settle a dungeon fight from its battle. Built by dungeon-fights */
+export async function settleDungeonFight(
+  runId: string,
+  foeId: string,
+  battleId: string,
+): Promise<DungeonFightResult> {
+  return settleFightOnServer(await getIdToken(), runId, foeId, battleId);
+}
+
+async function settleFightOnServer(
+  token: string,
+  runId: string,
+  foeId: string,
+  battleId: string,
+): Promise<DungeonFightResult> {
+  'use server';
+  check(TOKEN, token);
+  check(ID, runId);
+  check(ID, foeId);
+  check(ID, battleId);
+  return settleOnServer(await requireUid(token), runId, foeId, battleId);
+}

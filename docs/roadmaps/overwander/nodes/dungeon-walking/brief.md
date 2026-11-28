@@ -1,7 +1,7 @@
 ---
 id: dungeon-walking
 title: Walking a floor, rules and store
-status: todo
+status: active
 priority: should
 type: feature
 outline: false

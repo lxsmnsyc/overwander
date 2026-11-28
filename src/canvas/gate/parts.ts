@@ -347,6 +347,71 @@ export function gateParts(style: GateStyle, state: GateState): GateParts {
   };
 }
 
+/**
+ * Where the light comes from, against the camera: from the viewer's left
+ * shoulder, so of the two sides a gate turns to the camera the left one is
+ * lit and the right one is not, whichever way the board is turned. It is
+ * the screen's light, as the board's sun is, rather than the world's
+ */
+const LIGHT_LEFT = 0.6;
+const LIGHT_FRONT = 0.8;
+
+/** How bright a face is drawn: a top, a side toward the light, one across it, and one away */
+export const GATE_SHADE_TOP = 1;
+const SHADE_LIT = 1;
+const SHADE_SIDE = 0.76;
+const SHADE_AWAY = 0.6;
+
+/** How squarely a side has to face the light, or away from it, to be drawn lit or in shade */
+const SHADE_FACING = 0.3;
+
+/** How much of a top's brightness a slope gains per unit it tips up */
+const SLOPE_LIFT = 0.25;
+
+/** The warm cast the root sheet's grey stone is drawn in, as the mockup's stone is */
+export const GATE_STONE = '#ece4d4';
+
+/** The stairwell's dark, how much darker its floor is, and how much darker each step down is drawn */
+export const GATE_WELL_DARK = '#4a4438';
+export const GATE_WELL_FLOOR_DARKEN = 0.8;
+export const GATE_STEP_SHADES: readonly number[] = [0.96, 0.84, 0.72, 0.6];
+
+/**
+ * Which way the light comes from across the ground, `[x, z]`, for a camera
+ * turned `yaw` radians. Every renderer shades the gate by it
+ */
+export function getGateLight(yaw: number): [x: number, z: number] {
+  return [
+    -Math.cos(yaw) * LIGHT_LEFT + Math.sin(yaw) * LIGHT_FRONT,
+    Math.sin(yaw) * LIGHT_LEFT + Math.cos(yaw) * LIGHT_FRONT,
+  ];
+}
+
+/** How bright a face with this normal is drawn, with the light coming from `toward` */
+export function getGateShade(
+  normal: readonly [x: number, y: number, z: number],
+  towardX: number,
+  towardZ: number,
+): number {
+  const [nx, ny, nz] = normal;
+
+  if (ny > 0.7) {
+    return GATE_SHADE_TOP;
+  }
+
+  // Sides by how squarely they face the light, slopes lifted toward a top
+  const length = Math.hypot(nx, nz) || 1;
+  const toward = (nx * towardX + nz * towardZ) / length;
+  let shade = SHADE_SIDE;
+
+  if (toward > SHADE_FACING) {
+    shade = SHADE_LIT;
+  } else if (toward < -SHADE_FACING) {
+    shade = SHADE_AWAY;
+  }
+  return Math.min(GATE_SHADE_TOP, shade + Math.max(0, ny) * SLOPE_LIFT);
+}
+
 /** How many sprite ticks one step of the beam's pulse holds: every second tick, 12 steps a second */
 const PULSE_TICKS = 2;
 

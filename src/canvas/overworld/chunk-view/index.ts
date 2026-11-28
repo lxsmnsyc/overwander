@@ -63,8 +63,13 @@ import createBoardScene, {
   hazeAt,
 } from '../../../canvas/three/board-scene';
 import terrainCell from '../../../canvas/overworld/terrain-cell';
-import type { BoardGate } from '../../../canvas/gate/registry';
+import { type BoardGate, GateState } from '../../../canvas/gate/registry';
 import { GATE_REACH, GATE_SPAN, getBeamPulse } from '../../../canvas/gate/parts';
+import {
+  type GateView,
+  type StampedGate,
+  createGateStamps,
+} from '../../../canvas/overworld/gate-sprite';
 import QuadBatch, { type Painter } from '../../../canvas/gl/quad-batch';
 import Bakery, { type Baked } from '../../../canvas/bakery';
 import {
@@ -1151,6 +1156,9 @@ export default function createChunkView(
     return sheet?.ready === true ? { sheet, name: picture.name } : null;
   };
 
+  /** No gates, for a board handed none */
+  const noGates = new Map<number, BoardGate>();
+
   /**
    * The picture a landmark is drawn as, once its sheet is in hand.
    *
@@ -1165,7 +1173,12 @@ export default function createChunkView(
       return null;
     }
 
-    const name = landmarkPicture(kind, props.dug.has(index), props.underground);
+    const name = landmarkPicture(
+      kind,
+      props.dug.has(index),
+      props.underground,
+      props.gates?.get(index)?.style ?? null,
+    );
 
     if (name == null) {
       return null;
@@ -1287,7 +1300,7 @@ export default function createChunkView(
     decorations: Map<number, Decoration>;
     spawns: Map<number, SpawnCoat>;
     phenomena: Map<number, Phenomenon>;
-    gates: Map<number, BoardGate> | undefined;
+    gates: Map<number, BoardGate>;
     order: number[];
   } | null = null;
 
@@ -1298,6 +1311,8 @@ export default function createChunkView(
    */
   let gatesPulsing = false;
   let pulseDrawn = 0;
+  /** The gates' own pictures, for a board with no scene to stand them in */
+  const gateStamps = createGateStamps();
 
   /** How many cells the scene reaches past the board on each side: only the full board reaches further */
   const edgeExtra = (): number => (settings().boardEdge === 'full' ? FULL_BOARD_EXTRA : 0);
@@ -3728,6 +3743,7 @@ export default function createChunkView(
 
     const crowded = [...crowdOn.keys()].sort((a, b) => a - b).join(',');
     const roamed = [...roamers.keys()].sort((a, b) => a - b).join(',');
+    const gates = props.gates ?? noGates;
 
     /**
      * Everything with something standing on it, from the back of the
@@ -3745,7 +3761,7 @@ export default function createChunkView(
       standOrder.decorations !== props.decorations ||
       standOrder.spawns !== props.spawns ||
       standOrder.phenomena !== props.phenomena ||
-      standOrder.gates !== props.gates
+      standOrder.gates !== gates
     ) {
       const blocked: number[] = [];
 
@@ -3771,7 +3787,7 @@ export default function createChunkView(
         ...roamers.keys(),
         ...props.phenomena.keys(),
         ...crowdOn.keys(),
-        ...(props.gates?.keys() ?? []),
+        ...gates.keys(),
       ]) {
         if (reachOf(boardCellOf(index)) <= VIEW_RADIUS) {
           occupied.push(index);
@@ -3788,7 +3804,7 @@ export default function createChunkView(
         decorations: props.decorations,
         spawns: props.spawns,
         phenomena: props.phenomena,
-        gates: props.gates,
+        gates,
         order: depthOrder(occupied, yaw()),
       };
     }
@@ -3812,6 +3828,8 @@ export default function createChunkView(
 
     /** How solid each gate is drawn this frame, by cell */
     const gateFades = new Map<number, number>();
+    /** The gates drawn on the canvas this frame, with no scene to stand them in */
+    const stampedGates: StampedGate[] = [];
 
     for (const index of standOrder.order) {
       const cell = boardCellOf(index);
@@ -3822,7 +3840,7 @@ export default function createChunkView(
       // anything else standing in front of them: its box is as wide as its
       // emblem whichever way the camera is turned, from its foot to the
       // emblem's top
-      if (props.gates?.has(index) === true) {
+      if (gates.has(index)) {
         const lift = flat ? 0 : props.ground.level(cell.x, cell.y) * TERRACE_LIFT;
         const top = at(projectBoardCell(drawnAt, yaw(), lift + GATE_REACH * CELL_LIFT));
         const width = CELL * middle.scale * magnify * Math.max(1, GATE_SPAN);
@@ -3912,6 +3930,31 @@ export default function createChunkView(
             standShadow(quad, middle);
           },
         );
+
+        // With no scene, the gate is drawn here, in its place in the order
+        const gate = show == null ? gates.get(index) : undefined;
+
+        if (gate != null) {
+          const lift = flat ? 0 : props.ground.level(cell.x, cell.y) * TERRACE_LIFT;
+          const view: GateView = {
+            project: (x, z, y) =>
+              at(
+                projectBoardCell(
+                  { x: drawnAt.x + x, y: drawnAt.y + z },
+                  yaw(),
+                  lift + y * CELL_LIFT,
+                ),
+              ),
+            cell: CELL * middle.scale * magnify,
+            yaw: yaw(),
+            flat,
+            clock,
+          };
+
+          stampedGates.push(
+            gateStamps.stamp(context, batch, index, gate, view, gateFades.get(index) ?? 1, ratio),
+          );
+        }
       }
 
       // A bush is drawn before whatever is standing beside it: it is
@@ -4242,8 +4285,16 @@ export default function createChunkView(
     // The dungeon gates, stood where the ground is drawn and at its height
     if (show != null) {
       const standing: SceneGate[] = [];
+      // An open emblem is lifted over the night as a raid site's light is, as the canvas board does
+      const gateLift = props.underground
+        ? 0
+        : Math.min(1, getAmbient(worldTime(), props.latitude).depth * BEACON_NIGHT_LIFT);
 
-      for (const [index, gate] of props.gates ?? []) {
+      for (const [index, gate] of gates) {
+        // Only the gates the stand pass reached, as for everything else standing
+        if (!gateFades.has(index)) {
+          continue;
+        }
         const square = boardCellOf(index);
         const spot = shifted(square);
 
@@ -4252,9 +4303,22 @@ export default function createChunkView(
           style: gate.style,
           state: gate.state,
           alpha: gateFades.get(index) ?? 1,
+          lift: gateLift,
         });
       }
       gatesPulsing = show.gates(standing, clock);
+      pulseDrawn = getBeamPulse(clock);
+    }
+    // Without one they were stamped in the stand pass, and a drawn open one's beam pulses all the same
+    if (show == null) {
+      const stood = new Set<number>();
+
+      gatesPulsing = false;
+      for (const { index, gate } of stampedGates) {
+        stood.add(index);
+        gatesPulsing ||= gate.state === GateState.Open;
+      }
+      gateStamps.forget(stood);
       pulseDrawn = getBeamPulse(clock);
     }
 
@@ -4361,6 +4425,35 @@ export default function createChunkView(
           Math.min(1, night * BEACON_NIGHT_LIFT),
           undefined,
           'smooth',
+        );
+      }
+
+      // So is an open gate's emblem, as the scene leaves it out of the night
+      for (const { gate, emblem, medallion, alpha } of stampedGates) {
+        if (gate.state !== GateState.Open) {
+          continue;
+        }
+        // Lifted only as far as the gate is solid, so one giving way to the player stays faded
+        const lift = Math.min(1, night * BEACON_NIGHT_LIFT) * alpha;
+
+        if (batch == null) {
+          context.save();
+          context.globalAlpha = lift;
+          context.imageSmoothingEnabled = false;
+          context.drawImage(medallion, emblem.left, emblem.top, emblem.width, emblem.height);
+          context.restore();
+          continue;
+        }
+        batch.quad(
+          medallion,
+          { x: 0, y: 0, width: medallion.width, height: medallion.height },
+          [
+            { x: emblem.left, y: emblem.top },
+            { x: emblem.left + emblem.width, y: emblem.top },
+            { x: emblem.left + emblem.width, y: emblem.top + emblem.height },
+            { x: emblem.left, y: emblem.top + emblem.height },
+          ],
+          lift,
         );
       }
     }

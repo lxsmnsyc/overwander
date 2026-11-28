@@ -20,6 +20,8 @@ import { blocksWalk } from '../../overworld/terrain/cliff';
 import { isLavaAt } from '../../overworld/terrain/ground';
 import type { Buddy } from '../../overworld/core';
 import getWorld from '../../overworld/current';
+import { getEntranceStyle } from '../../overworld/dungeon/entrances';
+import { type BoardGate, GateState, hasGateStyle } from '../../canvas/gate/registry';
 import { deriveGender, deriveShiny } from '../../overworld/encounter';
 import namePlace from '../../overworld/place';
 import { spawnKey } from '../../overworld/safari';
@@ -136,6 +138,8 @@ export interface BoardView {
   coats: Map<number, string>;
   /** How each Max Raid's pillar burns this window: purple over a Gigantamax */
   beacons: Map<number, RaidBeacon>;
+  /** The dungeon gates standing on landmark cells, drawn as the gate in place of a landmark */
+  gates: Map<number, BoardGate>;
 }
 
 /** A pokemon standing on the board, with what its fade reads */
@@ -342,6 +346,7 @@ export function buildBoardView(
   const wanderers = new Map<number, Npc>();
   const coats = new Map<number, string>();
   const beacons = new Map<number, RaidBeacon>();
+  const gates = new Map<number, BoardGate>();
   const chunks: BoardChunk[] = [];
   const covering = new Map<string, ChunkSnapshot>();
   /** The chunk's snapshot behind each standing spawn, which is all a meeting needs of it */
@@ -469,6 +474,17 @@ export function buildBoardView(
     // one before it has says so
     carry(chunk.getLandmarkCells(), landmarks);
     carry(chunk.getDecorationCells(), decorations);
+
+    // A landmark whose dungeon registered a gate style stands as that gate.
+    // Every gate is open until the board knows a run's window per entrance
+    for (const cell of chunk.getLandmarkCells().keys()) {
+      const seat = board(cell);
+      const style = seat == null ? null : getEntranceStyle(chunk, cell);
+
+      if (seat != null && style != null && hasGateStyle(style)) {
+        gates.set(seat, { style, state: GateState.Open });
+      }
+    }
 
     const record = records.get(`${x},${y}`);
 
@@ -599,5 +615,6 @@ export function buildBoardView(
     wanderers,
     coats,
     beacons,
+    gates,
   };
 }

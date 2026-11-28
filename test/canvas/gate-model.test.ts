@@ -9,6 +9,8 @@ import {
 } from '../../src/canvas/gate/registry';
 import registerDemoGateStyles from '../../src/canvas/gate/demo-styles';
 import { SPRITE_TICK } from '../../src/canvas/sprites/sheet';
+import { type Mesh, type MeshBasicMaterial, Scene } from 'three';
+import createGateMeshes, { EMBLEM_LIFT } from '../../src/canvas/three/gate-mesh';
 
 const STATES = [GateState.Open, GateState.Cleared, GateState.Locked];
 const GREY = '#9a9a9a';
@@ -174,5 +176,74 @@ describe('getBeamPulse', () => {
       expect(pulse).toBeGreaterThanOrEqual(0.7);
       expect(pulse).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe('the gate in the scene at night', () => {
+  /** A canvas that takes every call and draws nothing, for the medallion */
+  function createBlank(): unknown {
+    const paint = {
+      clearRect() {},
+      fillRect() {},
+      drawImage() {},
+      getImageData: (_x: number, _y: number, width: number, height: number) => ({
+        data: new Uint8ClampedArray(width * height * 4),
+      }),
+      putImageData() {},
+    };
+
+    return { width: 0, height: 0, getContext: () => paint };
+  }
+
+  /** The lifted emblems standing in the scene, by whether they are shown */
+  function findLifts(scene: Scene): Mesh[] {
+    const found: Mesh[] = [];
+
+    scene.traverse((part) => {
+      if (part.name === EMBLEM_LIFT) {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        found.push(part as Mesh);
+      }
+    });
+    return found;
+  }
+
+  it('lifts an open emblem over the night by its fade, and leaves cleared and locked ones dark', () => {
+    vi.stubGlobal('document', { createElement: createBlank });
+
+    const scene = new Scene();
+    const meshes = createGateMeshes(scene);
+    const style = getGateStyles()[0];
+    const at = { x: 0, y: 0, z: 0, style, light: null };
+
+    meshes.place(
+      [
+        { ...at, state: GateState.Open, alpha: 0.5, lift: 0.8 },
+        { ...at, state: GateState.Cleared, alpha: 1, lift: 0.8 },
+        { ...at, state: GateState.Locked, alpha: 1, lift: 0.8 },
+      ],
+      { yaw: 0, lean: Math.PI / 3 },
+      0,
+    );
+
+    // Only the open gate has one, drawn at the lift times its fade
+    const lifts = findLifts(scene);
+
+    expect(lifts).toHaveLength(1);
+    expect(lifts[0].visible).toBe(true);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    expect((lifts[0].material as MeshBasicMaterial).opacity).toBeCloseTo(0.4);
+    expect(lifts[0].renderOrder).toBeGreaterThan(3);
+
+    // By day there is nothing to lift it over
+    meshes.place(
+      [{ ...at, state: GateState.Open, alpha: 1, lift: 0 }],
+      { yaw: 0, lean: Math.PI / 3 },
+      0,
+    );
+    expect(findLifts(scene)[0].visible).toBe(false);
+
+    meshes.dispose();
+    vi.unstubAllGlobals();
   });
 });

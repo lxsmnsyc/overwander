@@ -1351,6 +1351,7 @@ export default function OverworldBoard(props: {
                   dug={dugHere()}
                   auras={auras()}
                   beacons={loaded().beacons}
+                  gates={loaded().gates}
                   decorations={loaded().decorations}
                   spawns={standingHere()}
                   goal={walkGoal()}

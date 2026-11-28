@@ -18,7 +18,18 @@ import {
 } from 'three';
 import type { Colour } from '../gl/colour';
 import { MEDALLION_PIXELS, paintMedallion } from '../gate/emblem';
-import { type GateBox, type GateParts, gateParts, getBeamPulse } from '../gate/parts';
+import {
+  GATE_STEP_SHADES,
+  GATE_STONE,
+  GATE_WELL_DARK,
+  GATE_WELL_FLOOR_DARKEN,
+  type GateBox,
+  type GateParts,
+  gateParts,
+  getBeamPulse,
+  getGateLight,
+  getGateShade,
+} from '../gate/parts';
 import { type GateState, type GateStyle, getGateStyle } from '../gate/registry';
 import { BRICK, SLAB, type StoneTile, readStoneTile } from '../gate/stone';
 
@@ -46,6 +57,13 @@ export interface ScenePlacedGate {
   light: Colour | null;
   /** How solid it is drawn, below 1 while it stands between the camera and the player */
   alpha: number;
+  /**
+   * How far an open gate's emblem is lifted over the night's wash, 0 by
+   * day. A lit emblem is its own light, as a raid site's is, so it is drawn
+   * again in front of the wash at this strength times its fade. A cleared
+   * or locked emblem stands in the night
+   */
+  lift: number;
 }
 
 /** How the camera is looking: round the board, and how far laid back */
@@ -64,28 +82,6 @@ export interface GateMeshes {
   dispose: () => void;
 }
 
-/**
- * Where the light comes from, against the camera: from the viewer's left
- * shoulder, so of the two sides a gate turns to the camera the left one is
- * lit and the right one is not, whichever way the board is turned. It is
- * the screen's light, as the board's sun is, rather than the world's
- */
-const LIGHT_LEFT = 0.6;
-const LIGHT_FRONT = 0.8;
-
-/** How bright a face is drawn: a top, a side toward the light, one across it, and one away */
-const SHADE_TOP = 1;
-const SHADE_LIT = 1;
-const SHADE_SIDE = 0.76;
-const SHADE_AWAY = 0.6;
-
-/** The warm cast the root sheet's grey stone is drawn in, as the mockup's stone is */
-const STONE = '#ece4d4';
-
-/** The stairwell's dark, and how much darker each step down is drawn */
-const WELL_DARK = '#4a4438';
-const STEP_SHADES = [0.96, 0.84, 0.72, 0.6];
-
 /** How many pixels of stone a cell is drawn with, the same as a ground tile */
 const TILE_PIXELS = 16;
 
@@ -96,27 +92,6 @@ interface Paint {
   hex: string;
   darken: number;
   normal: Point;
-}
-
-/** How bright a face with this normal is drawn, with the light coming from `toward` */
-function getShade(normal: Point, towardX: number, towardZ: number): number {
-  const [nx, ny, nz] = normal;
-
-  if (ny > 0.7) {
-    return SHADE_TOP;
-  }
-
-  // Sides by how squarely they face the light, slopes lifted toward a top
-  const length = Math.hypot(nx, nz) || 1;
-  const toward = (nx * towardX + nz * towardZ) / length;
-  let shade = SHADE_SIDE;
-
-  if (toward > 0.3) {
-    shade = SHADE_LIT;
-  } else if (toward < -0.3) {
-    shade = SHADE_AWAY;
-  }
-  return Math.min(SHADE_TOP, shade + Math.max(0, ny) * 0.25);
 }
 
 /**
@@ -178,7 +153,7 @@ class Shape {
     const colour = new Color();
 
     for (const [corner, normal] of this.normals.entries()) {
-      const shade = getShade(normal, towardX, towardZ);
+      const shade = getGateShade(normal, towardX, towardZ);
       const at = corner * 3;
 
       colour.setRGB(
@@ -380,11 +355,11 @@ function addCap(into: Shape, base: Point, cap: GateParts['caps'][number]): void 
 function buildModel(parts: GateParts): Shapes {
   const shapes: Shapes = { brick: new Shape(), slab: new Shape(), paint: new Shape() };
   const well = parts.stairwell;
-  const top: Paint = { hex: STONE, darken: 1, normal: UP_NORMAL };
+  const top: Paint = { hex: GATE_STONE, darken: 1, normal: UP_NORMAL };
 
   // The dais: brick sides, slab tops with the stairwell cut through both
   for (const step of parts.dais) {
-    addSides(shapes.brick, step, STONE);
+    addSides(shapes.brick, step, GATE_STONE);
     addRing(shapes.slab, step, well, step.y1, top, SLAB_ACROSS);
   }
 
@@ -398,18 +373,30 @@ function buildModel(parts: GateParts): Shapes {
     z1: well.z0,
   };
 
-  addSides(shapes.paint, inner, WELL_DARK);
-  addFlat(shapes.paint, well, well.bottom, { hex: WELL_DARK, darken: 0.8, normal: UP_NORMAL }, 1);
+  addSides(shapes.paint, inner, GATE_WELL_DARK);
+  addFlat(
+    shapes.paint,
+    well,
+    well.bottom,
+    { hex: GATE_WELL_DARK, darken: GATE_WELL_FLOOR_DARKEN, normal: UP_NORMAL },
+    1,
+  );
   for (const [index, step] of well.steps.entries()) {
-    const darken = STEP_SHADES[index] ?? STEP_SHADES[STEP_SHADES.length - 1];
+    const darken = GATE_STEP_SHADES[index] ?? GATE_STEP_SHADES[GATE_STEP_SHADES.length - 1];
 
-    addSides(shapes.brick, step, STONE, darken);
-    addFlat(shapes.slab, step, step.y1, { hex: STONE, darken, normal: UP_NORMAL }, SLAB_ACROSS);
+    addSides(shapes.brick, step, GATE_STONE, darken);
+    addFlat(
+      shapes.slab,
+      step,
+      step.y1,
+      { hex: GATE_STONE, darken, normal: UP_NORMAL },
+      SLAB_ACROSS,
+    );
   }
 
   // The pillars and the lintels: brick sides and slab tops
   for (const box of [...parts.pillars, ...parts.lintel]) {
-    addSides(shapes.brick, box, STONE);
+    addSides(shapes.brick, box, GATE_STONE);
     addFlat(shapes.slab, box, box.y1, top, SLAB_ACROSS);
   }
 
@@ -456,6 +443,12 @@ function fadeMaterial(material: MeshBasicMaterial, alpha: number): void {
 
 /** The board's sprites are drawn at render order 1, so a fading gate is drawn after them, over them */
 const FADING_ORDER = 2;
+
+/** The glass, the night's wash among it, is drawn at render order 3, so a lifted emblem comes after it */
+const LIFT_ORDER = 4;
+
+/** What the lifted emblem is called in the scene, for finding it */
+export const EMBLEM_LIFT = 'gate-emblem-lift';
 
 /** How dark the shadow under a solid gate is */
 const SHADOW_ALPHA = 0.28;
@@ -577,6 +570,9 @@ interface Standing {
   shadow: MeshBasicMaterial;
   emblem: Mesh;
   emblemLook: MeshBasicMaterial;
+  /** The open emblem again, drawn after the night's wash, or null for an unlit one */
+  lifted: Mesh | null;
+  liftLook: MeshBasicMaterial | null;
   beam: Mesh | null;
   beamLook: MeshBasicMaterial | null;
   pool: MeshBasicMaterial | null;
@@ -709,6 +705,27 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
     emblem.frustumCulled = false;
     group.add(emblem);
 
+    // A lit emblem again, in front of the night's wash on the glass
+    let lifted: Mesh | null = null;
+    let liftLook: MeshBasicMaterial | null = null;
+
+    if (model.parts.emblem.glow != null) {
+      liftLook = new MeshBasicMaterial({
+        map: model.medallion,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: DoubleSide,
+      });
+      lifted = new Mesh(model.emblem, liftLook);
+      lifted.name = EMBLEM_LIFT;
+      lifted.position.copy(emblem.position);
+      lifted.frustumCulled = false;
+      lifted.renderOrder = LIFT_ORDER;
+      lifted.visible = false;
+      group.add(lifted);
+    }
+
     // The beam and its pool, added light rather than paint
     let beam: Mesh | null = null;
     let beamLook: MeshBasicMaterial | null = null;
@@ -744,7 +761,18 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       group.add(pool);
     }
     scene.add(group);
-    return { group, stone, shadow: shade, emblem, emblemLook, beam, beamLook, pool: poolLook };
+    return {
+      group,
+      stone,
+      shadow: shade,
+      emblem,
+      emblemLook,
+      lifted,
+      liftLook,
+      beam,
+      beamLook,
+      pool: poolLook,
+    };
   }
 
   function place(gates: readonly ScenePlacedGate[], view: GateView, clock: number): boolean {
@@ -755,8 +783,7 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
     let pulsing = false;
 
     // The light comes from the viewer's left shoulder, so it turns with the camera
-    const towardX = -Math.cos(view.yaw) * LIGHT_LEFT + Math.sin(view.yaw) * LIGHT_FRONT;
-    const towardZ = Math.sin(view.yaw) * LIGHT_LEFT + Math.cos(view.yaw) * LIGHT_FRONT;
+    const [towardX, towardZ] = getGateLight(view.yaw);
 
     // Each gate takes the next free one of its style and state, made the first time it is wanted
     for (const gate of gates) {
@@ -809,11 +836,20 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       const order = gate.alpha < 1 ? FADING_ORDER : 0;
 
       for (const part of one.group.children) {
-        part.renderOrder = order;
+        part.renderOrder = part === one.lifted ? LIFT_ORDER : order;
       }
 
       // The emblem faces the camera: turned with it, and leaned back as far as the board is
       one.emblem.rotation.set(-view.lean, view.yaw, 0, 'YXZ');
+
+      // Lifted over the night as far as the gate is solid
+      if (one.lifted != null && one.liftLook != null) {
+        const strength = Math.min(1, Math.max(0, gate.lift)) * gate.alpha;
+
+        one.lifted.visible = strength > 0;
+        one.lifted.rotation.copy(one.emblem.rotation);
+        one.liftLook.opacity = strength;
+      }
 
       // The beam turns round the upright to face the camera and breathes on the sprite clock
       if (one.beam != null && one.beamLook != null) {
@@ -848,6 +884,7 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
         }
         one.shadow.dispose();
         one.emblemLook.dispose();
+        one.liftLook?.dispose();
         one.beamLook?.dispose();
         one.pool?.dispose();
       }

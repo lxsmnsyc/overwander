@@ -129,6 +129,8 @@ export interface SceneGate {
   state: GateState;
   /** How solid it is drawn, below 1 while it stands between the camera and the player */
   alpha: number;
+  /** How far an open gate's emblem is lifted over the night's wash, 0 by day */
+  lift: number;
 }
 
 export interface BoardScene {
@@ -615,6 +617,7 @@ export default function createBoardScene(
           state: gate.state,
           light: lightAt?.(spot.x + 0.5, spot.z + 0.5) ?? null,
           alpha: gate.alpha,
+          lift: gate.lift,
         });
       }
       return gateMeshes.place(standing, { yaw: turned, lean }, clock);

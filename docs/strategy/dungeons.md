@@ -145,7 +145,7 @@ For now, until play shows they need moving. Everything here is paid in what the 
 Settled in [docs/debates/dungeon-gold/debate.md](../debates/dungeon-gold/debate.md).
 
 - **A fight pays what the same foe pays as a stop** (`src/overworld/stop/gold.ts`), and the run's end pays its boss's purse. A run that fails is still paid for the fights it won.
-- **Once per window.** Each fight's purse is keyed by the dungeon, the window, the floor, the room and the player, the way a stop's is, so a run restarted after a loss refights for nothing it was already paid.
+- **Once per window.** Each fight's purse is keyed by the dungeon, the window, the floor, the room and the player, the way a stop's is, so a run restarted after a loss refights for nothing it was already paid. A run keeps the window it opened in until it ends (decided 2026-11-28), so its purses, stashes and clear count for that window, never the one the clock has turned to.
 - **At most 2 paying fights in a floor's rooms**, plus the stairs' guard.
 - **Luck Incense** doubles each purse, as it does every purse today.
 

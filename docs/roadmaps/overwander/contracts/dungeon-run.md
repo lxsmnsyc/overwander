@@ -58,7 +58,7 @@ getSharedWindow(now): number                             // the window every dun
 getDungeonWindow(kind, now): number                      // the shared window; 0 for the Endless Stair
 getSeedKey(ref): string
 asDungeonRunRecord(data): DungeonRunRecord
-isRunIdle(run, now), isRunPastWindow(run, now), isRunLive(run, now): boolean
+isRunIdle(run, now), isRunLive(run, now): boolean
 canReopenRun(last, now): 'open' | 'busy' | 'cleared'
 ```
 
@@ -66,7 +66,7 @@ Server functions (wrappers and their inner `'use server'` bodies in `src/auth/du
 
 ```ts
 openDungeonRun(ref: DungeonRef, party: string[], partner?: number): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy'>
-readDungeonRun(ref: DungeonRef): Promise<DungeonRunRecord | null>          // the caller's active or last run this window
+readDungeonRun(ref: DungeonRef): Promise<DungeonRunRecord | null>          // the caller's active run whatever its window, otherwise their last run this window
 advanceDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'>    // up one floor, only when the stairs guard is beaten
 failDungeonRun(runId: string): Promise<DungeonRunRecord>                   // also reached from a lost fight
 clearDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'>      // only after the boss
@@ -118,6 +118,7 @@ registerDungeonEntrance(kind: DungeonKind, resolve: (chunk: Chunk, cell: number,
 ## Behavior
 
 - A run is keyed by (player, `ref.key`, window). One active run per player and per key, and one per gate (a partial unique index; a second answers `'busy'`). A failed run may be reopened in the same window from floor 0; a cleared run refuses `open` until the window turns.
+- A clear counts in its run's own window (`run.ref.windowAt`), not the window it happened in. A run opened in W and cleared after the turn counts for W, so the gate stays open for a fresh run in the new window. Anything keyed per window (purses, the Hall of Fame, "cleared this window") reads `run.ref.windowAt`, never `now`.
 - A run keeps the window it opened in until it is cleared, failed, left or idle past `RUN_IDLE_LIMIT`: the window turning over never ends it. Its floors, stashes and purses stay keyed by its own window.
 - The window is `floor(now / DUNGEON_WINDOW) * DUNGEON_WINDOW` on the server's UTC clock (`getSharedWindow`), always 0 for the Endless Stair. The caller's `windowAt` never crosses the wire; the returned run carries the server's window.
 - Opening locks the party through `caught.dungeon_run`, set in the open's transaction and cleared when the run fails, clears, is left or is swept. `locked_at` stays the battles'. `isCatchLocked` answers true for either, so every writer that refuses a fighting catch (candy, Nurse Joy, items, box moves, trades, evolution) refuses a catch in a run. HP, status and fainting stay on the catch rows between fights.

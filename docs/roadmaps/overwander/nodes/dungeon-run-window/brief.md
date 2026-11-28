@@ -1,7 +1,8 @@
 ---
 id: dungeon-run-window
 title: A run outlives its window
-status: active
+status: done
+spent: 300000
 priority: should
 type: fix
 outline: false

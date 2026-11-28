@@ -72,7 +72,7 @@ The single overworld fights against the Elite Four members and the Champion are 
 ## Acceptance
 
 - [ ] `pnpm exec vitest run test/overworld/dungeon/elite-four` covers the eight-floor plan with floors 4 to 8 filled, each ladder floor's roster, and the gold bands.
-- [ ] `pnpm test:db test/db/dungeon-elite-four` covers: the badge gate, a lost fight failing the run, each mark paid once, the title paid only at the top of a full climb, quest counters moved, a second clear in the window refused, the Hall of Fame listing only this window's clears, and no fight staged from either lot any more.
+- [ ] `pnpm test:db test/db/dungeon-elite-four` covers: the badge gate, a lost fight failing the run, each mark paid once, the title paid only at the top of a full climb, quest counters moved, a second clear in the window refused, the Hall of Fame listing only this window's clears (a clear counts in its run's own window, `run.ref.windowAt`, per dungeon-run v3), and no fight staged from either lot any more.
 - [ ] `pnpm exec vitest run test/overworld/generation-fingerprint.test.ts` passes untouched.
 - [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 

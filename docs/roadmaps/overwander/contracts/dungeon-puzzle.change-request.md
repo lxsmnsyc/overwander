@@ -1,7 +1,7 @@
 # Change request: dungeon-puzzle v1 to v2
 
 - From node: dungeon-floors
-- Status: open
+- Status: accepted
 
 ## Problem
 
@@ -54,4 +54,4 @@ dungeon-floors built the proposed shape. `PuzzleTheme`, the registry and the Pla
 
 ## Decision
 
-<Filled in by the orchestrator.>
+Accepted on 2026-11-28 after two review rounds; folded into v2.

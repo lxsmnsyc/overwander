@@ -1,7 +1,8 @@
 ---
 id: dungeon-floors
 title: Floor generator
-status: active
+status: done
+spent: 859000
 priority: should
 type: feature
 outline: false

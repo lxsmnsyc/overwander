@@ -17,7 +17,8 @@ import { type Floor, type FloorStash, generateFloor } from '../../src/overworld/
  * browser and of later nodes that need runs without a database. It
  * keeps one player's runs and applies the same rules the server does,
  * read off `src/model/dungeon-record.ts`: one live run per entrance, a
- * cleared gate shut for the window, the party lock, the guard before
+ * cleared gate shut for the window, a run kept in the window it
+ * opened in until it ends, the party lock, the guard before
  * the stairs, the boss before the clear, and each stash once per
  * window. A refused call answers what the server answers; a call the
  * server throws for throws here too.
@@ -62,7 +63,7 @@ export interface FakeRuns {
   markDungeonFoeBeaten(runId: string, foeId: string): Promise<DungeonRunRecord | 'refused'>;
   /** The run holding a catch, or null */
   getLock(catchId: string): string | null;
-  /** End every idle or past-window run, as the server's sweep does */
+  /** End every idle run, as the server's sweep does */
   sweep(): void;
 }
 
@@ -141,11 +142,21 @@ export function createFakeRuns(options: FakeRunsOptions = {}): FakeRuns {
     return run;
   }
 
+  /**
+   * The active run at an entrance, whatever its window, or else the
+   * last run there in this window
+   */
   function readLast(key: string, windowAt: number): DungeonRunRecord | null {
     let last: DungeonRunRecord | null = null;
 
     for (const run of runs.values()) {
-      if (run.ref.key === key && run.ref.windowAt === windowAt) {
+      if (run.ref.key !== key) {
+        continue;
+      }
+      if (run.status === 'active') {
+        return run;
+      }
+      if (run.ref.windowAt === windowAt) {
         last = run;
       }
     }

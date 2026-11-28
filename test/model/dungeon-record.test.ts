@@ -11,7 +11,6 @@ import {
   getSeedKey,
   isRunIdle,
   isRunLive,
-  isRunPastWindow,
   readDungeonKey,
 } from '../../src/model/dungeon-record';
 
@@ -73,13 +72,25 @@ describe('the window', () => {
     );
   });
 
-  it('is always 0 for the Endless Stair', () => {
+  it('is always 0 for the Endless Stair, so a climb stays live while written to', () => {
     expect(getDungeonWindow(DungeonKind.EndlessStair, NOW)).toBe(0);
+    expect(getDungeonWindow(DungeonKind.EndlessStair, NOW + 10 * DUNGEON_WINDOW)).toBe(0);
     const climb = createRun({
       ref: { kind: DungeonKind.EndlessStair, key: KEY, cell: 40, windowAt: 0 },
     });
 
-    expect(isRunPastWindow(climb, NOW + 10 * DUNGEON_WINDOW)).toBe(false);
+    expect(
+      isRunLive({ ...climb, updatedAt: NOW + 10 * DUNGEON_WINDOW }, NOW + 10 * DUNGEON_WINDOW),
+    ).toBe(true);
+  });
+
+  it('never ends a run when it turns over', () => {
+    const later = WINDOW + DUNGEON_WINDOW + 60_000;
+    const run = createRun({ updatedAt: later - RUN_IDLE_LIMIT });
+
+    expect(getDungeonWindow(DungeonKind.Hideout, later)).not.toBe(run.ref.windowAt);
+    expect(isRunLive(run, later)).toBe(true);
+    expect(isRunLive(run, later + 1)).toBe(false);
   });
 });
 
@@ -122,6 +133,20 @@ describe('reopening', () => {
 
   it('reopens over an idle run', () => {
     expect(canReopenRun(createRun(), NOW + RUN_IDLE_LIMIT + 1)).toBe('open');
+  });
+
+  it('is busy while a run from an earlier window still climbs', () => {
+    const later = WINDOW + DUNGEON_WINDOW;
+
+    expect(canReopenRun(createRun({ updatedAt: later }), later)).toBe('busy');
+    expect(canReopenRun(createRun({ updatedAt: later }), later + RUN_IDLE_LIMIT + 1)).toBe('open');
+  });
+
+  it('opens over a run cleared or failed in an earlier window', () => {
+    const later = WINDOW + DUNGEON_WINDOW;
+
+    expect(canReopenRun(createRun({ status: 'cleared', updatedAt: later }), later)).toBe('open');
+    expect(canReopenRun(createRun({ status: 'failed', updatedAt: later }), later)).toBe('open');
   });
 
   it('keeps a cleared gate shut until the window turns', () => {

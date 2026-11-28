@@ -160,8 +160,8 @@ export function readDungeonKey(key: string): {
 
 /**
  * The window every dungeon shares at this moment, the Endless Stair
- * excepted (see `getDungeonWindow`). The sweep reads it to tell a
- * turned window from this one
+ * excepted (see `getDungeonWindow`). The sweep reads it to tell
+ * which windows are old enough to forget
  */
 export function getSharedWindow(now: number): number {
   return Math.floor(now / DUNGEON_WINDOW) * DUNGEON_WINDOW;
@@ -169,8 +169,8 @@ export function getSharedWindow(now: number): number {
 
 /**
  * The window a run of this kind opened now belongs to: the shared
- * window, except the Endless Stair, which has none. Its runs are
- * always in window 0, so only the idle rule ever ends a climb
+ * window, except the Endless Stair, which has none: its runs are
+ * always in window 0. A run keeps this window for as long as it lasts
  */
 export function getDungeonWindow(kind: DungeonKind, now: number): number {
   return kind === DungeonKind.EndlessStair ? 0 : getSharedWindow(now);
@@ -220,40 +220,34 @@ export function isRunIdle(run: DungeonRunRecord, now: number): boolean {
 }
 
 /**
- * Whether a run belongs to a window that has turned. The Endless
- * Stair's runs never do
+ * Whether a run is active and not idle. The window turning over never
+ * ends a run: it keeps the window it opened in until it is cleared,
+ * failed, left or idle
  */
-export function isRunPastWindow(run: DungeonRunRecord, now: number): boolean {
-  return (
-    run.ref.kind !== DungeonKind.EndlessStair &&
-    run.ref.windowAt !== getDungeonWindow(run.ref.kind, now)
-  );
-}
-
-/** Whether a run is active and neither idle nor from a turned window */
 export function isRunLive(run: DungeonRunRecord, now: number): boolean {
-  return run.status === 'active' && !isRunIdle(run, now) && !isRunPastWindow(run, now);
+  return run.status === 'active' && !isRunIdle(run, now);
 }
 
 /**
  * What opening the entrance again would answer, given the player's
- * last run at it. A run from a turned window says nothing about this
- * one. In this window a live run is `'busy'`, a cleared one is
- * `'cleared'` until the window turns, and a failed or left one may be
- * opened again from floor 0
+ * last run at it: the active one, whatever its window, or else the
+ * last of this window. A live run is `'busy'`, a run cleared in this
+ * window is `'cleared'` until the window turns, and anything else
+ * (failed, left, idle, or cleared in an earlier window) may be opened
+ * again from floor 0
  */
 export function canReopenRun(
   last: DungeonRunRecord | null,
   now: number,
 ): 'open' | 'busy' | 'cleared' {
-  if (last == null || isRunPastWindow(last, now)) {
+  if (last == null) {
     return 'open';
-  }
-  if (last.status === 'cleared') {
-    return 'cleared';
   }
   if (isRunLive(last, now)) {
     return 'busy';
+  }
+  if (last.status === 'cleared' && last.ref.windowAt === getDungeonWindow(last.ref.kind, now)) {
+    return 'cleared';
   }
   return 'open';
 }

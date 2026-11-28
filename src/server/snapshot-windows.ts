@@ -102,7 +102,7 @@ export async function writeSnapshotWindow(
   });
 
   // A window that turned over here is when the dungeon runs are swept
-  // too: an idle run frees its party, and one from a past window ends.
+  // too: an idle run frees its party, and old windows are forgotten.
   // The server's clock decides, never the window the caller sent. It
   // is not awaited and its failure is only logged, so a sweep that
   // goes wrong never fails the player's write

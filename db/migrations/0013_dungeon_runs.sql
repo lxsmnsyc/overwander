@@ -26,8 +26,9 @@ create table public.dungeon_runs (
 
 comment on table public.dungeon_runs is 'One climb through a dungeon entrance; the party stays locked while it is active';
 
--- One active run per player and entrance, whatever its window: the
--- sweep ends a run from a turned window before another may open.
+-- One active run per player and entrance, whatever its window. A run
+-- ends by an idle sweep, a fail, a clear or a leave, never when its
+-- window turns.
 create unique index dungeon_runs_active on public.dungeon_runs
   using btree (generation, player, key) where (status = 'active');
 

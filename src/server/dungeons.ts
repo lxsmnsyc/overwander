@@ -35,13 +35,14 @@ import { asNumber, asString, asStringArray } from './read';
 /**
  * Dungeon runs, written with admin credentials.
  *
- * A run is one player's climb through one entrance in one window. It
- * locks the party it was opened with (`caught.dungeon_run`) until it
- * fails, clears, is left or is swept, and it moves only when the
- * server can check the move against the floor it derives from the
- * run's seed: a guard beaten before the stairs, a boss before the
- * clear, a stash that is really there. The browser plays the puzzles
- * and the server never checks them.
+ * A run is one player's climb through one entrance, keyed by the
+ * window it opened in and kept in it until it ends: the window
+ * turning over never ends a run. It locks the party it was opened
+ * with (`caught.dungeon_run`) until it fails, clears, is left or is
+ * swept, and it moves only when the server can check the move against
+ * the floor it derives from the run's seed: a guard beaten before
+ * the stairs, a boss before the clear, a stash that is really there.
+ * The browser plays the puzzles and the server never checks them.
  *
  * The window and every idle check read the server's clock, passed in
  * as `now` by the server functions in `src/auth/dungeon.ts`.
@@ -167,8 +168,8 @@ async function endRun(
 }
 
 /**
- * A run that has gone idle or outlived its window, ended as the sweep
- * would end it. Answers whether it was
+ * A run that has gone idle, ended as the sweep would end it. Answers
+ * whether it was
  */
 async function endIfStale(transaction: Tx, run: DungeonRunRecord, now: number): Promise<boolean> {
   if (run.status !== 'active' || isRunLive(run, now)) {
@@ -199,7 +200,11 @@ function checkRef(ref: DungeonGate): void {
   }
 }
 
-/** The player's last run at an entrance in a window, or null */
+/**
+ * The player's run at an entrance: the active one, whatever window it
+ * opened in, or else the last one of this window, or null. A run that
+ * started in an earlier window and ended says nothing about this one
+ */
 async function readLastRun(
   sql: Sql | Tx,
   uid: string,
@@ -209,8 +214,8 @@ async function readLastRun(
   const rows = await sql`
     select * from dungeon_runs
     where generation = ${WORLD_GENERATION} and player = ${uid} and key = ${key}
-      and window_at = ${windowAt}
-    order by started_at desc, id desc
+      and (status = 'active' or window_at = ${windowAt})
+    order by status = 'active' desc, started_at desc, id desc
     limit 1
   `;
   const row = rows.at(0);
@@ -262,7 +267,8 @@ export async function openDungeonRun(
   const opened: DungeonRef = { kind: ref.kind, key: ref.key, cell: ref.cell, windowAt };
 
   return tx(async (transaction) => {
-    // This window's last run here decides whether another may open
+    // The active run here, from any window, or else this window's last
+    // run decides whether another may open
     const last = await readLastRun(transaction, uid, ref.key, windowAt);
     const reopen = canReopenRun(last, now);
 
@@ -331,9 +337,10 @@ export async function openDungeonRun(
 }
 
 /**
- * The player's active or last run at an entrance this window, or null.
- * A run still marked active that has gone idle or outlived its window
- * reads as left, which is what the sweep will make it
+ * The player's active run at an entrance, whatever window it opened
+ * in, or else their last run there this window, or null. A run still
+ * marked active that has gone idle reads as left, which is what the
+ * sweep will make it
  */
 export async function readDungeonRun(
   uid: string,
@@ -608,12 +615,11 @@ export async function settleDungeonFight(
 }
 
 /**
- * End the active runs a filter picks that are idle past the limit or
- * from a turned window, freeing their parties. The Endless Stair has
- * no window, so only idleness ends a climb. Resolves how many ended
+ * End the active runs a filter picks that are idle past the limit,
+ * freeing their parties. A run's window turning over never ends it.
+ * Resolves how many ended
  */
 async function endStaleRuns(player: string | null, now: number): Promise<number> {
-  const windowAt = getSharedWindow(now);
   const idleSince = now - RUN_IDLE_LIMIT;
 
   return tx(async (transaction) => {
@@ -621,10 +627,7 @@ async function endStaleRuns(player: string | null, now: number): Promise<number>
       update dungeon_runs set status = 'left', updated_at = ${now}
       where generation = ${WORLD_GENERATION} and status = 'active'
         ${player == null ? transaction`` : transaction`and player = ${player}`}
-        and (
-          updated_at < ${idleSince}
-          or (kind <> ${DungeonKind.EndlessStair} and window_at <> ${windowAt})
-        )
+        and updated_at < ${idleSince}
       returning id
     `;
     const ids: string[] = [];
@@ -640,10 +643,12 @@ async function endStaleRuns(player: string | null, now: number): Promise<number>
 }
 
 /**
- * The sweep: end every run idle past the limit or from a turned
- * window and free its party, then forget ended runs and stash markers
- * from windows before the last. The Endless Stair's markers are kept.
- * Resolves how many runs it ended
+ * The sweep: end every run idle past the limit and free its party,
+ * then forget ended runs and stash markers from windows before the
+ * last. A marker stays while one of the player's runs is still active
+ * in its window, so a run that outlives its window cannot be paid
+ * twice. The Endless Stair's markers are kept. Resolves how many runs
+ * it ended
  */
 export async function sweepDungeonRuns(now: number): Promise<number> {
   const ended = await endStaleRuns(null, now);
@@ -661,8 +666,14 @@ export async function sweepDungeonRuns(now: number): Promise<number> {
       and kind = ${DungeonKind.EndlessStair} and updated_at < ${now - DUNGEON_SWEEP_KEEP}
   `;
   await sql`
-    delete from dungeon_paid
-    where generation = ${WORLD_GENERATION} and window_at > 0 and window_at < ${before}
+    delete from dungeon_paid as paid
+    where paid.generation = ${WORLD_GENERATION} and paid.window_at > 0
+      and paid.window_at < ${before}
+      and not exists (
+        select 1 from dungeon_runs as run
+        where run.generation = paid.generation and run.player = paid.player
+          and run.window_at = paid.window_at and run.status = 'active'
+      )
   `;
   return ended;
 }

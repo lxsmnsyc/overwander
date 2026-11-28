@@ -91,6 +91,46 @@ describe('the fake runs', () => {
     expect(await runs.openDungeonRun(REF, ['a'])).toMatchObject({ status: 'active' });
   });
 
+  it('keeps a run going past the turn of its window', async () => {
+    const clock = createClock();
+    const runs = createFakeRuns({
+      now: clock.now,
+      catches: ['a'],
+      floor: drawFloor,
+      stash: () => [],
+    });
+    // Opened ten minutes before the turn at 15:00 UTC, and still going
+    // a minute after it
+    const turn = Date.UTC(2026, 10, 28, 15);
+
+    clock.set(turn - 10 * 60_000);
+    const run = await openRun(runs);
+
+    clock.set(turn + 60_000);
+    runs.sweep();
+
+    expect(runs.getLock('a')).toBe(run.id);
+    expect(await runs.openDungeonRun(REF, ['a'])).toBe('busy');
+    expect(await runs.readDungeonRun(REF)).toMatchObject({ id: run.id, status: 'active' });
+    expect(await runs.claimDungeonStash(run.id, '0:1:stash')).toEqual({
+      stash: '0:1:stash',
+      items: [],
+    });
+
+    await runs.advanceDungeonRun(run.id);
+    await runs.markDungeonFoeBeaten(run.id, '1:0:0');
+    await runs.advanceDungeonRun(run.id);
+    await runs.markDungeonFoeBeaten(run.id, '2:0:0');
+    const cleared = await runs.clearDungeonRun(run.id);
+
+    expect(cleared).toMatchObject({ status: 'cleared', seedKey: run.seedKey });
+
+    const next = await runs.openDungeonRun(REF, ['a']);
+
+    expect(next).toMatchObject({ status: 'active' });
+    expect(next).not.toMatchObject({ seedKey: run.seedKey });
+  });
+
   it('pays a stash once per window and sweeps an idle run', async () => {
     const clock = createClock();
     const runs = createFakeRuns({

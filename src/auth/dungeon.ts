@@ -76,7 +76,10 @@ async function openRunOnServer(
   return openOnServer(await requireUid(token), ref, party, partner, Date.now());
 }
 
-/** The player's active or last run at an entrance this window, or null */
+/**
+ * The player's active run at an entrance whatever its window,
+ * otherwise their last run there this window, or null
+ */
 export async function readDungeonRun(ref: DungeonRef): Promise<DungeonRunRecord | null> {
   return readRunOnServer(await getIdToken(), toGate(ref));
 }

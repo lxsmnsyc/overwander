@@ -393,6 +393,107 @@ describe('climbing', () => {
   });
 });
 
+describe('a run past its window', () => {
+  // Opened ten minutes before the window turns, then played after it
+  const turn = WINDOW + DUNGEON_WINDOW;
+  const opened = turn - 10 * 60 * 1000;
+
+  it('keeps climbing, claims a stash and clears on its own window', async () => {
+    await plant('dr-a', player.uid);
+    await plant('dr-b', player.uid);
+
+    const run = await open(createRef(1), ['dr-a'], opened);
+    const after = turn + 60 * 1000;
+
+    expect(run.ref.windowAt).toBe(WINDOW);
+    expect(await sweepDungeonRuns(after)).toBe(0);
+    expect(await readLock('dr-a')).toBe(run.id);
+    expect(await openDungeonRun(player.uid, createRef(1), ['dr-b'], null, after)).toBe('busy');
+    expect(await readDungeonRun(player.uid, createRef(1), after)).toMatchObject({
+      id: run.id,
+      status: 'active',
+      seedKey: run.seedKey,
+    });
+
+    expect(await claimDungeonStash(player.uid, run.id, '0:1:stash', after)).toMatchObject({
+      stash: '0:1:stash',
+    });
+
+    const paid = await sql`select pay_key, window_at from dungeon_paid`;
+
+    expect(paid.at(0)?.pay_key).toBe(`${run.seedKey}:0:1:stash`);
+    expect(Number(paid.at(0)?.window_at)).toBe(WINDOW);
+
+    expect(await advanceDungeonRun(player.uid, run.id, after)).toMatchObject({ floor: 1 });
+    await markDungeonFoeBeaten(player.uid, run.id, GUARD, after);
+    expect(await advanceDungeonRun(player.uid, run.id, after)).toMatchObject({ floor: 2 });
+    await markDungeonFoeBeaten(player.uid, run.id, BOSS, after);
+    expect(await clearDungeonRun(player.uid, run.id, after)).toMatchObject({
+      status: 'cleared',
+      seedKey: `${run.ref.key}:${WINDOW}`,
+    });
+    expect(await readLock('dr-a')).toBeNull();
+  });
+
+  it('lets a fresh run open in the new window once it ends', async () => {
+    await plant('dr-a', player.uid);
+
+    const run = await open(createRef(1), ['dr-a'], opened);
+    const after = turn + 60 * 1000;
+
+    await advanceDungeonRun(player.uid, run.id, after);
+    await markDungeonFoeBeaten(player.uid, run.id, GUARD, after);
+    await advanceDungeonRun(player.uid, run.id, after);
+    await markDungeonFoeBeaten(player.uid, run.id, BOSS, after);
+    await clearDungeonRun(player.uid, run.id, after);
+
+    // Cleared in the old window, so the new window's gate is open and
+    // the read starts fresh
+    expect(await readDungeonRun(player.uid, createRef(1), after)).toBeNull();
+
+    const next = await open(createRef(1), ['dr-a'], after + 1);
+
+    expect(next.ref.windowAt).toBe(turn);
+    expect(next.seedKey).toBe(`${next.ref.key}:${turn}`);
+    expect(await claimDungeonStash(player.uid, next.id, '0:1:stash', after + 1)).toMatchObject({
+      stash: '0:1:stash',
+    });
+
+    // A run cleared in this window still shuts the gate until it turns
+    await advanceDungeonRun(player.uid, next.id, after + 2);
+    await markDungeonFoeBeaten(player.uid, next.id, GUARD, after + 2);
+    await advanceDungeonRun(player.uid, next.id, after + 2);
+    await markDungeonFoeBeaten(player.uid, next.id, BOSS, after + 2);
+    await clearDungeonRun(player.uid, next.id, after + 2);
+
+    expect(await openDungeonRun(player.uid, createRef(1), ['dr-a'], null, after + 3)).toBe(
+      'cleared',
+    );
+  });
+
+  it('reads an idle run from the old window as left', async () => {
+    await plant('dr-a', player.uid);
+
+    const run = await open(createRef(1), ['dr-a'], opened);
+    const idle = opened + RUN_IDLE_LIMIT + 1;
+
+    expect(await readDungeonRun(player.uid, createRef(1), idle)).toMatchObject({
+      id: run.id,
+      status: 'left',
+    });
+  });
+
+  it('lets a fresh run open in the new window after a failure', async () => {
+    await plant('dr-a', player.uid);
+
+    const run = await open(createRef(1), ['dr-a'], opened);
+
+    await failDungeonRun(player.uid, run.id, turn + 1);
+
+    expect((await open(createRef(1), ['dr-a'], turn + 2)).ref.windowAt).toBe(turn);
+  });
+});
+
 describe('stashes', () => {
   it('pays once per window, even to a run restarted after a loss', async () => {
     await plant('dr-a', player.uid);
@@ -479,7 +580,7 @@ describe('the sweep', () => {
     expect(await advanceDungeonRun(player.uid, run.id, later)).toBe('refused');
   });
 
-  it("ends a run from a turned window, but not the Endless Stair's", async () => {
+  it('leaves a run alone when its window turns, and ends it once idle', async () => {
     await plant('dr-a', player.uid);
     await plant('dr-b', player.uid);
 
@@ -493,10 +594,62 @@ describe('the sweep', () => {
 
     await sql`update dungeon_runs set updated_at = ${turned - 1}`;
 
-    expect(await sweepDungeonRuns(turned)).toBe(1);
-    expect(await readLock('dr-a')).toBeNull();
+    expect(await sweepDungeonRuns(turned)).toBe(0);
+    expect(await readLock('dr-a')).toBe(run.id);
     expect(await readLock('dr-b')).toBe(climb.id);
-    expect(await advanceDungeonRun(player.uid, run.id, turned)).toBe('refused');
+
+    // An hour on with nothing written, both have gone idle
+    const idle = turned + RUN_IDLE_LIMIT;
+
+    expect(await sweepDungeonRuns(idle)).toBe(2);
+    expect(await readLock('dr-a')).toBeNull();
+    expect(await readLock('dr-b')).toBeNull();
+    expect(await advanceDungeonRun(player.uid, run.id, idle)).toBe('refused');
+  });
+
+  it('keeps a stash marker while its run outlives the window', async () => {
+    await plant('dr-a', player.uid);
+
+    const run = await open(createRef(1), ['dr-a']);
+
+    await claimDungeonStash(player.uid, run.id, '0:1:stash', NOW);
+
+    // A day and more past its window, still written to, so still active
+    const late = WINDOW + 2 * 24 * 60 * 60 * 1000;
+
+    await sql`update dungeon_runs set updated_at = ${late}`;
+    await sweepDungeonRuns(late);
+
+    expect(await claimDungeonStash(player.uid, run.id, '0:1:stash', late)).toBe('taken');
+
+    // Once the run ends, the next sweep forgets the old window's marker
+    await leaveDungeonRun(player.uid, run.id, late);
+    await sweepDungeonRuns(late);
+
+    expect(await sql`select 1 from dungeon_paid`).toHaveLength(0);
+  });
+
+  it("forgets another player's old marker while this player's run is active", async () => {
+    await plant('dr-a', player.uid);
+    await plant('dr-r', rival.uid);
+
+    const run = await open(createRef(1), ['dr-a']);
+    const theirs = await open(createRef(1), ['dr-r'], NOW, rival);
+
+    await claimDungeonStash(player.uid, run.id, '0:1:stash', NOW);
+    await claimDungeonStash(rival.uid, theirs.id, '0:1:stash', NOW);
+    await leaveDungeonRun(rival.uid, theirs.id, NOW);
+
+    // Only the player's run is still written to a day and more on
+    const late = WINDOW + 2 * 24 * 60 * 60 * 1000;
+
+    await sql`update dungeon_runs set updated_at = ${late} where id = ${run.id}`;
+    await sweepDungeonRuns(late);
+
+    const kept = await sql`select player from dungeon_paid`;
+
+    expect(kept).toHaveLength(1);
+    expect(kept.at(0)?.player).toBe(player.uid);
   });
 
   it('ends a stale run before the same party opens another', async () => {

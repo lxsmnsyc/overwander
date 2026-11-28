@@ -47,7 +47,8 @@ getRunFloor(run): Floor   // a cache over drawRunFloor, dropped when getRunFloor
 # Change request: dungeon-run v4 to v5
 
 - From node: dungeon-entrances
-- Status: open
+- Status: accepted
+- Decision: accepted on 2026-11-28 after two review rounds; folded into v5, with the rule that kinds register from their kind files before the seal.
 
 ## Problem
 

@@ -60,7 +60,7 @@ The legends (Red, Steven, N and the rest of `legends.yaml`) leave the Champion's
 
 ## Steps
 
-- [ ] The entrance: a standalone `DungeonGate` through `placeGate` and a named draw of its own (`world.draws('dungeon:summit')`), as rare as a Battle Frontier facility. Register a `Summit` gate style (trim, caps and emblem chosen here; the emblem shows the seated legend). `GateState.Locked` until the account holds any `CHAMPION_TITLES` award, and the server's open refuses a run without one.
+- [ ] The entrance: a standalone `DungeonGate` through a `GateSite` from the kind file's gate plan (`registerDungeonGate`, dungeon-run v5) and a named draw of its own (`world.draws('dungeon:summit')`), as rare as a Battle Frontier facility. Register a `Summit` gate style (trim, caps and emblem chosen here; the emblem shows the seated legend). `GateState.Locked` until the account holds any `CHAMPION_TITLES` award, and the server's open refuses a run without one.
 - [ ] The seat: each Summit rolls one legend per window from its cell and the window (`LEGENDS`), so the gate can show who is up there before the player commits.
 - [ ] `registerDungeonKind(Summit, ...)`: floors 1 to 4 are puzzle floors, one theme each, drawn from every theme in the puzzle registry with no theme twice in a run (today Victory Road's three; lair and hideout themes join as their nodes land). Ace trainers in the rooms (at most 2 paying) and an ace on each staircase, at the legend level band. Floor 5 is one room: the legend, their own six from `LEGEND_PARTIES`, in their own sheet.
 - [ ] Run rules as every kind: party locked, own medicine only, once per window per Summit.

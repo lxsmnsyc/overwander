@@ -23,6 +23,10 @@ shared:
   - src/overworld/chunk-snapshot.ts
   - src/game/overworld/interact.ts
   - src/data/text/*/dungeon.yaml
+  - src/server/dungeons.ts
+  - test/dungeon/fake-runs.ts
+  - src/overworld/dungeon/entrances.ts
+  - src/overworld/dungeon/kinds/**
 provides: []
 depends_on:
   - on: dungeon-walking
@@ -68,6 +72,8 @@ The single overworld fights against the Elite Four members and the Champion are 
 - [ ] `onFoeWon` pays each member's mark; `onCleared` pays the Champion title, moves the `Foe.EliteFour` and `Foe.Champion` quest counters, and pays the gold of the Gold table. A loss on floors 4 to 8 fails the run, and the next climb starts where `startFloor` says.
 - [ ] Retire the old paths: `stagedParty`, `enterStop` and `awardFor` stop serving `EliteFour` and `Champion` (keep existing stored `rocket_stops` rows readable), `interact.ts` opens the League flow instead of the stop dialog, text changes in en, ja and es.
 - [ ] Standings: a tower cleared this window marks the League gate like a cleared raid, and the Hall of Fame reads the same clears.
+- [ ] The server checks the gate (from dungeon-entrances' review): `openDungeonRun` throws `invalid` when `findDungeonEntrance(world, gate)` is null, and `test/dungeon/fake-runs.ts` follows. This is the first kind node to register a resolver; if another kind lands first, it takes this step.
+- [ ] Register the League's resolver from its kind file in `src/overworld/dungeon/kinds/` (dungeon-run v5): registries seal on the first chunk read, so a resolver never registers from a lazily imported module. If no kind has built the shared loader yet, build it here (see the dungeon-lairs brief's step).
 
 ## Acceptance
 

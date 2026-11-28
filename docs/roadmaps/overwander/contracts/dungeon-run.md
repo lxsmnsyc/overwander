@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 4
+version: 5
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -25,7 +25,7 @@ export const enum DungeonKind {
 /** Which dungeon a player stands at. `key` is stable for one entrance. */
 export interface DungeonRef {
   kind: DungeonKind;
-  key: string;       // `${generation}:${kind}:${chunkX},${chunkY}:${cell}`
+  key: string;       // `${generation}:${kind}:${depth}:${chunkX},${chunkY}:${cell}`, depth 0 or 1
   cell: number;      // the entrance's cell in its chunk
   windowAt: number;  // the raid-style window, for the browser's own use; the server sets its own
 }
@@ -120,13 +120,30 @@ registerDungeonKind(kind: DungeonKind, spec: {
 }): void
 ```
 
-Entrances (implemented by dungeon-entrances):
+Entrances (implemented by dungeon-entrances; pure, shared by browser and server):
 
 ```ts
-/** Which dungeon, if any, stands on a landmark cell. Pure, from the chunk. */
-dungeonAt(chunk: Chunk, cell: number): DungeonRef | null
-registerDungeonEntrance(kind: DungeonKind, resolve: (chunk: Chunk, cell: number, landmark: Landmark) => DungeonRef | null): void
+// src/model/dungeon-record.ts
+getDungeonKey(generation, kind, depth, chunkX, chunkY, cell): string
+readDungeonKey(key): { generation; kind; depth; chunkX; chunkY; cell } | null  // depth 0 or 1, else null
+
+// src/overworld/dungeon/entrances.ts
+dungeonAt(chunk: Chunk, cell: number, now?: number): DungeonRef | null  // windowAt from now, 0 without it
+registerDungeonEntrance(kind, resolve: (chunk, cell, landmark) => DungeonRef | null): void
+export interface GateSite { label: string; anchor?: number; chance?: number }
+export type GatePlan = (chunk: Chunk, landmarks: ReadonlyMap<number, Landmark>) => GateSite[]; // never reads chunk.getLandmarkCells
+registerDungeonGate(kind, plan: GatePlan): void  // placed only while the kind also has a resolver
+resetDungeonEntrances(): void                    // tests only
+createEntranceRef(chunk, cell, kind): DungeonRef // on the chunk's own layer
+registerEntranceStyle(kind, style: GateStyle): void
+getEntranceStyle(chunk, cell): GateStyle | null  // for the board's gates map
+findDungeonEntrance(world: World, gate: DungeonGate): DungeonRef | null // on the key's own layer
+GATE_SHADE = 4; getGateShade(cell): number[]     // the cells the emblem hangs over
 ```
+
+- `Landmark.DungeonGate` is placed, never rolled: it has no yaml record, so no biome pool or live world moves. Gates are placed after scenery, one draw stream per site (`${seed}dungeon-gates:${kind}:${label}:${anchor}`). A gate needs flat dry ground, walkable ground south, and its 4 shade cells north inside the chunk and empty, so none stands in a chunk's top 4 rows.
+- The entrance and gate registries seal on the first `placeDungeonGates` (the first chunk read). Registering after that throws. A kind registers from its file in `src/overworld/dungeon/kinds/`, loaded by eager glob and run before the seal, never from a lazily imported module. The first kind node builds that loader.
+- With no gate plan registered, chunks are identical to before (pinned by the fingerprint and 2000-chunk digests on both layers).
 
 ## Behavior
 
@@ -160,3 +177,4 @@ registerDungeonEntrance(kind: DungeonKind, resolve: (chunk: Chunk, cell: number,
 - v2 (2026-11-28): frozen by dungeon-runs. Lock through `caught.dungeon_run`; server-side window, gate-only input; `updatedAt`, `beaten`, prize types; `registerDungeonFloors`, `markDungeonFoeBeaten`; `not-yours` from every call; medicine allowed during a run. See [the change request](dungeon-run.change-request.md).
 - v3 (2026-11-28): a run outlives its window (maintainer's decision); the sweep ends idle runs only. Built by dungeon-run-window.
 - v4 (2026-11-28): floors are drawn by the shared `run-floor.ts` and `kinds/` files; `registerDungeonFloors` becomes `registerDungeonStash` (the stash roll only). Built by dungeon-walking.
+- v5 (2026-11-28): the dungeon key carries the layer; gate placement (`registerDungeonGate`, `GateSite`, `GatePlan`), styles, `findDungeonEntrance`, `GATE_SHADE`; registries seal on the first chunk read; optional `now` on `dungeonAt`. Built by dungeon-entrances.

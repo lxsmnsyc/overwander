@@ -1,7 +1,8 @@
 ---
 id: dungeon-entrances
 title: Dungeon entrances on the ground
-status: active
+status: done
+spent: 725000
 priority: should
 type: feature
 outline: false

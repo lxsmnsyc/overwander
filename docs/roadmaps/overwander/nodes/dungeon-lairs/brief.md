@@ -23,6 +23,9 @@ shared:
   - src/data/ids/abilities.ts
   - src/battle/abilities/special/index.ts
   - src/data/text/*/dungeon.yaml
+  - src/overworld/chunk-snapshot.ts
+  - src/overworld/dungeon/entrances.ts
+  - src/overworld/dungeon/kinds/**
 provides: []
 depends_on:
   - on: dungeon-board
@@ -48,7 +51,7 @@ Beside each legendary lair stands a gate to a lair of 3 to 7 floors. Rooms hold 
 ## Context
 
 - Source: [dungeons.md](../../../../strategy/dungeons.md), kinds table, "Puzzles" (Legendary lair themes: ice, cracked, dark), "Prizes" and "Gold", batch 11.
-- Placement: a `DungeonGate` in a free cell beside the `LegendaryLair` cell, placed by dungeon-entrances' `placeGate` under a named draw. The lair's roll is `getLegendaryLairs()` in [chunk-snapshot.ts](../../../../../src/overworld/chunk-snapshot.ts) (a `RaidRoll`): the legendary at the end is that roll's species in that window.
+- Placement: a `DungeonGate` in a free cell beside the `LegendaryLair` cell, placed through a `GateSite` from the kind file's gate plan (`registerDungeonGate`, dungeon-run v5) under a named draw. The lair's roll is `getLegendaryLairs()` in [chunk-snapshot.ts](../../../../../src/overworld/chunk-snapshot.ts) (a `RaidRoll`): the legendary at the end is that roll's species in that window.
 - Reuse: raid catches, [src/server/raids/reward.ts](../../../../../src/server/raids/reward.ts) with `RAID_SHINY_BOOST` (8 times today: pass 16), the perfect IVs a raid boss already has, and horde fights as raid-style multi-foe fights from [raid/battle.ts](../../../../../src/overworld/raid/battle.ts). Spawn pools and species rules: the `spawn-surfaces` skill.
 - Art: a lair floor is the cave exactly as the cave layer draws it ([cave.ts](../../../../../src/overworld/cave.ts)); the lair's corridors wander like a cave's (`style: wander`).
 - Hordes drop items: which items is the maintainer's open question (carried by dungeon-standings). Until it answers, use one constant table in `dungeon-lair.ts`.
@@ -62,6 +65,8 @@ Beside each legendary lair stands a gate to a lair of 3 to 7 floors. Rooms hold 
 - [ ] The final fight: the lair's legendary at `RAID_BOSS_LEVEL` with perfect IVs and max EVs, carrying the guardian ability, flee disabled, then a catch with the 16 times boost and 3 perfect IVs, paid once per window.
 - [ ] Horde item drops through `grantItem`, once per floor and window.
 - [ ] Gold: hordes 10k to 25k in rooms, 25k to 60k on the stairs, 80k for the legendary.
+- [ ] Keep spawns off the gate shade (from dungeon-entrances' review): `ChunkSnapshot.getClosedCells` closes `getGateShade(cell)` for each placed `DungeonGate`, so nothing spawns under the emblem. This is the first node to call `registerDungeonGate`; if the Endless Stair or the Summit lands first, it takes this step.
+- [ ] Load kind registrations the shared way (dungeon-run v5): `entrances.ts` reads the kind files in `src/overworld/dungeon/kinds/` by the same eager glob as `run-floor.ts`, and each file's factory may return its gate plan and resolver beside its floor; `placeDungeonGates` runs the factories on its first call, then seals. A kind never registers from a lazily imported module. The first kind node to land builds this loader.
 
 ## Acceptance
 

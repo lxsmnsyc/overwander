@@ -52,7 +52,7 @@ The syndicate boss's rare roll on its stop becomes a hideout: 3 to 5 floors, eac
 ## Context
 
 - Source: [dungeons.md](../../../../strategy/dungeons.md), kinds table, "Puzzles" (Hideout themes), "Prizes" and "Gold", batch 10.
-- Placement: the entrance is the existing `TeamRocket` landmark whose rank is `Boss` (`getRocketRank` in [chunk-snapshot.ts](../../../../../src/overworld/chunk-snapshot.ts)). It is rolled from the stop's own seed today; this node swaps what that cell does, with no new cell and no new draw. If the maintainer wants hideouts on their own cells, that goes through `placeGate` under a named draw and the fingerprint test.
+- Placement: the entrance is the existing `TeamRocket` landmark whose rank is `Boss` (`getRocketRank` in [chunk-snapshot.ts](../../../../../src/overworld/chunk-snapshot.ts)). It is rolled from the stop's own seed today; this node swaps what that cell does, with no new cell and no new draw. If the maintainer wants hideouts on their own cells, that goes through a `GateSite` from the kind file's gate plan (`registerDungeonGate`, dungeon-run v5) under a named draw and the fingerprint test.
 - What to reuse: grunt, executive and boss parties from [stop/index.ts](../../../../../src/overworld/stop/index.ts) (`createStopParty`), `SYNDICATE_BOSS_HONORS`, `EXECUTIVE_HONORS`, `getSyndicate()` for which of three teams keeps the biome, the purses in [gold.ts](../../../../../src/overworld/stop/gold.ts).
 - Art: `dark-cobbles` and `ring-cliff` recoloured slate; a hideout's corridors run straight (the floor generator's `style: straight`).
 - Contracts: [dungeon-run](../../contracts/dungeon-run.md), [dungeon-floor](../../contracts/dungeon-floor.md), [dungeon-puzzle](../../contracts/dungeon-puzzle.md).

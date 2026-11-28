@@ -40,6 +40,7 @@ The canvas board (used when WebGL is absent) draws the same gate as the WebGL sc
 - [ ] `pnpm exec vitest run test/canvas/overworld/gate-sprite.test.ts` passes: through a recording context, every registered style and state paints, the cleared gate paints grey with no beam, the locked gate paints a padlock, and the painted extent stays inside the gate's tile plus the pillars' height.
 - [ ] The maintainer's look check in the dungeon-gate-model node covers this node's picture: open `/demo/board` with WebGL off and compare each style and state.
 - [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
+- [ ] The board draws placed gates (from dungeon-entrances' review): chunk-view builds its `gates` map from `getEntranceStyle(chunk, cell)` and passes the style to `landmarkPicture` (its fourth argument), so a `DungeonGate` cell draws the model, or this fallback, instead of a landmark sprite.
 
 ## Sizing
 

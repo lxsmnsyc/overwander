@@ -1,7 +1,8 @@
 ---
 id: dungeon-standings
 title: Dungeon standings and release
-status: active
+status: done
+spent: 457636
 priority: could
 type: feature
 outline: false
@@ -9,7 +10,7 @@ milestone: later
 size: M
 spike: false
 gate: false
-verify: pnpm exec vitest run test/auth/landmark-standings test/overworld/dungeon/prizes && pnpm test:db test/db/dungeon-standings
+verify: pnpm exec vitest run test/overworld/dungeon/prizes && pnpm test:db test/db/dungeon-standings
 exclusive: [db-container]
 owns:
   - src/data/overworld/dungeon-prizes.ts

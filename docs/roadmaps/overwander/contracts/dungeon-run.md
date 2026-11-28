@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 13
+version: 14
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -301,6 +301,22 @@ applyHouseRule(party, { stripped, panel }): CatchSnapshot[]
 - `openDungeonRun` throws `invalid` for a party over the kind's `partyLimit`, before any write.
 - `startDungeonFight` stages every fight under `rules(run)`, keyed by the fight's pay key so a reload stages the same fight (curtain, panel and weather, bare hands, the rental table, the Dome's and Hall's counter parties). The rule is written on the battle row.
 
+Awards (v14, built by dungeon-standings):
+
+```ts
+// src/model/dungeon-record.ts
+export interface DungeonFightStart { battle: string; healed?: boolean; award?: Awards }
+// DungeonFightResult and DungeonClearPrize carry award?: Awards; DungeonFoeWin { healed?, award? }
+export interface DungeonFoeBeatenAward { beaten: 'beaten' | 'beaten-healed'; award: Awards }
+export type DungeonStartAnswer = DungeonFightStart | 'beaten-healed' | DungeonFoeBeatenAward | 'refused' | 'beaten';
+isFightStart(answer: DungeonStartAnswer): answer is DungeonFightStart
+// src/server/dungeon-party.ts
+grantAwardIn(transaction, uid, award, now): Promise<boolean>  // true only for the grant (wins = 1)
+```
+
+- A kind names an award only the first time it is granted. A start that settles a win nobody settled answers its award; a retried clear of the same run names its award again through a `${payKey}:award:${award}` marker.
+- Callers narrow a start answer with `isFightStart`, never `typeof answer === 'string'`.
+
 ## Changes
 
 - v1: initial draft, written during refinement. dungeon-runs may adjust field names before it freezes.
@@ -316,3 +332,4 @@ applyHouseRule(party, { stripped, panel }): CatchSnapshot[]
 - v11 (2026-11-29): rosters of several foe parties (tag battles), clear prizes and the clear context, `healed` on wins, the trail's partner check on open. Built by dungeon-companion-trail.
 - v12 (2026-11-29): `levels` kind hook; `onClimbed` takes the clear context and may resolve a prize, which the climb answers; gates placed in `GATE_ORDER`. Built by dungeon-endless-stair.
 - v13 (2026-11-29): rosters may be async; `rules(run)` per run; `partyLimit`; house rules staged in `startDungeonFight` by pay key. Built by dungeon-frontier.
+- v14 (2026-11-29): awards on fight results, start answers and clear prizes, named only on the first grant. Built by dungeon-standings.

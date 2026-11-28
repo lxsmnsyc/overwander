@@ -445,7 +445,7 @@ dungeon-frontier (built here). No other kind registers `rules` or `partyLimit`; 
 
 # Change request: dungeon-run v13 to v14
 
-Raised by dungeon-standings on 2026-11-29. Status: open.
+Raised by dungeon-standings on 2026-11-29. Status: accepted (folded into the contract as v14).
 
 ## Problem
 

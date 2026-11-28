@@ -30,9 +30,10 @@ import type { LevelBand } from './levels';
  * A stop: somebody who bars a cell for the window and fights whoever
  * accepts.
  *
- * Four landmarks stage one, and the differences between them are all
+ * Three landmarks stage one, and the differences between them are all
  * numbers rather than machinery: a Team Rocket grunt, executive or
- * Giovanni, a duelling trainer, a gym leader, and a Frontier Brain. What
+ * Giovanni, a duelling trainer, and a gym leader. The dungeons field
+ * their foes through the same parties. What
  * changes with the landmark is the party's level band, the purse, the
  * loot and how the party was raised; what does not change is any of
  * the rest, which is why they share this file.
@@ -355,3 +356,4 @@ export {
 } from './outfits';
 export type { StopOutfit } from './outfits';
 export { counterParty, rentalOffer, rentedHand } from './rental';
+export { default as applyHouseRule } from './house';

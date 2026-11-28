@@ -18,10 +18,16 @@ import {
   getTrailTrainerSeed,
   getTrailTrainerSheet,
 } from '../../data/overworld/dungeon-trail';
-import { CHAMPION_CHARSETS, ELITE_MEMBER_CHARSETS } from '../../data/overworld/experts';
+import { BRAIN_LABEL } from '../../data/overworld/dungeon-frontier';
+import {
+  CHAMPION_CHARSETS,
+  ELITE_MEMBER_CHARSETS,
+  FRONTIER_BRAIN_CHARSETS,
+} from '../../data/overworld/experts';
 import Npc from '../../data/overworld/npc';
 import { DungeonKind } from '../../model/dungeon-record';
 import type { Floor, FloorFoe } from '../../overworld/dungeon/floor';
+import findKeyBrain from '../../overworld/dungeon/brains';
 import findKeyTower from '../../overworld/dungeon/towers';
 import { PuzzleTheme } from '../../overworld/dungeon/puzzles';
 import { npcSheet } from '../../overworld/npcs';
@@ -165,8 +171,8 @@ function findTowerSheet(floor: Floor, foe: FloorFoe): string | null {
  * The charset a foe stands in, on the board and on the battle row
  * alike. A hideout is a syndicate's, so its foes wear the grunt's coat.
  * The League tower's members and Champion, the Summit's legend and
- * aces, the Endless Stair's aces and the Companion Trail's trainers,
- * wear their own, read off
+ * aces, the Endless Stair's aces, the Companion Trail's trainers and
+ * the Frontier's Brain wear their own, read off
  * the floor's seed. Everyone else wears
  * an ace trainer's, picked by the foe's place in the floor's list so a
  * floor keeps its coats
@@ -199,6 +205,15 @@ export function getFoeSheet(kind: DungeonKind, floor: Floor, foe: FloorFoe): str
     const seed = `${readFloorSeedKey(floor.id)}:${foe.id}`;
 
     return getSummitAceSheet(drawSummitAce(seed), seed);
+  }
+  // The Frontier's Brain stands in their own first sheet, read off the house whose key drew the floor
+  if (kind === DungeonKind.Frontier && foe.label === BRAIN_LABEL) {
+    const brain = findKeyBrain(readFloorKey(floor.id));
+    const own = brain == null ? null : FRONTIER_BRAIN_CHARSETS[brain][0];
+
+    if (own != null) {
+      return own;
+    }
   }
   if (kind === DungeonKind.CompanionTrail) {
     const partner = findKeyPartner(readFloorKey(floor.id));

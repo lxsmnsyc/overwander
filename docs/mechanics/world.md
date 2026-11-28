@@ -199,7 +199,7 @@ marked below.
 | **Gym Seat**        | A team another player left standing, to be fought. One to a chunk |
 | **Gym Leader**      | One of the twenty-five, with a badge on the line. One to a chunk |
 | **Elite Four**      | The League gate: the door of the region's League tower, for a challenger holding that league's badges. Eight floors, the Elite Four and the Champion at the top. One to a town |
-| **Frontier Brain**  | The house champion of a Battle Frontier facility, for whoever holds that region's crown. Three a side, under the house's own rule |
+| **Frontier Brain**  | The door of a Battle Frontier house, for whoever holds that region's crown: seven floors, every fight three a side under the house's own rule, and the Brain at the top |
 | **Portal**          | A way through to another town's portal, for the price of a Portal Key. One to a town, and none in the country |
 | **Pokémon Center**  | Nurse Joy behind her counter. One to a town, and none in the country |
 

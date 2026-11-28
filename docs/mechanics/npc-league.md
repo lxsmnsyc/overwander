@@ -7,7 +7,7 @@ that is kept for good.
 | ------------------ | --------------------------------------------------- | --------------------------------------------------------------------- |
 | **Gym leader**     | Five of their gym's type and their signature, 45-65 | Their badge, a purse of 20,000 to 50,000, and a machine of their type |
 | **League tower**   | Each Elite Four member's own six on their floor, then the Champion's named six | Each member's mark and 50,000 to 110,000, the Champion's title and 150,000 to 300,000 at the top, and 25,000 to 60,000 for each trainer on the way |
-| **Frontier Brain** | Their own three at level 100, or one at the Hall    | A symbol or a print, silver or gold, and a purse of 200,000 to 400,000 |
+| **Battle Frontier** | Six Factory trainers on the way up, then the Brain's own three at level 100, or one at the Hall | A symbol or a print, silver or gold, a purse of 200,000 to 400,000 at the top, and 25,000 to 60,000 for each trainer on the way |
 
 What a beaten expert leaves is a **stash**, rolled the way an item cache is: one
 to three kinds, one to three of each, the best of them set by the band below and
@@ -130,6 +130,21 @@ kept by its Brain. What makes one different from a champion is not the party but
 the **rule**: a Frontier fight is **three a side** everywhere but the Hall, and
 the house adds its own terms on top.
 
+A house is a dungeon run of **seven floors**, entered at the house itself, with
+no separate gate. Floors 1 to 6 are one room each with a **Factory trainer** on
+the stairs, three out of the rental crate. Floor 7 is the Brain alone. The run
+rules are every dungeon's: the party is locked at the door (three at most, one
+at the Hall), only your own medicine heals it, losing any fight ends the run,
+and a house is cleared once per window. **Every fight of the run is fought under
+the house's rule**, the Factory trainers' as well as the Brain's. A rule drawn
+for a fight (the Pike's curtain, the Arcade's wheel, the Factory's table, the
+Dome's answer) is drawn once for that fight and stays the same if the page is
+reloaded.
+
+Each Factory trainer pays 25,000 to 60,000 and the Brain 200,000 to 400,000,
+once per window. The rooms hold nobody and pay nothing. A Luck Incense or an
+Amulet Coin raises every purse.
+
 Hoenn's houses:
 
 - **Brandon** keeps the Battle Pyramid, which is walked with nothing in hand. No
@@ -146,11 +161,12 @@ Hoenn's houses:
   does not walk through its own rooms. What the curtain leaves comes out with
   the party the way any status does, so a poisoned three walk out poisoned.
 - **Noland** keeps the Battle Factory, where nothing on the field belongs to
-  anybody. He lays 6 rented pokemon on the table, you pick 3, and he draws his
-  own 3 out of the same crate. Your box stays where it is: nothing of yours is
-  fought with, so nothing of yours is hurt, spent or fed candy for it. The crate
-  is every species an expert could field, from every region, so the Factory gets
-  harder with each generation the game registers rather than easier.
+  anybody. For each fight of the run the house lays 6 rented pokemon on the
+  table, you pick 3, and the trainer draws their own 3 out of the same crate.
+  Your box stays where it is: nothing of yours is fought with, so nothing of
+  yours is hurt, spent or fed candy for it. The crate is every species an expert
+  could field, from every region, so the Factory gets harder with each
+  generation the game registers rather than easier.
 - **Spenser** keeps the Battle Palace, where nobody fights on orders. Every
   pokemon on the field, his and yours, picks its moves by its own **nature**.
   One whose nature raises Attack, Special Attack or Speed leans towards
@@ -160,14 +176,14 @@ Hoenn's houses:
   against three of yours, under the ordinary rules. She is the house the other
   four are read against, and she brings the hardest hand in the game to make up
   for having no rule to hide behind.
-- **Tucker** keeps the Battle Dome, and the Dome names nobody in advance. His
-  three are drawn the moment your party is frozen, one apiece against what you
-  brought, so whatever you field, he arrives carrying the answer to it. There is
-  no lineup to read before you commit and no cover team that works, which makes
-  his the one house where bringing your best three is a worse plan than bringing
-  three that are hard to answer. His pokemon come out of the same crate the
-  Factory rents from, so the Dome gets harder with each generation the game
-  registers.
+- **Tucker** keeps the Battle Dome, and the Dome names nobody in advance. Every
+  foe's three, his and his trainers', are drawn the moment your party is frozen
+  for that fight, one apiece against what you brought, so whatever you field, he
+  arrives carrying the answer to it. There is no lineup to read before you
+  commit and no cover team that works, which makes his the one house where
+  bringing your best three is a worse plan than bringing three that are hard to
+  answer. His pokemon come out of the same crate the Factory rents from, so the
+  Dome gets harder with each generation the game registers.
 
 In the Palace a nature decides who is aimed at as well. Everywhere else a
 pokemon concentrates fire on the biggest threat on the field, but an attacking
@@ -224,12 +240,14 @@ crown.
 ## Who may challenge
 
 A Frontier house takes nobody who does not hold the crown of the region it
-stands in. Beating one hangs that facility's **silver symbol** on the shelf, and
-holding that symbol is what brings the Brain's **second three** out the next
-time you walk in. Beating those is the **gold** one. The two symbols are two
-different fights rather than one fight scored twice. Brandon is the only Brain
-who fields the same three either time. Noland and Tucker name nobody either
-time, since both of their houses draw a party rather than keeping one.
+stands in: its gate shows a padlock until then. Clearing the house hangs that
+facility's **silver symbol** on the shelf, and holding that symbol is what
+brings the Brain's **second three** out at the top of the next run. Clearing
+that one is the **gold** symbol, and every clear after counts a win on the
+shelf. The two symbols are two different fights rather than one fight scored
+twice. Brandon is the only Brain who fields the same three either time. Noland
+and Tucker name nobody either time, since both of their houses draw a party
+rather than keeping one.
 
 The **League gate** opens only to a player carrying the whole badge case of the
 league its tower belongs to. Inside, the members are fought in order on the way

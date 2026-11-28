@@ -53,9 +53,6 @@ export function stopGoldBand(
   if (landmark === Landmark.GymLeader) {
     return GYM_GOLD;
   }
-  if (landmark === Landmark.FrontierBrain) {
-    return FRONTIER_GOLD;
-  }
   if (landmark === Landmark.Trainer) {
     return trainer != null && isAceTrainer(trainer) ? ACE_TRAINER_GOLD : TYPE_TRAINER_GOLD;
   }

@@ -5,10 +5,13 @@ owes the party that cleared it.
 
 ## `rocket_stops`
 
-A **stop** is any landmark cell that bars the way with somebody who fights. Six
-of them stage one: `TeamRocket`, `Trainer`, `GymLeader`, `EliteFour`, `Champion`
-and `FrontierBrain`. Whoever is standing there holds the cell for `NPC_INTERVAL`
-(3 hours), the window that decides who is at one.
+A **stop** is any landmark cell that bars the way with somebody who fights.
+Three of them stage one: `TeamRocket`, `Trainer` and `GymLeader`. Whoever is
+standing there holds the cell for `NPC_INTERVAL` (3 hours), the window that
+decides who is at one. The Elite Four, the Champion and the Frontier Brains are
+fought in dungeon runs instead, by their dungeon kinds
+(`src/server/dungeon-elite-four.ts`, `src/server/dungeon-frontier.ts`). Their
+old rows stay readable, but are neither fought nor paid.
 
 The two tables are still named for Team Rocket because it was the only kind when
 they were written. They hold every kind now, and the code that reads them lives

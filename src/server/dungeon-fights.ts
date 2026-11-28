@@ -3,7 +3,16 @@ import BATTLE_TIMEOUT from '../model/battle-lock';
 import BattleOutcome from '../model/battle-outcome';
 import type { CatchSnapshot } from '../model/catch-snapshot';
 import { NPC_BATTLE_LIMITS } from '../data/constants/battle-limits';
-import { FrontierRule } from '../data/overworld/experts';
+import AleaRNG from '../core/alea';
+import { isCounterRule } from '../data/overworld/dungeon-frontier';
+import {
+  ARCADE_PANEL_WEATHER,
+  ArcadePanel,
+  FrontierRule,
+  arcadeCurtain,
+  pickArcadePanel,
+  pickPikeCurtain,
+} from '../data/overworld/experts';
 import Weather from '../data/overworld/weather';
 import {
   type DungeonClearAnswer,
@@ -35,6 +44,8 @@ import {
   FRONTIER_OUTFIT,
   FRONTIER_PARTY_LEVELS,
   STOP_ALLIANCE,
+  applyHouseRule,
+  counterParty,
   createStopParty,
   rentedHand,
 } from '../overworld/stop';
@@ -57,7 +68,7 @@ import {
 import { recordSeenOpponents } from './pokedex';
 import { moveGoldIn } from './profile';
 import { bumpProgress } from './quest-progress';
-import { finishBattle, isAnyCatchQueued, publishTeamSnapshot } from './raids';
+import { finishBattle, isAnyCatchQueued, publishTeamSnapshot, readPublishedSpecies } from './raids';
 import { foughtBattle, readBattle } from './raids/io';
 import { asOutcome } from './raids/outcome';
 import { asNumber, asString } from './read';
@@ -277,7 +288,7 @@ export async function startDungeonFight(
   }
 
   const spec = getKindSpec(run.ref.kind);
-  const rules = spec?.rules ?? FrontierRule.None;
+  const rules = spec?.rules?.(run) ?? FrontierRule.None;
 
   // Only the Factory takes a rented hand, and it takes nothing else
   if (spec == null || rented.length > 0 !== (rules === FrontierRule.Rented)) {
@@ -301,16 +312,34 @@ export async function startDungeonFight(
       : { ...tiered, levels: spec.levels(run, foe, await readPartyLevels(run.party)) };
   // The name and sheet the battle row keeps, so the fight reads back as who it was against
   const face = spec.describeFoe?.(run, foe, getRunFloor(run)) ?? null;
-  // One party per trainer the foe stands for: one for every kind but the trail's pairs
+  // The house's rooms, drawn once per fight off its pay key, so a
+  // reload walks back into the same fight: the Pike's curtain lands on
+  // the player's party, and the Arcade's panel on both sides
+  const payKey = getFightPayKey(run, foe);
+  const curtain =
+    rules === FrontierRule.Curtained
+      ? pickPikeCurtain(new AleaRNG(`${payKey}:curtain`).random())
+      : undefined;
+  const panel =
+    rules === FrontierRule.Rolled
+      ? pickArcadePanel(new AleaRNG(`${payKey}:panel`).random())
+      : undefined;
+  const stripped = rules === FrontierRule.Bare || panel === ArcadePanel.Stripped;
+  const countered = isCounterRule(rules);
+  // One party per trainer the foe stands for: one for every kind but the
+  // trail's pairs. A house that answers what is brought draws its party
+  // once the player's is frozen, below
   const foeParties: CatchSnapshot[][] = [];
 
-  for (const roster of listFoeParties(spec.roster(run, foe))) {
-    foeParties.push(
-      createStopParty(snapshot, roster, staging.shadow, staging.levels, staging.outfit),
-    );
-  }
-  if (foeParties.length === 0) {
-    return 'refused';
+  if (!countered) {
+    for (const roster of listFoeParties(await spec.roster(run, foe))) {
+      foeParties.push(
+        createStopParty(snapshot, roster, staging.shadow, staging.levels, staging.outfit),
+      );
+    }
+    if (foeParties.length === 0) {
+      return 'refused';
+    }
   }
 
   const allies = createStopParty(
@@ -323,7 +352,7 @@ export async function startDungeonFight(
 
   // The Factory lends the player three off a table drawn for this foe,
   // so nothing of theirs is frozen; everywhere else the run's own party
-  // is, with the health it walked in with
+  // is, with the health it walked in with and the house's rooms on it
   let rentedParty: CatchSnapshot[] | null = null;
   let party: string | null;
 
@@ -334,7 +363,7 @@ export async function startDungeonFight(
       picks.push(String(pick));
     }
 
-    const hand = rentedHand(getFightPayKey(run, foe), picks);
+    const hand = rentedHand(payKey, picks);
 
     if (hand == null) {
       return 'refused';
@@ -343,7 +372,8 @@ export async function startDungeonFight(
     party = newDocId();
   } else {
     party = await publishTeamSnapshot(uid, run.party, PLAYER_ALLIANCE, now, {
-      bare: rules === FrontierRule.Bare,
+      bare: stripped,
+      curtain: curtain ?? arcadeCurtain(panel),
       run: run.id,
     });
   }
@@ -351,6 +381,25 @@ export async function startDungeonFight(
     return 'refused';
   }
 
+  // The Dome and the Hall answer what made the field, one apiece
+  if (countered) {
+    const answer = counterParty(payKey, await readPublishedSpecies(party));
+
+    if (answer.length === 0) {
+      return 'refused';
+    }
+    foeParties.push(
+      createStopParty(snapshot, answer, staging.shadow, staging.levels, staging.outfit),
+    );
+  }
+  // The Pyramid's bare hands and the Arcade's panel reach the house's side too
+  if (stripped || panel != null) {
+    for (const [at, foeParty] of foeParties.entries()) {
+      foeParties[at] = applyHouseRule(foeParty, { stripped, panel });
+    }
+  }
+
+  const weather = (panel == null ? null : ARCADE_PANEL_WEATHER[panel]) ?? Weather.Clear;
   const battleId = `${getFightBattlePrefix(run.id, foe.id)}${newDocId()}`;
   const foeTeams: string[] = [];
 
@@ -398,12 +447,12 @@ export async function startDungeonFight(
     for (const team of foeTeams.slice(1)) {
       teams.push({ battle_id: battleId, position: teams.length, snapshot_id: team, player: null });
     }
-    // Underground, out of the world's sky
+    // Underground, out of the world's sky, unless the Arcade's panel brings one
     await transaction`
       insert into battles (id, raid_id, species, outcome, started_at, biome, weather, limits,
                            rules, opponent, opponent_sprite)
       values (${battleId}, null, ${foeParties[0][0].species}, ${BattleOutcome.Unfinished}, ${now},
-              ${snapshot.biomeAt(run.ref.cell)}, ${Weather.Clear}, ${NPC_BATTLE_LIMITS},
+              ${snapshot.biomeAt(run.ref.cell)}, ${weather}, ${NPC_BATTLE_LIMITS},
               ${rules}, ${face?.name ?? foe.label}, ${face?.sprite ?? ''})
     `;
     await transaction`

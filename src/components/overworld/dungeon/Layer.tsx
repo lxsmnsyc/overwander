@@ -88,7 +88,9 @@ export async function openDungeonEntry(
 ): Promise<boolean> {
   return enterDungeon(entry, {
     ask: openForm,
-    pickParty: async () => openForm(PickTeamForm, { player: '', max: RUN_PARTY_LIMIT }),
+    // A Frontier house takes three a side, one at the Hall
+    pickParty: async () =>
+      openForm(PickTeamForm, { player: '', max: entry.frontier?.limit ?? RUN_PARTY_LIMIT }),
     store,
     now: () => Date.now(),
   });
@@ -107,11 +109,11 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
 
   onSettled(() =>
     props.attach({
-      engage: async (foe, spotted) => {
+      engage: async (foe, spotted, rental) => {
         stopKeys();
         setCalling(foe.id);
         try {
-          return await askEngage(openForm, foe, spotted);
+          return await askEngage(openForm, foe, spotted, rental);
         } finally {
           setCalling(null);
         }

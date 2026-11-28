@@ -24,7 +24,7 @@ export const EMBLEM_VIEW = 24;
 export const EMBLEM_STROKE = 2;
 
 /** The icons by name: one per style, and the padlock a locked gate shows */
-export type EmblemIcon = 'league' | 'lair' | 'summit' | 'trail' | 'stair' | 'padlock';
+export type EmblemIcon = 'league' | 'lair' | 'summit' | 'trail' | 'stair' | 'frontier' | 'padlock';
 
 /** Each icon's path data, in the 24 unit square */
 export const EMBLEM_PATHS: Record<EmblemIcon, readonly string[]> = {
@@ -44,6 +44,10 @@ export const EMBLEM_PATHS: Record<EmblemIcon, readonly string[]> = {
   ],
   // Stairs climbing to the right with an arrow off the top, for the Endless Stair. Proposed, awaiting the maintainer's approval
   stair: ['M3 20.25h4.5v-4.5H12v-4.5h4.5V6.75H21', 'M15.75 3h5.25v5.25'],
+  // A star, the interface's own, for the Battle Frontier. Proposed, awaiting the maintainer's approval
+  frontier: [
+    'M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z',
+  ],
   // The interface's own lock
   padlock: [
     'M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z',

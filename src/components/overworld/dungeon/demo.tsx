@@ -291,9 +291,9 @@ function drawDemoFloor(pick: DemoFloor): { kind: DungeonKind; floor: Floor; at: 
 export default function DungeonDemoLayer(props: { floor: DemoFloor }): JSX.Element {
   let board: DungeonBoard | null = null;
   const store = createDungeonStore({
-    engage: async (foe, spotted) => {
+    engage: async (foe, spotted, rental) => {
       // Put to the player for the look of it, then declined: there is no run to fight in
-      await board?.engage(foe, spotted);
+      await board?.engage(foe, spotted, rental);
       return false;
     },
     fight: () => undefined,

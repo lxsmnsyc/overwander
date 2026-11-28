@@ -52,18 +52,11 @@ import {
 import {
   BIOME_GYM_LEADERS,
   EXPERT_PARTY_SIZE,
-  FRONTIER_BRAINS,
-  FRONTIER_BRAIN_CHARSETS,
-  FRONTIER_BRAIN_RULES,
-  FRONTIER_TEAM_SIZE,
   type FrontierBrain,
-  FrontierRule,
   GYM_LEADER_CHARSETS,
   GYM_LEADER_SIGNATURES,
   type GymLeader,
-  getFrontierParty as frontierParty,
   getGymLeaderRoster,
-  getRentalPool,
 } from '../data/overworld/experts';
 import {
   ACE_PARTY_SIZE,
@@ -75,6 +68,7 @@ import {
   getTrainerPool,
   isAceTrainer,
 } from '../data/overworld/trainers';
+import { rollCellBrain } from '../data/overworld/dungeon-frontier';
 import Phenomenon, { BIOME_PHENOMENA } from '../data/overworld/phenomenon';
 import { rollTraderOffer } from './trader';
 import {
@@ -123,38 +117,6 @@ function expertParty(pool: Species[], signature: Species, seed: string): Spawn[]
     party.push([species, rng.int32(), rng.int32()]);
   }
   party.push([signature, rng.int32(), rng.int32()]);
-  return party;
-}
-
-/**
- * A party out of the crate: the species are drawn as well as the
- * values, which is what makes a rented three a rented three. With
- * replacement, since the crate is what it is and two of a kind is a
- * hand the house can deal
- */
-function rentedParty(pool: Species[], size: number, seed: string): Spawn[] {
-  const rng = new AleaRNG(seed);
-
-  const party: Spawn[] = [];
-
-  for (let at = 0; at < size; at += 1) {
-    party.push([pool[Math.floor(rng.random() * pool.length)], rng.int32(), rng.int32()]);
-  }
-  return party;
-}
-
-/**
- * A named party rolled out: the species are the trainer's own, so
- * only the individual and trait values are drawn
- */
-function signatureParty(species: Species[], seed: string): Spawn[] {
-  const rng = new AleaRNG(seed);
-
-  const party: Spawn[] = [];
-
-  for (const one of species) {
-    party.push([one, rng.int32(), rng.int32()]);
-  }
   return party;
 }
 
@@ -1391,12 +1353,6 @@ export default class ChunkSnapshot {
           if (leader != null) {
             dress(cell, GYM_LEADER_CHARSETS[leader]);
           }
-        } else if (landmark === Landmark.FrontierBrain) {
-          const brain = this.getFrontierBrain(cell);
-
-          if (brain != null) {
-            dress(cell, FRONTIER_BRAIN_CHARSETS[brain]);
-          }
         } else if (landmark === Landmark.Market) {
           dress(cell, npcSheets(Npc.Vendor));
         } else if (landmark === Landmark.PokemonCenter) {
@@ -1738,58 +1694,7 @@ export default class ChunkSnapshot {
       return null;
     }
 
-    const rng = new AleaRNG(`${this.chunk.seed}frontier${cell}`);
-
-    return FRONTIER_BRAINS[Math.floor(rng.random() * FRONTIER_BRAINS.length)] ?? null;
-  }
-
-  private readonly frontierStops = new Map<string, Spawn[]>();
-
-  /**
-   * What the facility at this cell fields, or null where the cell
-   * keeps none.
-   *
-   * `gold` is whether the challenger already holds this house's
-   * silver symbol, which is what brings the Brain's second three out;
-   * it is the caller's question, since a chunk is the same for
-   * everybody and a badge case is not
-   */
-  getFrontierStop(cell: number, gold = false): Spawn[] | null {
-    const brain = this.getFrontierBrain(cell);
-
-    if (brain == null) {
-      return null;
-    }
-
-    const key = `${cell}:${gold ? 'gold' : 'silver'}`;
-    const held = this.frontierStops.get(key);
-
-    if (held != null) {
-      return held;
-    }
-
-    const seed = `${this.key}${this.npcTimestamp}frontier${key}`;
-    const named = frontierParty(brain, gold);
-    // The Dome names nobody in advance: its three are drawn against
-    // the challenger's once those are frozen, which is a question a
-    // chunk cannot answer
-    if (
-      FRONTIER_BRAIN_RULES[brain] === FrontierRule.Countered ||
-      FRONTIER_BRAIN_RULES[brain] === FrontierRule.Singled
-    ) {
-      this.frontierStops.set(key, []);
-      return [];
-    }
-
-    // A house with no party of its own rents like everybody else:
-    // the Factory's keeper draws three out of the crate
-    const party =
-      named.length > 0
-        ? signatureParty(named, seed)
-        : rentedParty(getRentalPool(), FRONTIER_TEAM_SIZE, seed);
-
-    this.frontierStops.set(key, party);
-    return party;
+    return rollCellBrain(this.chunk.seed, cell);
   }
 
   /**

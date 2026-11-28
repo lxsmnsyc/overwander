@@ -405,3 +405,40 @@ dungeon-endless-stair (built here). dungeon-victory-road keeps its behaviour.
 ## Contract tests
 
 `test/db/dungeon-stair.test.ts`: "fields the floor's ace at the party's strongest plus a step a floor", "keeps the floors at the strongest when the rest are fillers", "pays floor 8 once per account", "boosts the milestone gold with a Luck Incense buddy", "pays floor 8 once when two climbs race".
+
+# Change request: dungeon-run v12 to v13
+
+Raised by dungeon-frontier on 2026-11-29. Status: open.
+
+## Problem
+
+- `rules?: FrontierRule` is one rule per kind. The Frontier has one kind and thirteen Brains, each with a rule of their own, read off the house the run stands at.
+- The Brain fields their second three for a holder of the house's silver symbol. A sync roster has no account to ask.
+- A Frontier fight is three a side, one at the Hall. `openDungeonRun` accepts any party of 1 to 6.
+- `startDungeonFight` applied only the Pyramid's bare hands and the Factory's rental. The Pike's curtain, the Arcade's panel, and the Dome's and the Hall's counter parties were staged only by the old single fight in `stops.ts`.
+
+## Proposed change
+
+```ts
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec {
+  roster(run, foe): Spawn[] | Spawn[][] | Promise<Spawn[] | Spawn[][]>; // may read the account
+  rules?(run: DungeonRunRecord): FrontierRule;  // was a constant
+  partyLimit?(key: string): number;             // the most a run at this entrance may lock; left out, RUN_PARTY_LIMIT
+}
+
+// src/overworld/stop/house.ts (pure)
+applyHouseRule(party: CatchSnapshot[], options: { stripped: boolean; panel: ArcadePanel | undefined }): CatchSnapshot[]
+```
+
+- `openDungeonRun` throws `invalid` for a party over the kind's `partyLimit`, before any write.
+- `startDungeonFight` stages every fight of a run under `rules(run)`, keyed by the fight's pay key so a reload stages the same fight: the curtain (`${payKey}:curtain`) on the player's party, the panel (`${payKey}:panel`) on both sides with its weather, bare hands on both sides for the Pyramid and the Stripped panel, the rental table `rentalOffer(payKey)`, and for the Dome and the Hall the foe's party `counterParty(payKey, fielded species)` drawn after the player's party is frozen, in place of the roster. The rule is written on the battle row as before, so the Arena's clock, the Palace's natures and the Castle's medicine apply in the engine.
+- The browser store passes the Factory's table to the engage form (`DungeonDeps.engage(foe, spotted, rental)`, resolving `boolean | number[]`) and sends the picks to `startDungeonFight`.
+
+## Affected nodes
+
+dungeon-frontier (built here). No other kind registers `rules` or `partyLimit`; a sync roster still works.
+
+## Contract tests
+
+`test/db/dungeon-frontier.test.ts`: "takes three a side, and one at the Hall", "stores the rule on every fight of the run", "lends the Factory's three off the fight's table and takes nothing else", "answers what the player brings at the Dome", "pays silver on the first clear, then the gold party and the gold symbol".

@@ -16,7 +16,6 @@ vi.mock('../../../src/auth/raids', () => ({
 }));
 vi.mock('../../../src/game/overworld/challengers', () => ({
   default: () => null,
-  frontierGate: () => '',
 }));
 
 const { createStore } = await import('../../../src/game/store');

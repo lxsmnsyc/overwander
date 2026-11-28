@@ -14,6 +14,7 @@ import type {
   DungeonFightResult,
   DungeonRunRecord,
 } from '../../../model/dungeon-record';
+import type { FightRental } from '../../../game/dungeon/entry';
 import { findKeyPartner } from '../../../overworld/npcs/partners';
 import type { TrailGift, TrailPartner } from '../../../data/overworld/dungeon-trail';
 import type { FloorDoorKind, FloorFoe } from '../../../overworld/dungeon/floor';
@@ -116,7 +117,8 @@ export function tallyMilestone(run: DungeonRunRecord, prize: DungeonClearPrize):
 
 export const dungeonRun: DungeonStore = createDungeonStore({
   fieldMoves: () => NO_FIELD_MOVES,
-  engage: async (foe: FloorFoe, spotted: boolean) => board?.engage(foe, spotted) ?? false,
+  engage: async (foe: FloorFoe, spotted: boolean, rental: FightRental | null) =>
+    board?.engage(foe, spotted, rental) ?? false,
   fight: (battle: ActiveBattle) => {
     board?.fight(battle);
   },

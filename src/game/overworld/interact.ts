@@ -35,7 +35,7 @@ import { GameDialog } from '../session/types';
 import { type Store, type WritableStore, createStore } from '../store';
 import { BOARD_CELLS, BOARD_CENTER, FIGHT_LANDMARKS, HARVEST_LANDMARKS } from './board-metrics';
 import { type BoardView, type Placed, findSpawnAt } from './board-view';
-import challengerOf, { type StopChallenge, frontierGate } from './challengers';
+import challengerOf, { type StopChallenge } from './challengers';
 import { type EggSource, type EggState, stateOf } from './journey';
 import type { BoardWalk } from './walk';
 import type { BoardWindows } from './windows';
@@ -303,10 +303,8 @@ export default function createBoardInteractions(deps: InteractDeps): BoardIntera
 
   /** The fighting landmarks, which all go through the one challenge flow */
   const challengeAt = async (
-    loaded: BoardView,
     user: PlayerIdentity,
     spot: Placed,
-    at: number,
     landmark: Landmark,
   ): Promise<string | null> => {
     const grunt = landmark === Landmark.TeamRocket;
@@ -314,16 +312,6 @@ export default function createBoardInteractions(deps: InteractDeps): BoardIntera
     const who = staged?.name ?? m.ow_team_rocket();
     const stop = await enterStop(spot.snapshot, spot.cell);
 
-    if (stop === 'locked') {
-      // The Frontier's gate, named by the house. The Elite Four and the
-      // Champion are the League tower's, which `dungeonAt` opens before this
-      const housed =
-        landmark === Landmark.FrontierBrain ? loaded.snapshot.getFrontierBrain(at) : null;
-      if (housed != null) {
-        return frontierGate(housed, who);
-      }
-      return m.interact_not_taking({ who });
-    }
     if (stop === 'beaten') {
       // A beaten grunt may still owe the pokemon they left; everybody
       // else owed only the purse
@@ -489,7 +477,7 @@ export default function createBoardInteractions(deps: InteractDeps): BoardIntera
       return null;
     }
     if (landmark != null && FIGHT_LANDMARKS.has(landmark)) {
-      return challengeAt(loaded, user, spot, at, landmark);
+      return challengeAt(user, spot, landmark);
     }
     // What it shows is the region's whole market, so walking to one is the cost of trading
     if (landmark === Landmark.AuctionBoard) {

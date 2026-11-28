@@ -9,7 +9,18 @@ import type { StairBoard } from '../../data/overworld/dungeon-stair';
 import type { HallOfFameEntry } from '../../data/overworld/dungeon-elite-four';
 import { rollSummitLegend } from '../../data/overworld/dungeon-summit';
 import type { TrailPartner } from '../../data/overworld/dungeon-trail';
-import type { Legend } from '../../data/overworld/experts';
+import { getFrontierPartyLimit, getFrontierRule } from '../../data/overworld/dungeon-frontier';
+import {
+  FRONTIER_TEAM_SIZE,
+  type FrontierBrain,
+  FrontierRule,
+  type Legend,
+} from '../../data/overworld/experts';
+import findKeyBrain from '../../overworld/dungeon/brains';
+import type { Spawn } from '../../overworld/chunk-snapshot';
+import { getFightPayKey } from '../../overworld/dungeon/fights';
+import type { FloorFoe } from '../../overworld/dungeon/floor';
+import { rentalOffer } from '../../overworld/stop/rental';
 import { findKeyPartner } from '../../overworld/npcs/partners';
 import {
   DungeonKind,
@@ -43,6 +54,44 @@ export interface DungeonEntry {
   gifted?: boolean;
   /** The Endless Stair's leaderboard, with the player's own best; left out at any other gate */
   stair?: StairBoard;
+  /** The house at a Frontier gate: its Brain, their rule and how many a run may bring */
+  frontier?: FrontierHouse;
+}
+
+/** Who keeps a Frontier house and on what terms */
+export interface FrontierHouse {
+  brain: FrontierBrain;
+  rule: FrontierRule;
+  /** The most a run may lock: three, one at the Hall */
+  limit: number;
+}
+
+/** What the Factory lays out for one fight, and how many the player takes off it */
+export interface FightRental {
+  offer: Spawn[];
+  size: number;
+}
+
+/**
+ * The Factory's table for a fight with a foe: drawn off the fight's pay
+ * key, as the server draws it, so a reload deals the same six. Null for
+ * a fight where the house lends nothing
+ */
+export function findFightRental(run: DungeonRunRecord, foe: FloorFoe): FightRental | null {
+  if (findFrontierHouse(run.ref.key)?.rule !== FrontierRule.Rented) {
+    return null;
+  }
+  return { offer: rentalOffer(getFightPayKey(run, foe)), size: FRONTIER_TEAM_SIZE };
+}
+
+/** The house at a Frontier gate, read off its key, or null at any other gate */
+export function findFrontierHouse(key: string): FrontierHouse | null {
+  const brain = findKeyBrain(key);
+
+  if (brain == null) {
+    return null;
+  }
+  return { brain, rule: getFrontierRule(brain), limit: getFrontierPartyLimit(brain) };
 }
 
 /** Whether an entrance is a Summit's, which opens only to a Champion */
@@ -139,6 +188,13 @@ export default async function readDungeonEntry(ref: DungeonRef): Promise<Dungeon
   }
   if (board != null) {
     entry.stair = board;
+  }
+
+  // A Frontier house is read off the gate, as its Brain is a fixture of the cell
+  const house = findFrontierHouse(ref.key);
+
+  if (house != null) {
+    entry.frontier = house;
   }
 
   // A trail's partner is read off the gate, so the open sends the one standing there

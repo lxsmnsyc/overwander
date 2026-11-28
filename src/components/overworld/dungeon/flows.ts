@@ -1,4 +1,4 @@
-import type { DungeonEntry } from '../../../game/dungeon/entry';
+import type { DungeonEntry, FightRental } from '../../../game/dungeon/entry';
 import type { DungeonNotice, DungeonStore } from '../../../game/dungeon/store';
 import type { DungeonClearPrize, DungeonRunRecord } from '../../../model/dungeon-record';
 import { getPartnerNpc } from '../../../overworld/npcs/partners';
@@ -93,9 +93,23 @@ export async function enterDungeon(entry: DungeonEntry, deps: EntryDeps): Promis
   }
 }
 
-/** Put a foe's challenge to the player. Resolves whether the fight is taken */
-export async function askEngage(ask: AskForm, foe: FloorFoe, spotted: boolean): Promise<boolean> {
-  return (await ask(DungeonEngageForm, { foe, spotted })) === true;
+/**
+ * Put a foe's challenge to the player, with the Factory's table where
+ * the house lends the party. Resolves whether the fight is taken, or the
+ * places taken off the table
+ */
+export async function askEngage(
+  ask: AskForm,
+  foe: FloorFoe,
+  spotted: boolean,
+  rental: FightRental | null = null,
+): Promise<boolean | number[]> {
+  const answer = await ask(
+    DungeonEngageForm,
+    rental == null ? { foe, spotted } : { foe, spotted, rental },
+  );
+
+  return answer ?? false;
 }
 
 /** Ask before leaving; leaves only on a yes */

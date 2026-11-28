@@ -25,6 +25,7 @@ entry_busy: 'この ゲートでは もう ちょうせんが はじまってい
 entry_barred: 'この ゲートは まだ ひらかない。 しかくを てに いれてから また こよう。'
 entry_barred_summit: 'チャンピオンだけが のぼれる。'
 entry_barred_stair: 'でんせつを たおした トレーナーだけが のぼれる。'
+entry_barred_frontier: '{title}の しょうごうを もつ トレーナーだけが ちょうせん できる。'
 entry_choose: ポケモンを えらぶ
 entry_landing: おどりばから はじめる
 entry_from_start: 1かいから はじめる
@@ -33,6 +34,9 @@ fame_title: でんどういり
 fame_empty: 'この じかんたいに タワーを せいはした ひとは まだ いない。'
 summit_seat: 'この じかんたいは {name}が いただきで まっている。'
 stair_rules: 'てっぺんも じかんたいも ない。 どこまでも のぼろう。 8かいごとに パーティが ぜんかいふくする。'
+frontier_house: '7かいの うえで {name}が {house}を まもっている。'
+frontier_rented: 'たたかう たびに 3びきを かしてくれる。 きみの パーティは いりぐちで まっている。'
+brain_says: '{name}「{line}」'
 stair_own: 'じこベスト: {floor}かい、 {rank}い。'
 stair_own_none: 'まだ きろくが ない。 1かいより うえに のぼると ランキングに のる。'
 stair_board_title: ランキング
@@ -69,6 +73,7 @@ foe_horde: やせいの むれ
 engage_spotted: 'みつかった! うければ バトルが はじまる。'
 engage_faced: 'あいては しょうぶする きだ。'
 engage_fight: たたかう
+engage_rent: 'レンタルする {size}ひきを えらぶ'
 
 stairs_title: かいだん
 stairs_guarded: 'ばんにんが かいだんの まえに たっている。 さきに たおそう。'

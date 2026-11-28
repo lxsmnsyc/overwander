@@ -20,6 +20,7 @@ import type {
 import type { FloorDoorKind, FloorFoe, FloorStash } from '../../overworld/dungeon/floor';
 import { drawRunFloor } from '../../overworld/dungeon/run-floor';
 import { findKeyPartner } from '../../overworld/npcs/partners';
+import { type FightRental, findFightRental } from './entry';
 import type { ActiveBattle } from '../session/types';
 import { type Store, createStore } from '../store';
 import {
@@ -70,10 +71,15 @@ export interface DungeonDeps {
   fieldMoves?: (run: DungeonRunRecord) => ReadonlySet<FloorDoorKind>;
   /**
    * Put a foe's challenge to the player (an action form). `spotted` is
-   * a foe that saw them; false is one walked into or faced. Resolves
-   * whether the fight is taken
+   * a foe that saw them; false is one walked into or faced. `rental` is
+   * the Factory's table where the house lends the party. Resolves
+   * whether the fight is taken, or the places taken off the table
    */
-  engage: (foe: FloorFoe, spotted: boolean) => Promise<boolean>;
+  engage: (
+    foe: FloorFoe,
+    spotted: boolean,
+    rental: FightRental | null,
+  ) => Promise<boolean | number[]>;
   /** Hand a started fight to the session's battle screen */
   fight: (battle: ActiveBattle) => void;
   /** What a stash paid */
@@ -203,10 +209,13 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     update(runId, (value) => ({ ...value, engaged: new Set(value.engaged).add(foe.id) }));
 
     const answer = await hold(async () => {
-      if (!(await deps.engage(foe, spotted))) {
+      const taken = await deps.engage(foe, spotted, findFightRental(current.run, foe));
+
+      if (taken === false) {
         return null;
       }
-      return startDungeonFight(runId, foe.id);
+      // The Factory's picks go with the start; every other fight takes the run's party
+      return startDungeonFight(runId, foe.id, taken === true ? undefined : taken);
     });
 
     if (answer == null) {

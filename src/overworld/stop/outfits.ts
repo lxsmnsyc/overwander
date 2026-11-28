@@ -112,9 +112,6 @@ export function stopOutfit(
   if (landmark === Landmark.GymLeader) {
     return GYM_OUTFIT;
   }
-  if (landmark === Landmark.FrontierBrain) {
-    return FRONTIER_OUTFIT;
-  }
   if (landmark === Landmark.TeamRocket) {
     if (rank === RocketRank.Boss) {
       return BOSS_OUTFIT;

@@ -265,6 +265,11 @@ export async function openDungeonRun(
   if ((partner != null) !== (ref.kind === DungeonKind.CompanionTrail)) {
     throw refuse('invalid');
   }
+  // A kind may lock fewer than six, as the Frontier's houses fight three a side
+  loadDungeonKinds();
+  if (party.length > (findDungeonKindSpec(ref.kind)?.partyLimit?.(ref.key) ?? RUN_PARTY_LIMIT)) {
+    throw refuse('invalid');
+  }
 
   // A kind that resolves its entrances opens only where one stands
   if (hasDungeonEntrance(ref.kind) && findDungeonEntrance(getWorld(), ref) == null) {

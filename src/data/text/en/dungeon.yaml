@@ -27,6 +27,7 @@ entry_busy: 'A run is already open at this gate. Try again in a moment.'
 entry_barred: 'This gate stays shut to you for now. Come back once you have earned your way in.'
 entry_barred_summit: 'Only a Champion may climb.'
 entry_barred_stair: 'Only a trainer who has beaten a legend may climb.'
+entry_barred_frontier: 'Only a trainer who holds the {title} title may challenge this house.'
 entry_choose: Choose a party
 entry_landing: Start at the landing
 entry_from_start: Start from floor 1
@@ -35,6 +36,9 @@ fame_title: Hall of Fame
 fame_empty: 'Nobody has cleared this tower yet this window.'
 summit_seat: '{name} waits at the top this window.'
 stair_rules: 'No top and no window: climb as high as you can. Your party is healed in full after every 8th floor.'
+frontier_house: '{name} keeps the {house} at the top of seven floors.'
+frontier_rented: 'The house lends you three for every fight. Your own party waits at the door.'
+brain_says: '{name}: {line}'
 stair_own: 'Your best: floor {floor}, rank {rank}.'
 stair_own_none: 'You have no best floor yet. Climb past floor 1 to join the board.'
 stair_board_title: Leaderboard
@@ -71,6 +75,7 @@ foe_horde: A wild horde
 engage_spotted: 'You were spotted. The fight starts if you take it.'
 engage_faced: 'They are ready for a fight.'
 engage_fight: Fight
+engage_rent: 'Choose {size} to rent'
 
 stairs_title: Stairs
 stairs_guarded: 'The guard stands between you and the stairs. Beat them first.'

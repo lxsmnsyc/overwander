@@ -1,8 +1,27 @@
-import { For, Show } from 'solid-js';
+import { For, Show, createSignal } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { HallOfFameEntry } from '../../../data/overworld/dungeon-elite-four';
-import { LEGEND_NAMES } from '../../../data/overworld/experts';
-import { type DungeonEntry, findSummitSeat, isSummitEntry } from '../../../game/dungeon/entry';
+import { AWARD_NAMES } from '../../../data/awards';
+import {
+  FRONTIER_BRAIN_NAMES,
+  FRONTIER_BRAIN_TITLES,
+  FRONTIER_FACILITY_NAMES,
+  FRONTIER_GREETINGS,
+  FrontierRule,
+  LEGEND_NAMES,
+} from '../../../data/overworld/experts';
+import {
+  type DungeonEntry,
+  type FrontierHouse,
+  findSummitSeat,
+  isSummitEntry,
+} from '../../../game/dungeon/entry';
+import { describeHouseRule } from '../../../game/overworld/challengers';
+import type { Spawn } from '../../../overworld/chunk-snapshot';
+import { levelInBand } from '../../../overworld/encounter';
+import { FRONTIER_PARTY_LEVELS } from '../../../overworld/stop/levels';
+import { m } from '../../../i18n/paraglide/messages.js';
+import CatchBox, { type BoxEntry } from '../../catches/CatchBox';
 import { getPartnerNpc } from '../../../overworld/npcs/partners';
 import { getSpeciesData } from '../../../data/species';
 import {
@@ -18,6 +37,7 @@ import { describeItem } from '../../details';
 import { defineForm } from '../../forms/form';
 import ItemSprite from '../../items/ItemSprite';
 import { Button, DialogActions, LIST_PAGE, Note, Status, createPager } from '../../styled';
+import { DockNote } from '../../forms/terms';
 import type { DungeonTally } from './run';
 import StairLeaderboard from './stair-board';
 import { nameDungeonKind, nameFoe, sayDungeon } from './words';
@@ -49,7 +69,39 @@ export function describeRefusal(entry: DungeonEntry, notice: EntryNotice): strin
   if (notice === 'barred' && entry.ref.kind === DungeonKind.EndlessStair) {
     return sayDungeon('entry_barred_stair');
   }
+  // A Frontier house asks for the crown of its own region, by name
+  if (notice === 'barred' && entry.frontier != null) {
+    return sayDungeon('entry_barred_frontier', {
+      title: AWARD_NAMES[FRONTIER_BRAIN_TITLES[entry.frontier.brain]],
+    });
+  }
   return sayDungeon(NOTICE_LINES[notice]);
+}
+
+/**
+ * What a Frontier gate says of its house: who keeps it, their greeting,
+ * and the rule every fight inside is fought under. Empty at any other gate
+ */
+export function describeHouse(house: FrontierHouse | undefined): string[] {
+  if (house == null) {
+    return [];
+  }
+
+  const name = FRONTIER_BRAIN_NAMES[house.brain];
+  const lines = [
+    sayDungeon('frontier_house', { name, house: FRONTIER_FACILITY_NAMES[house.brain] }),
+    sayDungeon('brain_says', { name, line: FRONTIER_GREETINGS[house.brain] }),
+  ];
+  const rule = describeHouseRule(house.rule);
+
+  if (rule !== '') {
+    lines.push(rule);
+  }
+  // The Factory lends every fight's three, so the party only stands at the door
+  if (house.rule === FrontierRule.Rented) {
+    lines.push(sayDungeon('frontier_rented'));
+  }
+  return lines;
 }
 
 /** Who waits at the top of a Summit, by name, or null at any other gate */
@@ -125,7 +177,7 @@ export function describeEntry(input: EntryInput): string {
       when: formatRelative(findReopening(entry, input.now), input.now),
     });
   }
-  return sayDungeon('entry_open', { max: RUN_PARTY_LIMIT });
+  return sayDungeon('entry_open', { max: entry.frontier?.limit ?? RUN_PARTY_LIMIT });
 }
 
 /**
@@ -152,6 +204,7 @@ export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
   view: (props) => (
     <>
       <Status tone="alert" message={describeRefusal(props.input.entry, props.input.notice)} />
+      <For each={describeHouse(props.input.entry.frontier)}>{(line) => <Note>{line}</Note>}</For>
       <Show when={nameSummitSeat(props.input.entry, props.input.now)}>
         {(legend) => <Note>{sayDungeon('summit_seat', { name: legend() })}</Note>}
       </Show>
@@ -210,24 +263,104 @@ export interface EngageInput {
   foe: FloorFoe;
   /** Whether the foe saw the player, rather than being walked into or faced */
   spotted: boolean;
+  /**
+   * What the Factory lays out for this fight, where the house lends the
+   * party; the picks are places in this list. Left out everywhere else
+   */
+  rental?: { offer: Spawn[]; size: number };
 }
 
-export const DungeonEngageForm = defineForm<EngageInput, true>({
+/**
+ * The Factory's table as squares. They are not catches and have no
+ * records: a square needs a species, a level and a name to be read out by
+ */
+function listCrate(offer: Spawn[], taken: readonly number[]): BoxEntry[] {
+  const squares: BoxEntry[] = [];
+
+  for (const [at, [species, , traitValue]] of offer.entries()) {
+    const level = levelInBand(traitValue, FRONTIER_PARTY_LEVELS);
+
+    squares.push({
+      id: `${at}`,
+      species,
+      shiny: false,
+      female: false,
+      egg: false,
+      progress: 0,
+      fainted: false,
+      mark: taken.includes(at) ? ('picked' as const) : undefined,
+      level,
+      label: m.ow_lineup_square({ species: getSpeciesData(species).name, level }),
+    });
+  }
+  return squares;
+}
+
+/** Take a place off the table, or put it back; the hand holds at most `size` */
+function togglePick(held: readonly number[], at: number, size: number): number[] {
+  const kept: number[] = [];
+
+  for (const one of held) {
+    if (one !== at) {
+      kept.push(one);
+    }
+  }
+  if (kept.length < held.length) {
+    return kept;
+  }
+  return held.length >= size ? [...held] : [...held, at];
+}
+
+/**
+ * A foe's challenge. Answers true to fight with the run's party, or the
+ * places taken off the Factory's table where the house lends the party
+ */
+export const DungeonEngageForm = defineForm<EngageInput, true | number[]>({
   title: (input) => nameFoe(input.foe),
   prompt: (input) => sayDungeon(input.spotted ? 'engage_spotted' : 'engage_faced'),
-  view: (props) => (
-    <DialogActions>
-      <Button
-        tone="primary"
-        onClick={() => {
-          props.submit(true);
-        }}
-      >
-        {sayDungeon('engage_fight')}
-      </Button>
-      <Button onClick={props.cancel}>{props.leave}</Button>
-    </DialogActions>
-  ),
+  view: (props) => {
+    const [taken, setTaken] = createSignal<number[]>([]);
+    const size = (): number => props.input.rental?.size ?? 0;
+
+    return (
+      <>
+        <Show when={props.input.rental}>
+          {(rental) => (
+            <div class="flex flex-col gap-2">
+              <p class="m-0 text-sm font-bold">{sayDungeon('engage_rent', { size: size() })}</p>
+              <CatchBox
+                entries={listCrate(rental().offer, taken())}
+                capacity={rental().offer.length}
+                columns={3}
+                tone="gold"
+                onOpen={(id) => {
+                  setTaken((held) => togglePick(held, Number(id), size()));
+                }}
+              />
+            </div>
+          )}
+        </Show>
+        <DialogActions
+          note={
+            props.input.rental == null ? undefined : (
+              <DockNote>{m.counter_note_picked({ count: taken().length, max: size() })}</DockNote>
+            )
+          }
+        >
+          <Button
+            tone="primary"
+            disabled={props.input.rental != null && taken().length !== size()}
+            onClick={() => {
+              props.submit(props.input.rental == null ? true : [...taken()]);
+            }}
+          >
+            {sayDungeon('engage_fight')}
+          </Button>
+          <Button onClick={props.cancel}>{props.leave}</Button>
+        </DialogActions>
+      </>
+    );
+  },
 });
 
 /** The stairs, shut while their guard stands. One way out, back onto the floor */

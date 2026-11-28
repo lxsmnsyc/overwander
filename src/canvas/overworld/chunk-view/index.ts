@@ -903,11 +903,7 @@ export default function createChunkView(
       fallback = Npc.NurseJoy;
     } else if (landmark === Landmark.TeamRocket) {
       fallback = Npc.RocketGrunt;
-    } else if (
-      landmark === Landmark.Trainer ||
-      landmark === Landmark.GymLeader ||
-      landmark === Landmark.FrontierBrain
-    ) {
+    } else if (landmark === Landmark.Trainer || landmark === Landmark.GymLeader) {
       // The experts wear their own coats from the snapshot; the plain
       // trainer's sheet only stands in while a coat is missing
       fallback = Npc.Trainer;

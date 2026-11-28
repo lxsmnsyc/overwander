@@ -1,6 +1,7 @@
 import 'server-only';
 import registerEliteFour from './dungeon-elite-four';
 import registerEndlessStair from './dungeon-stair';
+import registerFrontier from './dungeon-frontier';
 import registerSummit from './dungeon-summit';
 import registerCompanionTrail from './dungeon-trail';
 
@@ -27,4 +28,5 @@ export default function loadDungeonKinds(): void {
   registerSummit();
   registerEndlessStair();
   registerCompanionTrail();
+  registerFrontier();
 }

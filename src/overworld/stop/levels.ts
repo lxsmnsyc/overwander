@@ -74,9 +74,6 @@ export function stopPartyLevels(
   if (landmark === Landmark.GymLeader) {
     return GYM_PARTY_LEVELS;
   }
-  if (landmark === Landmark.FrontierBrain) {
-    return FRONTIER_PARTY_LEVELS;
-  }
   if (landmark === Landmark.Trainer && trainer != null) {
     return trainer;
   }

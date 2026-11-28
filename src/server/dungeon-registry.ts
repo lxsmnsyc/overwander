@@ -27,9 +27,20 @@ export interface DungeonKindSpec {
    * trainers (the Companion Trail's pairs): each is staged as its own
    * team on the foe's side
    */
-  roster: (run: DungeonRunRecord, foe: DungeonFoe) => Spawn[] | Spawn[][];
-  /** The house rule, Frontier only */
-  rules?: FrontierRule;
+  roster: (
+    run: DungeonRunRecord,
+    foe: DungeonFoe,
+  ) => Spawn[] | Spawn[][] | Promise<Spawn[] | Spawn[][]>;
+  /**
+   * The house rule every fight of the run is fought under, Frontier
+   * only: read off the run, since each Brain keeps a rule of their own
+   */
+  rules?: (run: DungeonRunRecord) => FrontierRule;
+  /**
+   * The most pokemon a run at this entrance may lock, checked by the
+   * open. Left out, the run limit of six
+   */
+  partyLimit?: (key: string) => number;
   /** The AI partner's side, Companion Trail only */
   allies?: (run: DungeonRunRecord) => Spawn[];
   /**

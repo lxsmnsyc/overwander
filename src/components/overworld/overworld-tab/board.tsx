@@ -128,13 +128,6 @@ const ROCKET_AURAS: Record<RocketRank, CellAura> = {
 /** How long the board waits before reading the gates again after a read failed */
 const GATE_RETRY_MS = 30_000;
 
-/**
- * The two who keep a house of their own, each a standing fight. The
- * Elite Four and the Champion are fought in the League tower, whose
- * gate shows its own state
- */
-const EXPERT_LANDMARKS = new Set<Landmark>([Landmark.GymLeader, Landmark.FrontierBrain]);
-
 export default function OverworldBoard(props: {
   buddy: Accessor<Buddy | null | undefined>;
   fled: Accessor<Set<string> | undefined>;
@@ -797,15 +790,11 @@ export default function OverworldBoard(props: {
           // rank is seen from across the board rather than at the door
           next.set(at, ROCKET_AURAS[snapshot.getRocketRank(inChunk) ?? RocketRank.Grunt]);
         }
-      } else if (EXPERT_LANDMARKS.has(landmark)) {
-        // An expert's house is a fight waiting like any other. Whether
-        // they will take the challenge is theirs to say at the door
-        const staged =
-          landmark === Landmark.FrontierBrain
-            ? snapshot.getFrontierBrain(inChunk) != null
-            : snapshot.getGymStops().has(inChunk);
-
-        if (staged && !read.beaten.has(inChunk)) {
+      } else if (landmark === Landmark.GymLeader) {
+        // A gym is a fight waiting like any other. The Elite Four, the
+        // Champion and the Frontier Brains are fought in dungeons, whose
+        // gates show their own state
+        if (snapshot.getGymStops().has(inChunk) && !read.beaten.has(inChunk)) {
           next.set(at, CellAura.Fight);
         }
       } else if (landmark === Landmark.WanderingNpc) {

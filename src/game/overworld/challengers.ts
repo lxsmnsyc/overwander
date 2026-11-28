@@ -1,20 +1,12 @@
 import { AWARD_NAMES } from '../../data/awards';
 import {
-  FRONTIER_BRAIN_NAMES,
-  FRONTIER_BRAIN_RULES,
-  FRONTIER_BRAIN_SYMBOLS,
-  FRONTIER_BRAIN_TITLES,
-  FRONTIER_FACILITY_NAMES,
-  FRONTIER_GREETINGS,
   FRONTIER_RENTAL_OFFER,
   FRONTIER_TIME_TURNS,
-  type FrontierBrain,
   FrontierRule,
   GYM_LEADER_BADGES,
   GYM_LEADER_NAMES,
   GYM_LEADER_QUOTES,
   PIKE_CURTAINS,
-  frontierTeamSize,
 } from '../../data/overworld/experts';
 import Landmark from '../../data/overworld/landmark';
 import { EXECUTIVE_HONORS, EXECUTIVE_QUOTES } from '../../data/overworld/npc';
@@ -31,7 +23,6 @@ import {
 import { RocketRank } from '../../overworld/chunk-snapshot';
 import type ChunkSnapshot from '../../overworld/chunk-snapshot';
 import {
-  FRONTIER_PARTY_LEVELS,
   GYM_PARTY_LEVELS,
   type LevelBand,
   rocketPartyLevels,
@@ -51,33 +42,13 @@ export interface StopChallenge {
   greeting: string;
   /** What beating them pays, in a line. Losing costs nothing but the fight */
   wins: string;
-  /** A Frontier facility's house rule, said before the fight */
-  rule?: string;
-  /**
-   * The most this fight takes, where the house sets it: a Frontier
-   * facility is three a side. Absent everywhere else, which is the
-   * game's own six
-   */
-  bring?: number;
-  /**
-   * Whether the house lends the party rather than taking the
-   * player's. The six on offer are drawn off the stop, so the dialog
-   * lays them out itself and the picks are places in that list
-   */
-  rented?: boolean;
-  /**
-   * Whether the house has named nobody yet. The Dome draws its three
-   * against the party that walks in, so there is no lineup to lay out
-   * until the challenge is taken
-   */
-  unseen?: boolean;
 }
 
 /** A band said the way a lineup reads it: "levels 45-65" */
 /**
- * The house rule, said first, because it is the whole of what makes a
- * Frontier fight different from the Champion's. The Tower has no rule
- * at all, so it says nothing
+ * The house rule, said at the Frontier's door, because it is the whole
+ * of what makes a Frontier fight different from the Champion's. The
+ * Tower has no rule at all, so it says nothing
  */
 const FRONTIER_RULE_TERMS: Record<FrontierRule, () => string> = {
   [FrontierRule.None]: () => '',
@@ -92,9 +63,9 @@ const FRONTIER_RULE_TERMS: Record<FrontierRule, () => string> = {
   [FrontierRule.Singled]: () => m.challenger_rule_singled(),
 };
 
-/** The locked message at a Brain's house, which asks for the crown of its region */
-export function frontierGate(brain: FrontierBrain, who: string): string {
-  return m.interact_gate_frontier({ who, title: AWARD_NAMES[FRONTIER_BRAIN_TITLES[brain]] });
+/** A house rule in a line, or an empty line for a house that keeps none */
+export function describeHouseRule(rule: FrontierRule): string {
+  return FRONTIER_RULE_TERMS[rule]();
 }
 
 /**
@@ -191,33 +162,6 @@ export default function challengerOf(
       levels: GYM_PARTY_LEVELS,
       greeting: m.challenger_gym_greeting({ name, quote: GYM_LEADER_QUOTES[leader] }),
       wins: m.challenger_gym_wins({ badge }),
-    };
-  }
-  if (landmark === Landmark.FrontierBrain) {
-    const brain = snapshot.getFrontierBrain(cell);
-
-    if (brain == null) {
-      return null;
-    }
-
-    const name = FRONTIER_BRAIN_NAMES[brain];
-    const [silver] = FRONTIER_BRAIN_SYMBOLS[brain];
-
-    return {
-      name,
-      levels: FRONTIER_PARTY_LEVELS,
-      bring: frontierTeamSize(FRONTIER_BRAIN_RULES[brain]),
-      rented: FRONTIER_BRAIN_RULES[brain] === FrontierRule.Rented,
-      unseen:
-        FRONTIER_BRAIN_RULES[brain] === FrontierRule.Countered ||
-        FRONTIER_BRAIN_RULES[brain] === FrontierRule.Singled,
-      greeting: m.challenger_frontier_greeting({
-        name,
-        facility: FRONTIER_FACILITY_NAMES[brain],
-        quote: FRONTIER_GREETINGS[brain],
-      }),
-      wins: m.challenger_frontier_wins({ symbol: AWARD_NAMES[silver] }),
-      rule: FRONTIER_RULE_TERMS[FRONTIER_BRAIN_RULES[brain]]() || undefined,
     };
   }
   return null;

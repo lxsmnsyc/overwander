@@ -27,6 +27,7 @@ entry_busy: 'Ya hay un intento abierto en esta puerta. Prueba de nuevo en un mom
 entry_barred: 'Esta puerta sigue cerrada para ti por ahora. Vuelve cuando te hayas ganado la entrada.'
 entry_barred_summit: 'Solo un Campeón puede subir.'
 entry_barred_stair: 'Solo puede subir quien haya vencido a una leyenda.'
+entry_barred_frontier: 'Solo puede retar a esta casa quien tenga el título de {title}.'
 entry_choose: Elegir equipo
 entry_landing: Empezar en el rellano
 entry_from_start: Empezar desde la planta 1
@@ -35,6 +36,9 @@ fame_title: Salón de la Fama
 fame_empty: 'Nadie ha superado esta torre en este turno todavía.'
 summit_seat: '{name} espera en la cima en este turno.'
 stair_rules: 'Sin cima y sin turno: sube tan alto como puedas. Tu equipo se cura por completo tras cada 8.ª planta.'
+frontier_house: '{house}: {name} espera en lo alto de siete plantas.'
+frontier_rented: 'La casa te presta tres para cada combate. Tu propio equipo espera en la puerta.'
+brain_says: '{name}: «{line}»'
 stair_own: 'Tu récord: planta {floor}, puesto {rank}.'
 stair_own_none: 'Aún no tienes récord. Sube más allá de la planta 1 para entrar en la clasificación.'
 stair_board_title: Clasificación
@@ -71,6 +75,7 @@ foe_horde: Una horda salvaje
 engage_spotted: 'Te han visto. El combate empieza si lo aceptas.'
 engage_faced: 'Está listo para combatir.'
 engage_fight: Combatir
+engage_rent: 'Elige {size} para alquilar'
 
 stairs_title: Escaleras
 stairs_guarded: 'El guardián te cierra el paso a la escalera. Derrótalo primero.'

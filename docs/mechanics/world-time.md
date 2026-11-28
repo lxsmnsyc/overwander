@@ -18,7 +18,7 @@ to obtain, the sooner it returns.
 | Who is at a wandering-NPC cell or a Team Rocket cell                | 3 hours     |
 | Which counter a market stall is keeping, and what is on it          | 3 hours     |
 | Which trainer is standing at a trainer cell                         | 3 hours     |
-| Who holds a league seat or a Frontier Brain's house                 | 3 hours     |
+| A dungeon run's window: the League tower, a Frontier house          | 3 hours     |
 | The egg lying in a nest                                             | 12 hours    |
 
 An apricorn tree keeps its colour for good. Only the crop on it turns over.

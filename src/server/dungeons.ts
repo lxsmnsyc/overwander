@@ -30,7 +30,7 @@ import { type Sql, type Tx, getSql, jsonOf, newDocId, tx } from './db';
 import { grantStacksIn } from './stacks';
 import { isDungeonBarred } from './dungeon-gates';
 import loadDungeonKinds from './dungeon-kinds';
-import { findDungeonStart } from './dungeon-registry';
+import { findDungeonKindSpec, findDungeonStart } from './dungeon-registry';
 import { isCatchLocked } from './locks';
 import { isAnyCatchQueued } from './raids';
 import { asNumber, asString, asStringArray } from './read';
@@ -240,6 +240,7 @@ export async function openDungeonRun(
   party: string[],
   partner: number | null,
   now: number,
+  from?: 'start',
 ): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 'barred'> {
   // The shape of the call: a real entrance key, a party of one to six
   // with nobody twice, and a partner only on the Companion Trail
@@ -314,10 +315,12 @@ export async function openDungeonRun(
       throw refuse('invalid');
     }
 
-    // Where the climb starts: floor 0 unless the kind says otherwise
+    // Where the climb starts: floor 0 when the player asks for the
+    // start, else the kind's own start floor, else floor 0
     loadDungeonKinds();
 
-    const floor = (await findDungeonStart(ref.kind)?.(transaction, uid, ref)) ?? 0;
+    const floor =
+      from === 'start' ? 0 : ((await findDungeonStart(ref.kind)?.(transaction, uid, ref)) ?? 0);
 
     // The partial unique index keeps one active run per entrance even
     // when two opens race; the loser finds the winner's run
@@ -351,6 +354,17 @@ export async function openDungeonRun(
       beaten: [],
     });
   });
+}
+
+/**
+ * The floor a fresh run at this entrance would start on for the player,
+ * such as the League tower's landing once Victory Road is walked. The
+ * entrance form offers the start (floor 0) beside it when it is above 0
+ */
+export async function readDungeonStart(uid: string, ref: DungeonGate): Promise<number> {
+  checkRef(ref);
+  loadDungeonKinds();
+  return (await findDungeonStart(ref.kind)?.(getSql(), uid, ref)) ?? 0;
 }
 
 /**
@@ -421,7 +435,13 @@ export async function advanceDungeonRun(
       set floor = ${run.floor + 1}, beaten = ${jsonOf(transaction, [])}, updated_at = ${now}
       where generation = ${WORLD_GENERATION} and id = ${run.id}
     `;
-    return { ...run, floor: run.floor + 1, beaten: [], updatedAt: now };
+
+    // The kind's hook sees the run on its new floor, on this transaction
+    const climbed = { ...run, floor: run.floor + 1, beaten: [], updatedAt: now };
+
+    loadDungeonKinds();
+    await findDungeonKindSpec(run.ref.kind)?.onClimbed?.(climbed, transaction);
+    return climbed;
   });
 }
 

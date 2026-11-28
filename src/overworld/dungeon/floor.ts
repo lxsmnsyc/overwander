@@ -40,6 +40,11 @@ export interface FloorRequest {
   foes: FoeSpec[];
   /** Overrides the kind's corridors: straight (hideout) or wandering (lair). */
   style?: CorridorStyle;
+  /**
+   * `'trainers'`: every side branch ends in one of the floor's room
+   * fights, so the floor has no stash, no key and no empty dead end
+   */
+  branchEnds?: 'trainers';
 }
 
 export interface FoeSpec {
@@ -170,6 +175,7 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
     puzzles: theme !== null,
     branchPuzzle: theme !== null && request.floor >= 2,
     trainers: fights.length,
+    trainerEnds: request.branchEnds === 'trainers',
   });
   if (!plan) {
     return null;

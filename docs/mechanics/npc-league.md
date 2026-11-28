@@ -36,14 +36,23 @@ case, and shows locked to anybody else.
   Road, and above them is the landing. Floors 4 to 7 hold one Elite Four member
   each, in the league's order, with two of their trainers on the floor. Floor 8
   is the Champion alone.
+- **Victory Road.** Each road floor has one puzzle theme: boulders on floor 1,
+  ledges on floor 2 and rotating gates on floor 3. Two ace trainers stand in
+  its rooms and one on its stairs. It holds no stash, and each side branch
+  ends in one of those two trainers.
+- **Where a climb starts.** A player's first climb of a region's tower starts
+  at floor 1, whatever titles they hold. Climbing from floor 3 onto the
+  landing records the road for that region, for good. After that the gate
+  offers two starts: the landing, which it picks by default, or floor 1.
 - **The run rules.** The party is locked at the gate, only the player's own
-  medicine heals it, and a lost fight ends the run. The next climb starts at the
-  landing again.
+  medicine heals it, and a lost fight ends the run. The next climb starts at
+  floor 1 again until the road is recorded, and at the landing after.
 - **The pay.** Each member pays their mark and 50,000 to 110,000. Each trainer
-  pays 25,000 to 60,000. The Champion pays 150,000 to 300,000 and the league's
-  title, at the top of the climb. Badges, marks and titles are kept for good.
-  Each mark and the title are paid once per tower in each three-hour window,
-  and the tower is cleared once per window. No item stash is paid.
+  pays 25,000 to 60,000, Victory Road's aces included. The Champion pays
+  150,000 to 300,000 and the league's title, at the top of the climb. Badges,
+  marks and titles are kept for good. Each mark, the title and each trainer's
+  purse are paid once per tower in each three-hour window, and the tower is
+  cleared once per window. No item stash is paid.
 - **The Hall of Fame.** The gate's entrance window lists who has cleared the
   tower this window, first clear first.
 

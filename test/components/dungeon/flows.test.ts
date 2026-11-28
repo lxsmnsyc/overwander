@@ -24,6 +24,7 @@ import {
   readTally,
 } from '../../../src/components/overworld/dungeon/forms';
 import { countFoesLeft, describeHud } from '../../../src/components/overworld/dungeon/hud-text';
+import { sayDungeon } from '../../../src/components/overworld/dungeon/words';
 import { corridorFixture } from '../../dungeon/fixture-floors';
 
 /**
@@ -180,6 +181,22 @@ describe('walking up to an entrance', () => {
     expect(asked).toHaveLength(1);
   });
 
+  it('opens from floor 1 when a League gate is asked for its start', async () => {
+    const { ask } = createScript(['start']);
+    const store = createStore([null]);
+    const league: DungeonEntry = {
+      ref: { ...REF, kind: DungeonKind.EliteFour },
+      run: null,
+      state: 'open',
+      start: 3,
+    };
+
+    await expect(
+      enterDungeon(league, { ask, pickParty: pickParty(['a']), store, now: () => 0 }),
+    ).resolves.toBe(true);
+    expect(store.open).toHaveBeenLastCalledWith(league.ref, ['a'], undefined, 'start');
+  });
+
   it('comes back to the entrance from a picker walked away from', async () => {
     const { ask, asked } = createScript(['open']);
     const store = createStore([]);
@@ -207,7 +224,10 @@ describe('walking up to an entrance', () => {
       describeEntry({
         entry: {
           ref: REF,
-          run: createRun({ status: 'cleared', ref: { ...REF, windowAt: Date.UTC(2026, 10, 28, 9) } }),
+          run: createRun({
+            status: 'cleared',
+            ref: { ...REF, windowAt: Date.UTC(2026, 10, 28, 9) },
+          }),
           state: 'cleared',
         },
         notice: null,
@@ -316,5 +336,22 @@ describe('the HUD', () => {
       foes: 'Rivales restantes: 1',
     });
     expect(describeHud(cleared).foes).toBe('Planta despejada');
+  });
+
+  it('words the League start choice in English, Japanese and Spanish', () => {
+    const lines: string[] = [];
+
+    for (const locale of ['en', 'ja', 'es']) {
+      active.locale = locale;
+      lines.push(sayDungeon('entry_landing'), sayDungeon('entry_from_start'));
+    }
+    expect(lines).toEqual([
+      'Start at the landing',
+      'Start from floor 1',
+      'おどりばから はじめる',
+      '1かいから はじめる',
+      'Empezar en el rellano',
+      'Empezar desde la planta 1',
+    ]);
   });
 });

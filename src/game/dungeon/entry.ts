@@ -1,4 +1,4 @@
-import { readDungeonRun, readHallOfFame } from '../../auth/dungeon';
+import { readDungeonRun, readDungeonStart, readHallOfFame } from '../../auth/dungeon';
 import type { HallOfFameEntry } from '../../data/overworld/dungeon-elite-four';
 import { DungeonKind, type DungeonRef, type DungeonRunRecord } from '../../model/dungeon-record';
 
@@ -15,6 +15,11 @@ export interface DungeonEntry {
   state: DungeonEntryState;
   /** The League tower's Hall of Fame, who cleared it this window; left out at any other gate */
   fame?: HallOfFameEntry[];
+  /**
+   * The floor a fresh run starts on, counted from 0. Above 0, the
+   * entrance offers floor 1 beside it. Left out at gates that start at 0
+   */
+  start?: number;
 }
 
 /** The Hall of Fame at a League gate. A failed read lists nobody rather than barring the door */
@@ -23,6 +28,15 @@ async function readFame(ref: DungeonRef): Promise<HallOfFameEntry[]> {
     return await readHallOfFame(ref);
   } catch {
     return [];
+  }
+}
+
+/** Where a fresh climb of a League tower starts. A failed read offers floor 1 alone */
+async function readStart(ref: DungeonRef): Promise<number> {
+  try {
+    return await readDungeonStart(ref);
+  } catch {
+    return 0;
   }
 }
 
@@ -35,9 +49,10 @@ async function readFame(ref: DungeonRef): Promise<HallOfFameEntry[]> {
  */
 export default async function readDungeonEntry(ref: DungeonRef): Promise<DungeonEntry> {
   const league = ref.kind === DungeonKind.EliteFour;
-  const [run, fame] = await Promise.all([
+  const [run, fame, start] = await Promise.all([
     readDungeonRun(ref),
     league ? readFame(ref) : Promise.resolve(undefined),
+    league ? readStart(ref) : Promise.resolve(0),
   ]);
   let state: DungeonEntryState = 'open';
 
@@ -46,5 +61,13 @@ export default async function readDungeonEntry(ref: DungeonRef): Promise<Dungeon
   } else if (run?.status === 'cleared') {
     state = 'cleared';
   }
-  return fame == null ? { ref, run, state } : { ref, run, state, fame };
+  const entry: DungeonEntry = { ref, run, state };
+
+  if (fame != null) {
+    entry.fame = fame;
+  }
+  if (start > 0) {
+    entry.start = start;
+  }
+  return entry;
 }

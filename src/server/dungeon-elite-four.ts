@@ -4,7 +4,6 @@ import {
   CHAMPION_LABEL,
   HALL_OF_FAME_LIMIT,
   type HallOfFameEntry,
-  LANDING_FLOOR,
   MEMBER_LABEL,
   type TowerLeague,
   createChampionParty,
@@ -28,6 +27,7 @@ import getWorld, { WORLD_GENERATION } from '../overworld/current';
 import { type DungeonFoe, getFightPayKey } from '../overworld/dungeon/fights';
 import { type Tx, getSql } from './db';
 import { registerDungeonKind, registerDungeonLock, registerDungeonStart } from './dungeon-registry';
+import { readTowerStartFloor, recordVictoryRoad } from './dungeon-victory-road';
 import { asNumber, asString } from './read';
 
 /**
@@ -155,8 +155,8 @@ async function payMemberMark(
 /**
  * A cleared tower pays the Champion's title, once per tower and window.
  * A clear needs the Champion beaten on the top floor, and every climb
- * starts at or below the landing, so a clear is always the top of a
- * full climb
+ * starts at floor 1 or at the landing, so a clear is always the top of
+ * a full climb
  */
 async function payChampionTitle(run: DungeonRunRecord, transaction: Tx): Promise<void> {
   const tower = readRunTower(run);
@@ -182,15 +182,6 @@ async function readRunPlayer(transaction: Tx, runId: string): Promise<string> {
   `;
 
   return asString(rows.at(0)?.player);
-}
-
-/**
- * Where a climb of the tower starts. Floor 4 (index 3), the landing,
- * until dungeon-victory-road fills floors 1 to 3 and answers floor 1 for
- * a player who has not walked the road
- */
-export function readTowerStartFloor(): number {
-  return LANDING_FLOOR;
 }
 
 /** Whether the player holds the whole badge case of the region whose tower stands at the key */
@@ -244,6 +235,7 @@ export default function registerEliteFour(): void {
   registerDungeonKind(DungeonKind.EliteFour, {
     roster: listTowerRoster,
     onFoeWon: payMemberMark,
+    onClimbed: recordVictoryRoad,
     onCleared: payChampionTitle,
   });
   registerDungeonLock(DungeonKind.EliteFour, (account, key) =>

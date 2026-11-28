@@ -24,6 +24,8 @@ entry_locked: 'その なかに バトルか レイドか ほかの ちょうせ
 entry_busy: 'この ゲートでは もう ちょうせんが はじまっている。 すこし まってから ためそう。'
 entry_barred: 'この ゲートは まだ ひらかない。 しかくを てに いれてから また こよう。'
 entry_choose: ポケモンを えらぶ
+entry_landing: おどりばから はじめる
+entry_from_start: 1かいから はじめる
 entry_go_in: なかに もどる
 fame_title: でんどういり
 fame_empty: 'この じかんたいに タワーを せいはした ひとは まだ いない。'

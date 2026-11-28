@@ -6,6 +6,7 @@ import check, {
   ID,
   ID_BATCH,
   MAYBE_GAME_ID,
+  RUN_START,
   TOKEN,
 } from '../server/validate';
 import {
@@ -15,6 +16,7 @@ import {
   leaveDungeonRun as leaveOnServer,
   openDungeonRun as openOnServer,
   readDungeonRun as readOnServer,
+  readDungeonStart as readStartFloorOnServer,
 } from '../server/dungeons';
 import {
   clearDungeonRunAndReward as clearOnServer,
@@ -65,15 +67,18 @@ function toGate(ref: DungeonRef): DungeonGate {
 
 /**
  * Open a run at an entrance with a party, which stays locked until the
- * run ends. Resolves the run, `'cleared'`, `'busy'`, `'barred'` (the
- * kind's lock check refuses the player) or `'locked'` (a catch is busy)
+ * run ends. `from: 'start'` opens on floor 1 whatever floor the kind
+ * would start the player on. Resolves the run, `'cleared'`, `'busy'`,
+ * `'barred'` (the kind's lock check refuses the player) or `'locked'`
+ * (a catch is busy)
  */
 export async function openDungeonRun(
   ref: DungeonRef,
   party: string[],
   partner?: number,
+  from?: 'start',
 ): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 'barred'> {
-  return openRunOnServer(await getIdToken(), toGate(ref), party, partner ?? null);
+  return openRunOnServer(await getIdToken(), toGate(ref), party, partner ?? null, from ?? null);
 }
 
 async function openRunOnServer(
@@ -81,14 +86,32 @@ async function openRunOnServer(
   ref: DungeonGate,
   party: string[],
   partner: number | null,
+  from: 'start' | null,
 ): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy' | 'barred'> {
   'use server';
   check(TOKEN, token);
   check(DUNGEON_GATE, ref);
   check(DUNGEON_PARTY, party);
   check(MAYBE_GAME_ID, partner);
-  return openOnServer(await requireUid(token), ref, party, partner, Date.now());
+  check(RUN_START, from);
+  return openOnServer(await requireUid(token), ref, party, partner, Date.now(), from ?? undefined);
 }
+
+/**
+ * The floor a fresh run at this entrance would start on, counted from 0:
+ * above 0 at a League gate once the player has walked its Victory Road
+ */
+export async function readDungeonStart(ref: DungeonRef): Promise<number> {
+  return readStartOnServer(await getIdToken(), toGate(ref));
+}
+
+async function readStartOnServer(token: string, ref: DungeonGate): Promise<number> {
+  'use server';
+  check(TOKEN, token);
+  check(DUNGEON_GATE, ref);
+  return readStartFloorOnServer(await requireReader(token), ref);
+}
+readOnly(readStartOnServer);
 
 /**
  * The player's active run at an entrance whatever its window,

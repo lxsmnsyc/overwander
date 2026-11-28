@@ -4,7 +4,7 @@ import type { FrontierRule } from '../data/overworld/experts';
 import type { DungeonGate, DungeonKind, DungeonRunRecord } from '../model/dungeon-record';
 import type { Spawn } from '../overworld/chunk-snapshot';
 import type { DungeonFoe } from '../overworld/dungeon/fights';
-import type { Tx } from './db';
+import type { Sql, Tx } from './db';
 
 /**
  * What each dungeon kind registers on the server: its roster and hooks,
@@ -34,6 +34,12 @@ export interface DungeonKindSpec {
    * idempotently
    */
   onCleared?: (run: DungeonRunRecord, transaction: Tx) => Promise<void>;
+  /**
+   * Called by the climb that moved the run up one floor, inside its
+   * transaction, with the run already on its new floor. A throw undoes
+   * the climb
+   */
+  onClimbed?: (run: DungeonRunRecord, transaction: Tx) => Promise<void>;
 }
 
 const KINDS = new Map<DungeonKind, DungeonKindSpec>();
@@ -86,10 +92,11 @@ export function findDungeonLock(kind: DungeonKind): DungeonLockCheck | undefined
 
 /**
  * Which floor a fresh run of a kind starts on, asked inside the open's
- * transaction. Floor 0 for a kind with none
+ * transaction, and on the plain connection by the entrance's read.
+ * Floor 0 for a kind with none
  */
 export type DungeonStartFloor = (
-  transaction: Tx,
+  transaction: Sql | Tx,
   uid: string,
   ref: DungeonGate,
 ) => number | Promise<number>;

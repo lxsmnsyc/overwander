@@ -10,21 +10,25 @@ import {
   CHAMPION_FLOOR,
   CHAMPION_LABEL,
   LADDER_TRAINERS,
-  LANDING_FLOOR,
   MEMBER_LABEL,
 } from '../../../data/overworld/dungeon-elite-four';
+import {
+  getRoadTheme,
+  isRoadFloor,
+  listRoadFoes,
+} from '../../../data/overworld/dungeon-victory-road';
 import Landmark from '../../../data/overworld/landmark';
 import { DungeonKind, type DungeonRunRecord } from '../../../model/dungeon-record';
 import { type KindEntrance, createEntranceRef } from '../entrances';
-import { type Floor, type FoeSpec, ladderFloor } from '../floor';
+import { type Floor, type FoeSpec, generateFloor, ladderFloor } from '../floor';
 import type { RunFloorSpec } from '../run-floor';
 
 /**
- * The League tower's floors and its door. Every floor is one ladder
- * room. Victory Road (floors 0 to 2) is a placeholder here, an ace on
- * the stairs, which dungeon-victory-road replaces and no run starts on
- * yet. Floors 3 to 6 are an Elite Four member on the stairs with two of
- * their trainers, and floor 7 is the Champion alone.
+ * The League tower's floors and its door. Victory Road (floors 0 to 2)
+ * is three generated floors, boulders, ledges and gates in that order,
+ * each with two ace trainers in its rooms and an ace on its stairs.
+ * Floors 3 to 6 are one ladder room each, an Elite Four member on the
+ * stairs with two of their trainers, and floor 7 is the Champion alone.
  */
 
 /** What stands on one tower floor */
@@ -34,9 +38,9 @@ export function listTowerFoes(floor: number): FoeSpec[] {
     return [{ tier: 'boss', label: CHAMPION_LABEL }];
   }
 
-  // Victory Road's stand-in: an ace on the stairs
-  if (floor < LANDING_FLOOR) {
-    return [{ tier: 'guard', label: ACE_LABEL }];
+  // Victory Road: aces in the rooms and on the stairs
+  if (isRoadFloor(floor)) {
+    return listRoadFoes();
   }
 
   // A member's floor: the member on the stairs and their trainers in the room
@@ -48,7 +52,28 @@ export function listTowerFoes(floor: number): FoeSpec[] {
   return foes;
 }
 
+/**
+ * A Victory Road floor: its theme's puzzle rooms on the way to the
+ * stairs, and its side branches each ending in a room fight. The road
+ * holds no stash, so the fallback maze's stashes are dropped too
+ */
+function drawRoadFloor(run: DungeonRunRecord): Floor {
+  const floor = generateFloor({
+    seedKey: run.seedKey,
+    floor: run.floor,
+    kind: DungeonKind.EliteFour,
+    theme: getRoadTheme(run.floor),
+    foes: listTowerFoes(run.floor),
+    branchEnds: 'trainers',
+  });
+
+  return { ...floor, stashes: [] };
+}
+
 function drawTowerFloor(run: DungeonRunRecord): Floor {
+  if (isRoadFloor(run.floor)) {
+    return drawRoadFloor(run);
+  }
   return ladderFloor({
     seedKey: run.seedKey,
     floor: run.floor,

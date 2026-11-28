@@ -32,6 +32,8 @@ const KEYS = [
   'entry_barred',
   'entry_choose',
   'entry_go_in',
+  'entry_landing',
+  'entry_from_start',
   'fame_title',
   'fame_empty',
   'foe_room',

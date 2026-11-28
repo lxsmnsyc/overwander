@@ -40,8 +40,11 @@ export interface EntryInput {
   now: number;
 }
 
-/** What the entrance is asked for: a fresh run, or back into the open one */
-export type EntryAnswer = 'open' | 'resume';
+/**
+ * What the entrance is asked for: a fresh run on the kind's start floor,
+ * a fresh run from floor 1 (`'start'`), or back into the open one
+ */
+export type EntryAnswer = 'open' | 'start' | 'resume';
 
 /** When a cleared gate opens again: the turn of the window the clear counted in */
 export function findReopening(entry: DungeonEntry, now: number): number {
@@ -104,7 +107,7 @@ export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
             {sayDungeon('entry_go_in')}
           </Button>
         </Show>
-        <Show when={props.input.entry.state === 'open'}>
+        <Show when={props.input.entry.state === 'open' && props.input.entry.start == null}>
           <Button
             tone="primary"
             onClick={() => {
@@ -112,6 +115,23 @@ export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
             }}
           >
             {sayDungeon('entry_choose')}
+          </Button>
+        </Show>
+        <Show when={props.input.entry.state === 'open' && props.input.entry.start != null}>
+          <Button
+            onClick={() => {
+              props.submit('start');
+            }}
+          >
+            {sayDungeon('entry_from_start')}
+          </Button>
+          <Button
+            tone="primary"
+            onClick={() => {
+              props.submit('open');
+            }}
+          >
+            {sayDungeon('entry_landing')}
           </Button>
         </Show>
         <Button onClick={props.cancel}>{props.leave}</Button>

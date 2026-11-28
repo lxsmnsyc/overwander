@@ -83,3 +83,38 @@ Generated floors change wherever a theme is requested (fine before release). Ove
 ## Decision
 
 Accepted by the orchestrator, 2026-11-28, and folded into the contract as v3.
+
+# Change request: dungeon-floor v3 to v4
+
+Status: open. Raised by dungeon-victory-road, 2026-11-28, as the orchestrator asked.
+
+## Problem
+
+dungeons.md says Victory Road's floors hold no stashes and its side branches end in trainers. `generateFloor` ends a branch in a trainer only while the floor's two room fights last (40% of the time each), and every other branch in a stash or a key. With the stashes dropped, those rooms were empty dead ends.
+
+## Change
+
+```ts
+// src/overworld/dungeon/floor.ts
+export interface FloorRequest {
+  // ...
+  /** 'trainers': every side branch ends in one of the floor's room fights */
+  branchEnds?: 'trainers';
+}
+
+// src/overworld/dungeon/plan.ts
+interface PlanOptions { /* ... */ trainerEnds?: boolean }
+```
+
+- With `branchEnds: 'trainers'`, a floor has no more side branches than it has room fights. The room behind the branch puzzle (floors at depth 2 and deeper) counts as one of them, and the branch puzzle is left out of a floor with no room fight.
+- Every branch room ends in `'trainer'`. No branch holds a stash or a key, so no lock is placed. A field-move block may still close a branch, 30% of the time, with the trainer behind it.
+- `placeContents` is unchanged: it seats trainer ends first, so each branch room holds one of the floor's paying room fights. The rule of at most 2 paying room fights per floor stands.
+- Without `branchEnds`, the plan draws the same numbers in the same order, so every other kind's floors are unchanged.
+
+## Affected nodes
+
+dungeon-victory-road (the League tower passes it for floors 1 to 3). dungeon-summit may want it for its ace floors.
+
+## Contract tests
+
+`test/overworld/dungeon/victory-road/floors.test.ts`: on every road floor drawn (8 seeds a floor), each `branch` room holds a foe, and there is no stash, key or lock.

@@ -26,6 +26,8 @@ entry_locked: 'Uno de esos Pokémon está en un combate, en una sala de incursi�
 entry_busy: 'Ya hay un intento abierto en esta puerta. Prueba de nuevo en un momento.'
 entry_barred: 'Esta puerta sigue cerrada para ti por ahora. Vuelve cuando te hayas ganado la entrada.'
 entry_choose: Elegir equipo
+entry_landing: Empezar en el rellano
+entry_from_start: Empezar desde la planta 1
 entry_go_in: Volver a entrar
 fame_title: Salón de la Fama
 fame_empty: 'Nadie ha superado esta torre en este turno todavía.'

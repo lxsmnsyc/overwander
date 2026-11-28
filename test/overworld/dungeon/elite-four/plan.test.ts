@@ -73,8 +73,8 @@ describe('the League tower plan', () => {
       const tiers = drawn.foes.map((foe) => `${foe.tier}:${foe.label}`).sort();
 
       if (floor < LANDING_FLOOR) {
-        // The placeholder dungeon-victory-road replaces: an ace on the stairs
-        expect(tiers).toEqual([`guard:${ACE_LABEL}`]);
+        // Victory Road: an ace on the stairs and two in the rooms
+        expect(tiers).toEqual([`guard:${ACE_LABEL}`, `room:${ACE_LABEL}`, `room:${ACE_LABEL}`]);
         expect(drawn.stairs).not.toBeNull();
       } else if (floor < CHAMPION_FLOOR) {
         expect(tiers).toEqual([`guard:${MEMBER_LABEL}`, `room:${ACE_LABEL}`, `room:${ACE_LABEL}`]);

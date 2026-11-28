@@ -7,6 +7,7 @@ import {
   LANDING_FLOOR,
   type TowerLeague,
 } from '../../src/data/overworld/dungeon-elite-four';
+import { getRoadClearKey } from '../../src/data/overworld/dungeon-victory-road';
 import { CHAMPION_TITLES, ELITE_MEMBER_HONORS } from '../../src/data/overworld/experts';
 import Landmark from '../../src/data/overworld/landmark';
 import {
@@ -69,6 +70,15 @@ async function grantBadges(who: Actor): Promise<void> {
       on conflict do nothing
     `;
   }
+}
+
+/** Victory Road walked at this tower, so climbs start at the landing */
+async function grantRoad(who: Actor): Promise<void> {
+  await sql`
+    insert into dungeon_clears (generation, player, key, first_at)
+    values (${WORLD_GENERATION}, ${who.uid}, ${getRoadClearKey(gate.key)}, ${NOW})
+    on conflict do nothing
+  `;
 }
 
 async function open(who: Actor = player, party = ['e4-a', 'e4-b']): Promise<DungeonRunRecord> {
@@ -156,6 +166,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await sql`delete from dungeon_runs`;
   await sql`delete from dungeon_paid`;
+  await sql`delete from dungeon_clears`;
   await sql`delete from awards`;
   await sql`delete from quest_progress`;
   await sql`delete from caught where id like 'e4-%'`;
@@ -178,8 +189,9 @@ describe('the League gate', () => {
     expect(await openDungeonRun(player.uid, gate, ['e4-a'], null, NOW)).toBe('barred');
   });
 
-  it('opens at the landing for the whole badge case', async () => {
+  it('opens at the landing for the whole badge case and the road walked', async () => {
     await grantBadges(player);
+    await grantRoad(player);
 
     const run = await open();
 
@@ -214,6 +226,7 @@ describe('the League gate', () => {
 describe('the climb', () => {
   beforeEach(async () => {
     await grantBadges(player);
+    await grantRoad(player);
   });
 
   it('fails the run on a lost fight, and the next climb starts at the landing again', async () => {

@@ -229,3 +229,46 @@ Built as proposed on `feat/dungeon-elite-four`. Existing checks of one argument 
 ## Decision
 
 Accepted by the orchestrator, 2026-11-28, and folded into the contract as v8.
+
+# Change request: dungeon-run v8 to v9
+
+Status: accepted by the orchestrator, 2026-11-28, and built on `feat/dungeon-victory-road`. Raised by dungeon-victory-road.
+
+## Problem
+
+- The brief asks that a player with Victory Road walked may still choose to start at floor 1. `openDungeonRun(ref, party, partner?)` carries no choice, and the gate form has no way to know a second start exists.
+- The road is recorded when the player reaches the landing. `advanceDungeonRun` called no kind hook, so a kind could not write on the climb itself.
+
+## Change
+
+```ts
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec {
+  // ...
+  /** Called by the climb inside its transaction, with the run already on its new floor. A throw undoes the climb */
+  onClimbed?(run: DungeonRunRecord, transaction: Tx): Promise<void>;
+}
+export type DungeonStartFloor = (connection: Sql | Tx, uid: string, ref: DungeonGate) => number | Promise<number>;
+
+// src/server/dungeons.ts
+openDungeonRun(uid, ref, party, partner, now, from?: 'start')
+readDungeonStart(uid, ref: DungeonGate): Promise<number> // the kind's start floor, 0 for a kind with none
+
+// src/auth/dungeon.ts (browser)
+openDungeonRun(ref, party, partner?, from?: 'start') // sent as 'start' or null, checked by RUN_START
+readDungeonStart(ref): Promise<number>               // requireReader, readOnly
+```
+
+- `advanceDungeonRun` calls `loadDungeonKinds()` and then the kind's `onClimbed`, after the floor update and before the commit.
+- `from: 'start'` makes the open write floor 0 and skips the kind's start floor.
+- `RUN_START` in `src/server/validate.ts` is `v.nullable(v.literal('start'))`.
+- `DungeonStartFloor` takes `Sql | Tx`, so `readDungeonStart` asks it on the plain connection outside a transaction.
+- The League gate's entrance window reads the start floor. When it is above 0, the window offers "Start from floor 1" and "Start at the landing" (the primary) in place of "Choose a party".
+
+## Affected nodes
+
+dungeon-victory-road. Any later kind may register `onClimbed`, or a start floor that the form then offers beside floor 1.
+
+## Contract tests
+
+`test/db/dungeon-victory-road.test.ts`: the road is written by the climb and not by the stairs win, `'start'` opens at floor 1 for a road holder, and `readDungeonStart` answers 0 then the landing.

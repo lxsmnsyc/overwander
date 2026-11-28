@@ -345,6 +345,9 @@ export const DUNGEON_GATE = v.object({
 /** The catches a dungeon run locks */
 export const DUNGEON_PARTY = listOf(ID, RUN_PARTY_LIMIT);
 
+/** Where a fresh run is asked to start: `'start'` for floor 1, null for the kind's own start floor */
+export const RUN_START = v.nullable(v.literal('start'));
+
 /** The rented pokemon a dungeon fight is asked to field, by index into its hand */
 export const DUNGEON_RENTED = listOf(GAME_ID, RUN_PARTY_LIMIT);
 

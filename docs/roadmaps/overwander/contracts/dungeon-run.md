@@ -1,7 +1,7 @@
 ---
 name: dungeon-run
-version: 1
-status: draft
+version: 2
+status: frozen
 defined_by: dungeon-runs
 ---
 
@@ -27,8 +27,9 @@ export interface DungeonRef {
   kind: DungeonKind;
   key: string;       // `${generation}:${kind}:${chunkX},${chunkY}:${cell}`
   cell: number;      // the entrance's cell in its chunk
-  windowAt: number;  // the raid-style window the run belongs to; 0 for the Endless Stair
+  windowAt: number;  // the raid-style window, for the browser's own use; the server sets its own
 }
+export type DungeonGate = Pick<DungeonRef, 'kind' | 'key' | 'cell'>; // what the browser sends
 
 export type RunStatus = 'active' | 'failed' | 'cleared' | 'left';
 
@@ -41,10 +42,27 @@ export interface DungeonRunRecord {
   partner: number | null;    // Companion Trail only: the partner's id
   seedKey: string;           // `${ref.key}:${ref.windowAt}`, the floor generator's input
   startedAt: number;
+  updatedAt: number;         // the last write, which the idle rule reads
+  beaten: string[];          // foe ids beaten on the current floor, emptied by each climb
 }
+export interface DungeonStashPrize { stash: string; items: ItemStack[] }
+export interface DungeonFightStart { battle: string }    // dungeon-fights may widen it
+export interface DungeonPrize { items: ItemStack[] }     // dungeon-fights may widen it
+
+export const DUNGEON_WINDOW = 3 * 60 * 60 * 1000;        // a raid's three hours, on the UTC clock
+export const RUN_IDLE_LIMIT = 60 * 60 * 1000;
+export const RUN_PARTY_LIMIT = 6;
+getDungeonKey(generation, kind, chunkX, chunkY, cell): string
+readDungeonKey(key): { generation; kind; chunkX; chunkY; cell } | null
+getSharedWindow(now): number                             // the window every dungeon shares
+getDungeonWindow(kind, now): number                      // the shared window; 0 for the Endless Stair
+getSeedKey(ref): string
+asDungeonRunRecord(data): DungeonRunRecord
+isRunIdle(run, now), isRunPastWindow(run, now), isRunLive(run, now): boolean
+canReopenRun(last, now): 'open' | 'busy' | 'cleared'
 ```
 
-Server functions (wrappers in `src/auth/dungeon.ts`, inner `'use server'` bodies in `src/server/dungeons.ts`; every argument is checked, writes use `requireUid`, reads `requireReader` and `readOnly`):
+Server functions (wrappers and their inner `'use server'` bodies in `src/auth/dungeon.ts`, which call `src/server/dungeons.ts` with the uid and `Date.now()`; every argument is checked, writes use `requireUid`, reads `requireReader` and `readOnly`). The browser signatures take `DungeonRef`; the wrapper sends only the `DungeonGate`, checked by `DUNGEON_GATE`:
 
 ```ts
 openDungeonRun(ref: DungeonRef, party: string[], partner?: number): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy'>
@@ -54,6 +72,22 @@ failDungeonRun(runId: string): Promise<DungeonRunRecord>                   // al
 clearDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'>      // only after the boss
 leaveDungeonRun(runId: string): Promise<void>                              // status 'left'; the window stays open
 claimDungeonStash(runId: string, stashId: string): Promise<DungeonStashPrize | 'taken' | 'refused'>
+```
+
+Server only (`src/server/dungeons.ts` and `src/server/locks.ts`):
+
+```ts
+registerDungeonFloors(kind, spec: {
+  floor(run: DungeonRunRecord): Floor;
+  stash?(run: DungeonRunRecord, stash: FloorStash): ItemStack[];
+}): void
+getRunFloor(run): Floor
+markDungeonFoeBeaten(uid, runId, foeId, now): Promise<DungeonRunRecord | 'refused'>
+hasClearedDungeon(uid, key): Promise<boolean>
+sweepDungeonRuns(now): Promise<number>
+isCatchLocked(caught)    // true while fighting or while caught.dungeon_run is set
+isCatchFighting(caught)  // the battle stamp alone
+getCatchRun(caught): string | null
 ```
 
 Fights (implemented by dungeon-fights, signatures frozen here):
@@ -83,13 +117,19 @@ registerDungeonEntrance(kind: DungeonKind, resolve: (chunk: Chunk, cell: number,
 
 ## Behavior
 
-- A run is keyed by (player, `ref.key`, `ref.windowAt`). One active run per player and per key. A failed run may be reopened in the same window from floor 0; a cleared run refuses `open` until the window turns.
-- Opening locks the party: the catches' `locked_at` is set (as a battle does) and held until the run ends. Candy, Nurse Joy, items, box moves, trades and evolution refuse a locked catch. HP, status and fainting stay on the catch rows between fights. Only the player's own medicine changes them.
-- Losing any fight calls `failDungeonRun`. Failing and leaving release the lock. A sweep ends runs idle past `RUN_IDLE_LIMIT` and runs from past windows.
+- A run is keyed by (player, `ref.key`, window). One active run per player and per key, and one per gate (a partial unique index; a second answers `'busy'`). A failed run may be reopened in the same window from floor 0; a cleared run refuses `open` until the window turns.
+- The window is `floor(now / DUNGEON_WINDOW) * DUNGEON_WINDOW` on the server's UTC clock (`getSharedWindow`), always 0 for the Endless Stair. The caller's `windowAt` never crosses the wire; the returned run carries the server's window.
+- Opening locks the party through `caught.dungeon_run`, set in the open's transaction and cleared when the run fails, clears, is left or is swept. `locked_at` stays the battles'. `isCatchLocked` answers true for either, so every writer that refuses a fighting catch (candy, Nurse Joy, items, box moves, trades, evolution) refuses a catch in a run. HP, status and fainting stay on the catch rows between fights.
+- The player's own medicine heals a run-locked catch: `useHealingItem` refuses only a catch in a live battle (`isCatchFighting`). Nurse Joy, candy, items and evolution still refuse it.
+- An unknown run id, or another player's, throws the `not-yours` refusal from every call. `'refused'` means the caller's own run cannot make that move. `openDungeonRun` throws `invalid` for a malformed key, a bad party (0, more than 6, a repeat, an egg or guarded pokemon, nobody standing) or a partner off the Companion Trail; `not-yours` for a catch the player does not own; and answers `'locked'` for a catch in a battle, another run, or a raid or duel lobby.
+- `advanceDungeonRun` climbs when the floor has stairs and every `guard` on it is beaten (no guard: climbs freely). `clearDungeonRun` needs a floor with no stairs, at least one `boss`, and every boss beaten. A kind with no `registerDungeonFloors` entry climbs plain floors with one guard each and no boss.
+- Losing any fight calls `failDungeonRun`. Failing and leaving release the lock. The sweep ends runs idle past `RUN_IDLE_LIMIT` and runs from past windows with status `'left'`. It runs throttled to once per 5 minutes from `writeSnapshotWindow`, not awaited and never failing the player's write, and on the player's own runs before each open. A walked-away party stays locked until one of those runs.
 - The server derives the floor from `seedKey` with the dungeon-floor generator to check a claim: a stash exists, a stairs guard exists, a foe id is on this floor. The browser plays puzzles and the server never checks them.
-- A fight pays once per (`ref.key`, `windowAt`, floor, room, player) through `grantGold(uid, amount, 'dungeon-reward')`. The Endless Stair pays only `'stair-milestone'`.
+- A stash pays once per (entrance, window, stash id): the marker `${seedKey}:${stash.id}` in `dungeon_paid`, with the kind's `stash()` roll and the bag grant in the marker's transaction.
+- A fight pays once per (`ref.key`, window, floor, room, player) through `grantGold(uid, amount, 'dungeon-reward')`. The Endless Stair pays only `'stair-milestone'`.
 - Gold bands come from `src/overworld/stop/gold.ts`; the per-kind table (2 paying room fights per floor plus the guard) is a constant in `src/data/overworld/dungeon.ts`.
 - Nothing here places anything on the ground.
+- For later nodes: dungeon-fights calls `markDungeonFoeBeaten` on a win and must let its fight snapshot accept catches held by this run (`publishTeamSnapshot` refuses any `isCatchLocked` catch today). dungeon-entrances fills `windowAt` for the browser and should check that an entrance stands at the key's cell. The box does not yet grey out a catch held by a run.
 
 ## Stub
 
@@ -97,8 +137,9 @@ registerDungeonEntrance(kind: DungeonKind, resolve: (chunk: Chunk, cell: number,
 
 ## Contract tests
 
-`test/db/dungeon-runs.test.ts` (open, double open, lock refusals, fail then reopen, clear once per window, sweep) and `test/model/dungeon-record.test.ts`.
+`test/db/dungeon-runs.test.ts` (open, double and racing opens, lock refusals, medicine during a run, fail then reopen, clear once per window, racing stash claims, another player refused, sweep) and `test/model/dungeon-record.test.ts`.
 
 ## Changes
 
 - v1: initial draft, written during refinement. dungeon-runs may adjust field names before it freezes.
+- v2 (2026-11-28): frozen by dungeon-runs. Lock through `caught.dungeon_run`; server-side window, gate-only input; `updatedAt`, `beaten`, prize types; `registerDungeonFloors`, `markDungeonFoeBeaten`; `not-yours` from every call; medicine allowed during a run. See [the change request](dungeon-run.change-request.md).

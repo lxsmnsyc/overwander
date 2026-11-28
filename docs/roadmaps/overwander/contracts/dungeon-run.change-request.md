@@ -1,8 +1,8 @@
 # Change request: dungeon-run v1 (draft) to frozen
 
 - From node: dungeon-runs
-- Status: open
-- Decision: left for the orchestrator
+- Status: accepted
+- Decision: accepted on 2026-11-28 after two review rounds; folded into v2. Whether a turning window should end a live run mid-climb is open for the maintainer.
 
 ## Problem
 

@@ -1,7 +1,7 @@
 ---
 id: dungeon-gate-model
 title: Dungeon gate model, registry and states
-status: todo
+status: active
 priority: should
 type: feature
 outline: false

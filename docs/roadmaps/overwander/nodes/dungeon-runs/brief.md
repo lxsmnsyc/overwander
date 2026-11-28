@@ -1,7 +1,8 @@
 ---
 id: dungeon-runs
 title: Dungeon runs, table and server functions
-status: active
+status: done
+spent: 756000
 priority: should
 type: feature
 outline: false
@@ -24,6 +25,10 @@ shared:
   - src/server/caught-reads.ts
   - src/server/snapshot-windows.ts
   - src/server/validate.ts
+  - src/server/healing.ts
+  - src/server/caught-io.ts
+  - src/data/overworld/dungeon-floors.ts
+  - src/overworld/dungeon/floor.ts
 reserves: [migration 0013]
 provides:
   - dungeon-run

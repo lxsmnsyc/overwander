@@ -1,7 +1,7 @@
 ---
 id: dungeon-endless-stair
 title: Endless Stair
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

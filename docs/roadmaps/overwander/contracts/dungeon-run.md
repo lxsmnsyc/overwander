@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 11
+version: 12
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -268,6 +268,23 @@ clearDungeonRunAndReward(uid, runId, now): Promise<DungeonClearAnswer | 'refused
 - `clearDungeonRunAndReward` reads the buddy before the hook's transaction, bumps `GoldEarned` by `prize.gold` after the commit, and answers `prize` when the hook resolved one (again on a retry of the clear that paid it).
 - `openDungeonRun` throws `invalid` for a Companion Trail run whose partner is not the one at its gate.
 
+Level bands, climb prizes and gate order (v12, built by dungeon-endless-stair):
+
+```ts
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec {
+  levels?(run: DungeonRunRecord, foe: DungeonFoe, party: readonly number[]): LevelBand; // left out: the tier's band
+  onClimbed?(run, transaction, context: DungeonClearContext): Promise<DungeonClearPrize | void>;
+}
+advanceDungeonRun(uid, runId, now): Promise<DungeonClearAnswer | 'refused'> // browser: advanceDungeonRun(runId)
+// src/overworld/dungeon/entrances.ts
+GATE_ORDER: DungeonKind[]   // append-only, a new kind at the end
+listGateKinds(): DungeonKind[]
+```
+
+- `advanceDungeonRun` reads the buddy before the climb's transaction, hands `onClimbed` the context, answers `prize` when the hook resolved one and bumps `GoldEarned` after the commit.
+- Gates are placed in `GATE_ORDER`, the order kinds were added; a kind missing from it (a test's plan) comes after, by number. A kind added later never moves another kind's gates.
+
 ## Changes
 
 - v1: initial draft, written during refinement. dungeon-runs may adjust field names before it freezes.
@@ -281,3 +298,4 @@ clearDungeonRunAndReward(uid, runId, now): Promise<DungeonClearAnswer | 'refused
 - v9 (2026-11-28): `onClimbed` kind hook; `openDungeonRun(..., from?: 'start')` and `readDungeonStart`; `DungeonStartFloor` takes `Sql | Tx`. Built by dungeon-victory-road.
 - v10 (2026-11-29): `describeFoe` names a fight's opponent on the battle row, in the board's sheet. Built by dungeon-summit.
 - v11 (2026-11-29): rosters of several foe parties (tag battles), clear prizes and the clear context, `healed` on wins, the trail's partner check on open. Built by dungeon-companion-trail.
+- v12 (2026-11-29): `levels` kind hook; `onClimbed` takes the clear context and may resolve a prize, which the climb answers; gates placed in `GATE_ORDER`. Built by dungeon-endless-stair.

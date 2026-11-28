@@ -365,7 +365,7 @@ dungeon-companion-trail (built here). dungeon-summit and dungeon-elite-four keep
 
 # Change request: dungeon-run v11 to v12
 
-Raised by dungeon-endless-stair on 2026-11-29.
+Raised by dungeon-endless-stair on 2026-11-29. Status: accepted (folded into the contract as v12).
 
 ## Problem
 

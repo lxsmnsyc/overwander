@@ -1,7 +1,8 @@
 ---
 id: dungeon-endless-stair
 title: Endless Stair
-status: active
+status: done
+spent: 520622
 priority: could
 type: feature
 outline: false

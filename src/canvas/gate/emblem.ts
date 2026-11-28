@@ -1,14 +1,15 @@
-import type { GateEmblem } from './registry';
-import { mixColour } from './parts';
+import { getEmblemInks, paintEmblemIcon } from './emblems';
 import type { GateEmblemPart } from './parts';
+import type { GateEmblem } from './registry';
 
 /**
- * The emblem's medallion and the placeholder art in it.
+ * The emblem's medallion round the style's icon, or round the padlock.
  *
  * Both renderers paint the emblem into a small canvas and show that: the
  * scene as a texture on a quad that faces the camera, the fallback as a
- * picture. It is drawn a pixel at a time with no smoothing, so it reads as
- * pixel art like the sprites around it.
+ * picture. The disc and rim are drawn a pixel at a time with no smoothing,
+ * like the sprites around them; the icon in the middle is stroked from
+ * `emblems.ts`, as the interface's icons are.
  */
 
 /** How many pixels across the medallion is painted at */
@@ -16,64 +17,6 @@ export const MEDALLION_PIXELS = 44;
 
 /** How many pixels across the art inside the medallion is */
 const ART_PIXELS = 26;
-
-/** The plain placeholder until a kind's own art lands: a lighter square of its trim */
-export function paintPlainEmblem(
-  target: CanvasRenderingContext2D,
-  size: number,
-  trim: string,
-): void {
-  const edge = Math.round(size / 8);
-
-  // A pale square with a shaded foot, so it reads as a raised plate
-  target.fillStyle = mixColour(trim, '#ffffff', 0.55);
-  target.fillRect(edge, edge, size - edge * 2, size - edge * 2);
-  target.fillStyle = mixColour(trim, '#000000', 0.3);
-  target.fillRect(edge, size - edge * 2, size - edge * 2, edge);
-}
-
-/** The padlock a locked gate shows, in its own pixels: `#` metal, `+` shade, `o` keyhole */
-const PADLOCK = [
-  '....####....',
-  '...#....#...',
-  '..#......#..',
-  '..#......#..',
-  '..#......#..',
-  '.##########.',
-  '.##########.',
-  '.#####o####.',
-  '.####ooo###.',
-  '.#####o####.',
-  '.#####o####.',
-  '.++++++++++.',
-];
-
-/** The padlock's colours by pixel letter */
-const PADLOCK_INK: Partial<Record<string, string>> = {
-  '#': '#ece6d2',
-  '+': '#a59e88',
-  o: '#2a2620',
-};
-
-/** Paint the padlock in the middle of a square `size` pixels across */
-export function paintPadlock(target: CanvasRenderingContext2D, size: number): void {
-  // As many whole pixels to each of its own as the square has room for
-  const scale = Math.max(1, Math.floor(size / PADLOCK.length));
-  const left = Math.floor((size - PADLOCK[0].length * scale) / 2);
-  const top = Math.floor((size - PADLOCK.length * scale) / 2);
-
-  for (const [row, line] of PADLOCK.entries()) {
-    for (let column = 0; column < line.length; column += 1) {
-      const ink = PADLOCK_INK[line.charAt(column)];
-
-      if (ink == null) {
-        continue;
-      }
-      target.fillStyle = ink;
-      target.fillRect(left + column * scale, top + row * scale, scale, scale);
-    }
-  }
-}
 
 /** Fill every pixel whose middle is inside a circle round the medallion's middle */
 function fillDisc(target: CanvasRenderingContext2D, radius: number, colour: string): void {
@@ -149,9 +92,11 @@ export function paintMedallion(
   if (paint != null) {
     paint.imageSmoothingEnabled = false;
     if (part.art === 'padlock') {
-      paintPadlock(paint, ART_PIXELS);
+      const { ink, shadow } = getEmblemInks(trim, part.grey);
+
+      paintEmblemIcon(paint, 'padlock', ART_PIXELS, ink, shadow);
     } else {
-      art(paint, ART_PIXELS, trim);
+      art(paint, ART_PIXELS, trim, part.grey);
     }
     const inset = (MEDALLION_PIXELS - ART_PIXELS) / 2;
 

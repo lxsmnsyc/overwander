@@ -1,0 +1,12 @@
+# Log: dungeon-gate-emblems
+
+- 2026-11-28: branched `feat/dungeon-gate-emblems` from `batch/overwander`. Read the brief, GOAL.md, the roadmap CLAUDE.md, the gate-model mockup and the outcomes of dungeon-gate-model, dungeon-gate-fallback and dungeon-gate-states.
+- First route, as the brief had it: a pixel-art script under `scripts/art/gates/` (crown, cup, four-pointed star, padlock on a 26 pixel grid, each in its trim ramp and in grey) packed into a `gates` atlas under `public/sprites/overworld/`, loaded at run time and painted as runs of pixels.
+- Change of direction from the maintainer, through the orchestrator: the pixel art looked odd and the emblems should be SVG icons that match the interface's icon set. The art script, the atlas, the loader and their test were deleted before anything was committed. `src/canvas/gate/**` was added to this node's paths.
+- Second route: `src/canvas/gate/emblems.ts` holds the path data on a 24 unit square, stroked at one weight (2) with round caps and joins, as `src/components/icons.tsx` draws. The trophy, the lock and the larger two of the sparkles are the interface's own paths; the crown is drawn here in the same style.
+- Ink: white strokes on the trim disc read poorly on the League's light gold alone, so each stroke has a shadow of the same path one unit lower, in the trim darkened to 45%. The grey form is light grey over a dark grey shadow.
+- Medallion size left at 44 pixels with the art in 26, as the model built it: at that size the 24 unit icon comes out at about its interface size.
+- Node has no `Path2D`. The test reads the path data with the SVG path grammar and stubs `Path2D` to record what each board strokes. Mutation check: with `paintMedallion` not calling the style's painter, both board cases fail.
+- gate-sprite and gate-model tests: their canvas stubs gained `stroke`, `scale`, `translate` (and `save`/`restore` in gate-model) and a `Path2D` stub; the padlock check now looks for the padlock's path rather than two pixel colours.
+- Shots taken with Playwright's Chromium at device ratio 2 on `/demo/board`, "Place gates", WebGL through SwiftShader, the canvas fallback by refusing `getContext('webgl*')`.
+- ab67591cf (orchestrator): the maintainer chose an outline ball for the lair over the sparkles, and retired the Hall of Fame style with the Champion lot. `GateStyle.HallOfFame` is gone and 1 is left unused; the trophy path went with it. Shots retaken in 1efb28301.

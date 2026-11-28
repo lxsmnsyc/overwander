@@ -15,7 +15,7 @@
  */
 export const enum GateStyle {
   LeagueGate = 0,
-  HallOfFame = 1,
+  // 1 was the Hall of Fame, retired with the Champion lot
   LegendaryLair = 2,
 }
 
@@ -55,9 +55,15 @@ export interface GateCap {
 /**
  * Paints the emblem's art into a square of `size` pixels at the top left of
  * `target`. It draws at once: art from an image is loaded before the style
- * registers. `trim` is the style's trim colour, for art that wants it
+ * registers. `trim` is the style's trim colour, for art that wants it, and
+ * `grey` asks for the art's grey form, for a gate cleared this window
  */
-export type GateEmblem = (target: CanvasRenderingContext2D, size: number, trim: string) => void;
+export type GateEmblem = (
+  target: CanvasRenderingContext2D,
+  size: number,
+  trim: string,
+  grey: boolean,
+) => void;
 
 /** What one dungeon kind registers */
 export interface GateLook {
@@ -110,7 +116,7 @@ export function createPointCap(colour: string): GateCap {
   };
 }
 
-/** A faceted orb on each pillar, the Hall of Fame's */
+/** A faceted orb on each pillar */
 export function createOrbCap(colour: string): GateCap {
   const radius = 0.095;
   const rings: [number, number][] = [];

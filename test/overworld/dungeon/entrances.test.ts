@@ -219,7 +219,7 @@ describe('dungeon entrances with test kinds registered', { timeout: 60_000 }, ()
         ? createEntranceRef(chunk, cell, DungeonKind.Frontier)
         : null,
     );
-    registerEntranceStyle(DungeonKind.Frontier, GateStyle.HallOfFame);
+    registerEntranceStyle(DungeonKind.Frontier, GateStyle.LeagueGate);
 
     // A plan whose kind never resolves its gates places none
     registerDungeonGate(DungeonKind.CompanionTrail, () => [{ label: 'trail' }]);
@@ -379,7 +379,7 @@ describe('dungeon entrances with test kinds registered', { timeout: 60_000 }, ()
             cell,
             windowAt: getDungeonWindow(DungeonKind.Frontier, now),
           });
-          expect(getEntranceStyle(chunk, cell)).toBe(GateStyle.HallOfFame);
+          expect(getEntranceStyle(chunk, cell)).toBe(GateStyle.LeagueGate);
           // Without the time the ref carries no window
           expect(dungeonAt(chunk, cell)?.windowAt).toBe(0);
         } else if (landmark === Landmark.DungeonGate) {

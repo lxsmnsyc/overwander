@@ -1,0 +1,109 @@
+import { mixColour } from './parts';
+import type { GateEmblem } from './registry';
+
+/**
+ * The gate emblems and the padlock, as outline icons.
+ *
+ * They are drawn the way the interface's own icons are
+ * (`src/components/icons.tsx`): path data on a 24 unit square, stroked with
+ * round caps and joins at one weight, so the emblems and the padlock
+ * read as one set with each other and with the rest of the game. Both
+ * boards paint them through `paintMedallion`, from this module, so the
+ * WebGL scene and the canvas fallback show the same thing.
+ *
+ * Each is stroked in white on the trim the medallion's disc is filled with,
+ * over a shadow of the same stroke in the trim's dark, so it reads against a
+ * light trim such as the League's gold. A cleared gate's form is the same
+ * paths in greys.
+ */
+
+/** The square the path data is written on, as the interface's icons are */
+export const EMBLEM_VIEW = 24;
+
+/** The stroke weight of every emblem, in the 24 unit square: one weight for the set */
+export const EMBLEM_STROKE = 2;
+
+/** The icons by name: one per style, and the padlock a locked gate shows */
+export type EmblemIcon = 'league' | 'lair' | 'padlock';
+
+/** Each icon's path data, in the 24 unit square */
+export const EMBLEM_PATHS: Record<EmblemIcon, readonly string[]> = {
+  // A crown: three points over a band, for the League gate
+  league: ['M4.5 16.5 3 7.5l4.875 3.75L12 4.5l4.125 6.75L21 7.5l-1.5 9h-15Z', 'M4.5 20.25h15'],
+  // A ball in outline: ring, band and button, for a legendary lair
+  lair: [
+    'M20.25 12a8.25 8.25 0 1 1-16.5 0 8.25 8.25 0 0 1 16.5 0Z',
+    'M3.75 12h5.25m6 0h5.25',
+    'M14.25 12a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z',
+  ],
+  // The interface's own lock
+  padlock: [
+    'M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z',
+  ],
+};
+
+/** The stroke on a disc of the trim */
+const INK = '#ffffff';
+
+/** The stroke and its shadow once the gate is cleared, on the grey disc */
+const GREY_INK = '#e4e4e4';
+const GREY_SHADOW = '#3c3c3c';
+
+/** How far the shadow falls below the stroke, in the 24 unit square */
+const SHADOW_DROP = 1;
+
+/** Stroke one set of paths, already placed and scaled to the 24 unit square */
+function strokePaths(
+  target: CanvasRenderingContext2D,
+  paths: readonly string[],
+  ink: string,
+): void {
+  target.strokeStyle = ink;
+  for (const path of paths) {
+    target.stroke(new Path2D(path));
+  }
+}
+
+/**
+ * Paint one icon in the middle of a square `size` pixels across: its shadow
+ * in `shadow`, then the stroke in `ink`
+ */
+export function paintEmblemIcon(
+  target: CanvasRenderingContext2D,
+  icon: EmblemIcon,
+  size: number,
+  ink: string,
+  shadow: string,
+): void {
+  const paths = EMBLEM_PATHS[icon];
+
+  target.save();
+  target.scale(size / EMBLEM_VIEW, size / EMBLEM_VIEW);
+  target.lineWidth = EMBLEM_STROKE;
+  target.lineCap = 'round';
+  target.lineJoin = 'round';
+
+  // The shadow a little below, then the stroke over it
+  target.translate(0, SHADOW_DROP);
+  strokePaths(target, paths, shadow);
+  target.translate(0, -SHADOW_DROP);
+  strokePaths(target, paths, ink);
+  target.restore();
+}
+
+/** The colours an icon is stroked in on a disc of `trim`, or on the grey disc once cleared */
+export function getEmblemInks(trim: string, grey: boolean): { ink: string; shadow: string } {
+  if (grey) {
+    return { ink: GREY_INK, shadow: GREY_SHADOW };
+  }
+  return { ink: INK, shadow: mixColour(trim, '#000000', 0.55) };
+}
+
+/** The painter a style registers for its icon: white on its trim, grey once cleared */
+export function createIconEmblem(icon: Exclude<EmblemIcon, 'padlock'>): GateEmblem {
+  return (target, size, trim, grey) => {
+    const { ink, shadow } = getEmblemInks(trim, grey);
+
+    paintEmblemIcon(target, icon, size, ink, shadow);
+  };
+}

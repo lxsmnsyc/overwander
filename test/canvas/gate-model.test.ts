@@ -33,12 +33,8 @@ function insideTile(box: GateBox): boolean {
 registerDemoGateStyles();
 
 describe('gateParts', () => {
-  it('has the three first styles registered', () => {
-    expect(getGateStyles()).toEqual([
-      GateStyle.LeagueGate,
-      GateStyle.HallOfFame,
-      GateStyle.LegendaryLair,
-    ]);
+  it('has the first two styles registered', () => {
+    expect(getGateStyles()).toEqual([GateStyle.LeagueGate, GateStyle.LegendaryLair]);
   });
 
   for (const style of getGateStyles()) {
@@ -153,10 +149,10 @@ describe('gateParts', () => {
       },
     };
 
-    registry.registerGateStyle(GateStyle.HallOfFame, look);
+    registry.registerGateStyle(GateStyle.LegendaryLair, look);
     demo.default();
-    expect(registry.getGateStyle(GateStyle.HallOfFame)).toBe(look);
-    expect(registry.getGateStyles()).toHaveLength(3);
+    expect(registry.getGateStyle(GateStyle.LegendaryLair)).toBe(look);
+    expect(registry.getGateStyles()).toHaveLength(2);
   });
 });
 
@@ -186,6 +182,11 @@ describe('the gate in the scene at night', () => {
       clearRect() {},
       fillRect() {},
       drawImage() {},
+      save() {},
+      restore() {},
+      scale() {},
+      translate() {},
+      stroke() {},
       getImageData: (_x: number, _y: number, width: number, height: number) => ({
         data: new Uint8ClampedArray(width * height * 4),
       }),
@@ -210,6 +211,12 @@ describe('the gate in the scene at night', () => {
 
   it('lifts an open emblem over the night by its fade, and leaves cleared and locked ones dark', () => {
     vi.stubGlobal('document', { createElement: createBlank });
+    vi.stubGlobal(
+      'Path2D',
+      class {
+        constructor(readonly path: string) {}
+      },
+    );
 
     const scene = new Scene();
     const meshes = createGateMeshes(scene);

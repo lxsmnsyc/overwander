@@ -9,6 +9,7 @@ import {
 import { GATE_REACH, GATE_SPAN, gateParts } from '../../../src/canvas/gate/parts';
 import { GateState, type GateStyle, getGateStyles } from '../../../src/canvas/gate/registry';
 import registerDemoGateStyles from '../../../src/canvas/gate/demo-styles';
+import { EMBLEM_PATHS } from '../../../src/canvas/gate/emblems';
 import { SPRITE_TICK } from '../../../src/canvas/sprites/sheet';
 
 /**
@@ -29,16 +30,34 @@ interface Recorder {
   images: { x: number; y: number; width: number; height: number; alpha: number }[];
   gradients: number;
   greyed: boolean;
+  /** Each icon path stroked, and in what */
+  strokes: { style: unknown; path: string }[];
 }
 
 /** A 2D context that keeps what it was asked to paint */
 function createRecorder(): { context: CanvasRenderingContext2D; record: Recorder } {
-  const record: Recorder = { fills: [], rects: [], images: [], gradients: 0, greyed: false };
+  const record: Recorder = {
+    fills: [],
+    rects: [],
+    images: [],
+    gradients: 0,
+    greyed: false,
+    strokes: [],
+  };
   let path: { x: number; y: number }[] = [];
   const stack: { composite: string; style: unknown; alpha: number }[] = [];
   const state = { composite: 'source-over', style: '' as unknown, alpha: 1 };
   const context = {
     imageSmoothingEnabled: true,
+    strokeStyle: '' as unknown,
+    lineWidth: 1,
+    lineCap: 'butt',
+    lineJoin: 'miter',
+    scale() {},
+    translate() {},
+    stroke(drawn: { path: string }) {
+      record.strokes.push({ style: context.strokeStyle, path: drawn.path });
+    },
     get globalAlpha() {
       return state.alpha;
     },
@@ -112,6 +131,13 @@ function createRecorder(): { context: CanvasRenderingContext2D; record: Recorder
 const made: { canvas: { width: number; height: number }; record: Recorder }[] = [];
 
 beforeAll(() => {
+  // A path that only remembers its data, so the strokes can be read
+  vi.stubGlobal(
+    'Path2D',
+    class {
+      constructor(readonly path: string) {}
+    },
+  );
   vi.stubGlobal('document', {
     createElement: () => {
       const { context, record } = createRecorder();
@@ -224,16 +250,14 @@ function countLit(record: Recorder): number {
   return lit;
 }
 
-/** Whether a recorder painted the padlock's metal and its keyhole */
+/** Whether a recorder stroked the padlock icon */
 function hasPadlock(record: Recorder): boolean {
-  let metal = false;
-  let keyhole = false;
-
-  for (const rect of record.rects) {
-    metal ||= rect.style === '#ece6d2';
-    keyhole ||= rect.style === '#2a2620';
+  for (const stroke of record.strokes) {
+    if (EMBLEM_PATHS.padlock.includes(stroke.path)) {
+      return true;
+    }
   }
-  return metal && keyhole;
+  return false;
 }
 
 describe('the gate on the canvas board', () => {

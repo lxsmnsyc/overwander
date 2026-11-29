@@ -1,7 +1,8 @@
 ---
 id: dungeon-gimmicks-spinners
 title: Spinner tiles in the conveyor rooms
-status: active
+status: done
+spent: 173952
 priority: could
 type: feature
 outline: false
@@ -39,14 +40,14 @@ The strategy's "Conveyors and spinners" row: [dungeon-gimmicks-links](../dungeon
 
 ## Steps
 
-- [ ] A `Spinner` tile and its turn state; `step` turns the spinner and carries the walker on in its new direction, as a lane does, writing `arrival` so the facing and the trail partner follow.
-- [ ] Builds place 1 to 3 spinners on some conveyor rooms; the keep rules stay (band, theme needed, regret, no trapped state from either doorway), now over the turn state.
-- [ ] A painter mark for a spinner showing its current direction, repainted when it turns.
+- [x] A `Spinner` tile and its turn state; `step` turns the spinner and carries the walker on in its new direction, as a lane does, writing `arrival` so the facing and the trail partner follow.
+- [x] Builds place 1 to 3 spinners on some conveyor rooms; the keep rules stay (band, theme needed, regret, no trapped state from either doorway), now over the turn state.
+- [x] A painter mark for a spinner showing its current direction, repainted when it turns.
 
 ## Acceptance
 
-- [ ] `pnpm exec vitest run test/overworld/dungeon/puzzles/conveyors` passes: 200 seeds per depth 0 to 7 keep every rule, some rooms hold spinners, and a hand-built room shows a spinner sending the walker two ways on two visits.
-- [ ] Typecheck and oxlint on the touched files pass (read the exit code).
+- [x] `pnpm exec vitest run test/overworld/dungeon/puzzles/conveyors` passes: 200 seeds per depth 0 to 7 keep every rule, some rooms hold spinners, and a hand-built room shows a spinner sending the walker two ways on two visits.
+- [x] Typecheck and oxlint on the touched files pass (read the exit code).
 
 ## Sizing
 

@@ -1,8 +1,10 @@
 # Dungeons
 
 The League, the legends and the Battle Frontier move into **dungeons**: runs of
-several floors climbed with one locked party. Three new gates stand out in the
-country: the **Summit**, the **Companion Trail** and the **Endless Stair**.
+several floors climbed with one locked party. New gates stand out in the
+country: the **Summit**, the **Companion Trail**, the **Endless Stair** and a
+gate beside the legendary lairs, and the syndicate boss now waits at the end of
+a **hideout**.
 
 ## How a run works
 
@@ -24,6 +26,8 @@ country: the **Summit**, the **Companion Trail** and the **Endless Stair**.
 | Companion Trail | Anybody                           | Each pair before the last 2,500 to 7,500, and 2,500 to 7,500 for each clear after the first | The partner's gift on the first clear                             |
 | Endless Stair   | Any legend's mark                 | None per fight. Each 8th floor pays 2,500 times the floor the first time                    | A Bottle Cap at floors 8 to 40, a Golden Bottle Cap from floor 48 |
 | Battle Frontier | The house region's Champion title | Factory trainers 25,000 to 60,000, the Brain 200,000 to 400,000                             | The house's silver symbol, then its gold symbol                   |
+| Legendary lair  | Anybody                           | Hordes 10,000 to 25,000, the stairs 25,000 to 60,000, the legendary 80,000                  | Each floor's horde items, and the legendary to catch              |
+| Hideout         | Anybody                           | Grunts 5,000 to 15,000, executives 40,000 to 90,000, the boss 120,000 to 250,000            | The boss's mark                                                   |
 
 The first time you win a mark, a title or a symbol in a dungeon, it shows as a
 toast, as it did in the single fights.
@@ -73,6 +77,29 @@ Each Frontier house is now a run of seven floors: six Factory trainers, then the
 Brain. Every fight in the house is fought under its rule, three a side (one at
 the Hall). The first clear pays the silver symbol and a clear with the silver
 on the shelf pays the gold.
+
+## The legendary lairs
+
+A gate stands beside most legendary lairs that a legendary can stand at. Its
+lair runs 3 to 7 cave floors of ice, cracked and dark rooms, with wild hordes
+you walk into: 3 pokemon on the first floor, one more each floor, up to 6, and
+never catchable. Each floor's first horde beaten leaves Heart Scales, then a
+chance of PP Max from floor 3 and of a Max Revive from floor 5.
+
+At the end waits a legendary of the lair, its own pick for the window and not
+the raid's beside it. It holds the Guardian ability: three times its HP, no hit
+takes more than 30% of that, and it sheds its statuses and stat changes at half
+and a quarter of its HP. Beaten, it waits to be caught with 16 times the shiny
+odds and three perfect stats, once per window. You may also win the raid
+beside the gate.
+
+## The hideouts
+
+From 1 December 2026 the syndicate boss no longer stands on a stop. Instead, a
+Team Rocket cell holds a hideout in one window in 64, shown by the boss on the
+cell. Its 3 to 5 floors hold warp pad, conveyor and barrier rooms, grunts in the
+rooms, an executive on the stairs, and the boss at the end. The grunts' own stop
+on that cell comes back when the window turns.
 
 ## Puzzle floors
 

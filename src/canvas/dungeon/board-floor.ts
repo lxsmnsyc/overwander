@@ -9,7 +9,8 @@ import { findKeyPartner, getPartnerNpc } from '../../overworld/npcs/partners';
 import type { DungeonWalk } from '../../game/dungeon/store';
 import { findPuzzleAt } from '../../game/dungeon/rules';
 import type { BoardGround, CellMark } from '../../overworld/board/ground';
-import type { Floor } from '../../overworld/dungeon/floor';
+import { isBlockKind, mapDoorCells } from '../../overworld/dungeon/doors/index';
+import type { Floor, FloorDoor } from '../../overworld/dungeon/floor';
 import { PuzzleTheme } from '../../overworld/dungeon/puzzles/index';
 import {
   isBarrierShut,
@@ -20,6 +21,7 @@ import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
 import { findBarrierMark, findToggleMark } from './painters/barriers';
 import { findArrowMark } from './painters/conveyors';
 import { findCrackedMark } from './painters/cracked';
+import { type DoorLook, findDoorMark, findKeyMark } from './painters/doors';
 import { findPadMark } from './painters/pads';
 import { findIceMark } from './painters/ice';
 import { readBarrierState } from '../../overworld/dungeon/puzzles/barriers';
@@ -204,6 +206,28 @@ function readOpenBarriers(walk: DungeonWalk): { open: Map<number, 0 | 1>; name: 
   return { open, name: names.length === 0 ? '' : `b${names.join(',')}` };
 }
 
+/**
+ * The mark of a door or key at a cell, or null for a cell that holds neither: a lock shut or
+ * open, a block the party has not cleared, a key not yet picked up. A cleared block draws nothing
+ */
+function findDoorLook(walk: DungeonWalk, door: FloorDoor | undefined): CellMark | null {
+  if (door == null) {
+    return null;
+  }
+  if (door.kind === 'key') {
+    return door.pair != null && walk.keys.has(door.pair) ? null : findKeyMark();
+  }
+  if (door.kind === 'lock') {
+    const look: DoorLook = walk.keys.has(door.id) ? 'unlocked' : 'lock';
+
+    return findDoorMark(look);
+  }
+  if (isBlockKind(door.kind)) {
+    return walk.fieldMoves.has(door.kind) ? null : findDoorMark(door.kind);
+  }
+  return null;
+}
+
 /** The mark of a hideout room's tile at a cell, or null for any other cell */
 function findPuzzleMark(
   floor: Floor,
@@ -262,6 +286,9 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
   const marks = readBoulderMarks(walk);
   const cracks = readBrokenTiles(walk);
   const barriers = readOpenBarriers(walk);
+  const doorAt = mapDoorCells(floor.doors);
+  // What the keys picked up and the blocks cleared have opened, named so the floor repaints
+  const opened = `d${[...walk.keys].sort().join(',')}:${[...walk.fieldMoves].sort().join(',')}`;
   const ground: BoardGround = {
     margin: FLOOR_BOARD_MARGIN,
     role: (x, y) => (rock(x, y) ? 'wall' : 'ground'),
@@ -295,9 +322,9 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
       if (isTile(floor.tiles, cell, FloorTile.Cracked)) {
         return findCrackedMark(cracks.broken.has(cell) ? 'broken' : 'whole');
       }
-      return findPuzzleMark(floor, cell, barriers.open);
+      return findDoorLook(walk, doorAt.get(cell)) ?? findPuzzleMark(floor, cell, barriers.open);
     },
-    marks: `${marks.name}${cracks.name}${barriers.name}`,
+    marks: `${marks.name}${cracks.name}${barriers.name}${opened}`,
   };
   const place = findFloorPlace(floor.id);
   const board: FloorBoard = {

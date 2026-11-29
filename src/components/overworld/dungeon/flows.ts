@@ -2,7 +2,7 @@ import type { DungeonEntry, FightRental } from '../../../game/dungeon/entry';
 import type { DungeonNotice, DungeonStore } from '../../../game/dungeon/store';
 import type { DungeonClearPrize, DungeonRunRecord } from '../../../model/dungeon-record';
 import { getPartnerNpc } from '../../../overworld/npcs/partners';
-import type { FloorFoe } from '../../../overworld/dungeon/floor';
+import type { FloorDoorKind, FloorFoe } from '../../../overworld/dungeon/floor';
 import { AWARD_NAMES } from '../../../data/awards';
 import describeFailure from '../../../i18n/refusals';
 import { m } from '../../../i18n/paraglide/messages.js';
@@ -19,7 +19,7 @@ import {
   type EntryNotice,
 } from './forms';
 import type { DungeonTally } from './run';
-import { sayDungeon } from './words';
+import { type DungeonLine, sayDungeon } from './words';
 
 /**
  * What happens between the dungeon's forms and its store, written
@@ -137,6 +137,17 @@ export type NoticeSaid =
   | { toast: string; tone: 'neutral' | 'ember' | 'leaf'; title?: string }
   | { stairs: true };
 
+/** What a shut door says, by its kind; a kind that is no field-move block or lock reads as refused */
+const BLOCKED_LINES: Record<FloorDoorKind, DungeonLine> = {
+  cut: 'blocked_cut',
+  smash: 'blocked_smash',
+  surf: 'blocked_surf',
+  lock: 'blocked_lock',
+  key: 'refused',
+  switch: 'refused',
+  barrier: 'refused',
+};
+
 /**
  * A store notice in words. A stash had before reads as a plain fact,
  * not a failure: it was had this window, by this player in an earlier
@@ -160,6 +171,14 @@ export function describeNotice(notice: DungeonNotice): NoticeSaid {
   }
   if (notice.kind === 'taken') {
     return { toast: sayDungeon('stash_taken'), tone: 'neutral' };
+  }
+  if (notice.kind === 'key_taken') {
+    return { toast: sayDungeon('key_taken'), tone: 'leaf' };
+  }
+  if (notice.kind === 'blocked') {
+    const line = BLOCKED_LINES[notice.door];
+
+    return { toast: sayDungeon(line), tone: 'neutral' };
   }
   if (notice.kind === 'fell') {
     const line = notice.restarted

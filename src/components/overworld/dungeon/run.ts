@@ -18,6 +18,7 @@ import type { FightRental } from '../../../game/dungeon/entry';
 import { findKeyPartner } from '../../../overworld/npcs/partners';
 import type { TrailGift, TrailPartner } from '../../../data/overworld/dungeon-trail';
 import type { FloorDoorKind, FloorFoe } from '../../../overworld/dungeon/floor';
+import { readPartyBlocks } from './party';
 
 /**
  * The one dungeon store the game holds, and what the run has paid so far.
@@ -47,10 +48,25 @@ export interface DungeonTally {
 const EMPTY_TALLY: DungeonTally = { run: null, gold: 0, items: [], floor: 0 };
 
 /**
- * The field-move blocks a run's party can clear. None yet: the node that
- * draws cut, smash and surf blocks reads the party here
+ * The field-move blocks each run's party can clear, read once from the
+ * locked party and kept for every floor of the run, until the run ends
  */
-const NO_FIELD_MOVES: ReadonlySet<FloorDoorKind> = new Set();
+const CLEARED = new Map<string, Promise<ReadonlySet<FloorDoorKind>>>();
+
+/** The blocks a run's party clears; a read that fails is asked again on the next floor */
+async function readClearing(run: DungeonRunRecord): Promise<ReadonlySet<FloorDoorKind>> {
+  let read = CLEARED.get(run.id);
+
+  if (read == null) {
+    read = readPartyBlocks(run.party);
+    CLEARED.set(run.id, read);
+    // A read that failed is not kept, so the next floor asks again; the floor stays shut meanwhile
+    read.catch(() => {
+      CLEARED.delete(run.id);
+    });
+  }
+  return read;
+}
 
 let board: DungeonBoard | null = null;
 
@@ -116,7 +132,7 @@ export function tallyMilestone(run: DungeonRunRecord, prize: DungeonClearPrize):
 }
 
 export const dungeonRun: DungeonStore = createDungeonStore({
-  fieldMoves: () => NO_FIELD_MOVES,
+  fieldMoves: readClearing,
   engage: async (foe: FloorFoe, spotted: boolean, rental: FightRental | null) =>
     board?.engage(foe, spotted, rental) ?? false,
   fight: (battle: ActiveBattle) => {
@@ -169,6 +185,13 @@ export const dungeonRun: DungeonStore = createDungeonStore({
 // Every floor stood on counts toward the floor the result names
 dungeonRun.walk.subscribe((walk) => {
   const current = dungeonTally.get();
+
+  // A run that ended or was left keeps no read of its party
+  for (const id of CLEARED.keys()) {
+    if (walk?.run.id !== id) {
+      CLEARED.delete(id);
+    }
+  }
 
   // Notices kept for another run are not this one's to say
   if (walk != null) {

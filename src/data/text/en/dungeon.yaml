@@ -82,6 +82,11 @@ stairs_guarded: 'The guard stands between you and the stairs. Beat them first.'
 stairs_ok: Back to the floor
 
 stash_taken: 'This stash is already empty this window.'
+blocked_cut: 'A tree blocks the way. A pokemon that can learn Cut could clear it.'
+blocked_smash: 'Rock blocks the way. A pokemon that can learn Rock Smash could break it.'
+blocked_surf: 'Water blocks the way. A pokemon that can learn Surf could cross it.'
+blocked_lock: 'The door is locked. The key is somewhere on this floor.'
+key_taken: 'You found a key.'
 refused: 'The server would not allow that move.'
 fell_down: 'The floor gave way! You fell to floor {floor}.'
 fell_restart: 'The floor gave way! You are back at the entrance.'

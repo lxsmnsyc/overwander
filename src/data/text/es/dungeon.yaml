@@ -82,6 +82,11 @@ stairs_guarded: 'El guardián te cierra el paso a la escalera. Derrótalo primer
 stairs_ok: Volver a la planta
 
 stash_taken: 'Este escondite ya se vació en este turno.'
+blocked_cut: 'Un árbol bloquea el paso. Un Pokémon que pueda aprender Corte podría despejarlo.'
+blocked_smash: 'Una roca bloquea el paso. Un Pokémon que pueda aprender Golpe Roca podría romperla.'
+blocked_surf: 'El agua bloquea el paso. Un Pokémon que pueda aprender Surf podría cruzarla.'
+blocked_lock: 'La puerta está cerrada con llave. La llave está en algún lugar de esta planta.'
+key_taken: 'Encontraste una llave.'
 refused: 'El servidor no ha permitido ese movimiento.'
 fell_down: '¡El suelo cedió! Caíste a la planta {floor}.'
 fell_restart: '¡El suelo cedió! Estás de vuelta en la entrada.'

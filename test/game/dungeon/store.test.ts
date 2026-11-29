@@ -8,9 +8,10 @@ import {
   type DungeonRef,
   type DungeonRunRecord,
 } from '../../../src/model/dungeon-record';
-import type { Floor } from '../../../src/overworld/dungeon/floor';
+import { type Floor, type FloorDoorKind, FloorTile } from '../../../src/overworld/dungeon/floor';
 import type { PositionRecord } from '../../../src/model/position-record';
 import type { FakeRuns } from '../../dungeon/fake-runs';
+import type { DungeonDeps } from '../../../src/game/dungeon/store';
 
 const held = vi.hoisted(() => ({
   runs: null as FakeRuns | null,
@@ -123,7 +124,10 @@ interface Harness {
   closed: string[];
 }
 
-function setUp(floor: (run: DungeonRunRecord) => Floor): Harness {
+function setUp(
+  floor: (run: DungeonRunRecord) => Floor,
+  fieldMoves?: DungeonDeps['fieldMoves'],
+): Harness {
   const runs = createFakeRuns({
     catches: ['a', 'b'],
     floor,
@@ -151,6 +155,7 @@ function setUp(floor: (run: DungeonRunRecord) => Floor): Harness {
   registerRunFloor(REF.kind, floor);
 
   const store = createDungeonStore({
+    fieldMoves,
     engage: async (foe) => {
       harness.engaged.push(foe.id);
       return Promise.resolve(harness.answer.take);
@@ -214,6 +219,22 @@ function createBossFloor(): Floor {
   return { ...floor, stairs: null, foes: [{ ...floor.foes[0], tier: 'boss' }] };
 }
 
+/** The corridor fixture with a lock in its corridor at x 8 and its key on the given cell */
+function createLockedFloor(key: number): Floor {
+  const floor = corridorFixture();
+  const tiles = floor.tiles.slice();
+
+  tiles[cellAt(8, 4)] = FloorTile.Door;
+  return {
+    ...floor,
+    tiles,
+    doors: [
+      { id: 'l', kind: 'lock', room: 1, cells: [cellAt(8, 4)], pair: 'k' },
+      { id: 'k', kind: 'key', room: 0, cells: [key], pair: 'l' },
+    ],
+  };
+}
+
 describe('createDungeonStore', () => {
   it('opens a run and stands on the floor entry', async () => {
     const { store } = setUp(corridorFixture);
@@ -221,6 +242,78 @@ describe('createDungeonStore', () => {
     expect(await store.open(REF, ['a'])).toBeNull();
     expect(store.walk.get()?.cell).toBe(corridorFixture().entry);
     expect(store.walk.get()?.run.floor).toBe(0);
+  });
+
+  it('opens the blocks the party clears once its read settles, and keeps them shut if it fails', async () => {
+    const cleared = setUp(corridorFixture, async () => Promise.resolve(new Set(['cut'] as const)));
+
+    await cleared.store.open(REF, ['a']);
+    await settle();
+    expect(cleared.store.walk.get()?.fieldMoves.has('cut')).toBe(true);
+
+    const failed = setUp(corridorFixture, async () => Promise.reject(new Error('no party')));
+
+    await failed.store.open(REF, ['a']);
+    await settle();
+    expect(failed.store.walk.get()?.fieldMoves.size).toBe(0);
+  });
+
+  it('applies a late read on a later floor of the same run, seeds the next floor from it, and ignores another run', async () => {
+    const reads: ((moves: ReadonlySet<FloorDoorKind>) => void)[] = [];
+    const harness = setUp(
+      corridorFixture,
+      async () =>
+        new Promise((resolve) => {
+          reads.push(resolve);
+        }),
+    );
+    const { store } = harness;
+
+    await store.open(REF, ['a']);
+
+    const run = store.walk.get()?.run;
+
+    if (run == null) {
+      throw new Error('not in a run');
+    }
+    // Another floor is entered before the read settles
+    store.enter(run);
+    reads[0](new Set(['smash']));
+    await settle();
+    expect(store.walk.get()?.fieldMoves.has('smash')).toBe(true);
+
+    // The next floor stands with what the run's read settled, while its own read is out
+    store.enter(run);
+    expect(store.walk.get()?.fieldMoves.has('smash')).toBe(true);
+
+    // Another run's read, settling late, changes nothing of this walk
+    store.enter({ ...run, id: 'other' });
+    expect(store.walk.get()?.fieldMoves.size).toBe(0);
+    reads[1](new Set(['cut']));
+    await settle();
+    expect(store.walk.get()?.fieldMoves.size).toBe(0);
+  });
+
+  it('says a key picked up on its cell', async () => {
+    const harness = setUp(() => createLockedFloor(cellAt(4, 4)));
+    const { store } = harness;
+
+    await store.open(REF, ['a']);
+    await walkSteps(store, [1, 1, 1]);
+    expect(harness.notices).toEqual(['key_taken']);
+  });
+
+  it('says why a shut lock holds, once for each bump streak', async () => {
+    const harness = setUp(() => createLockedFloor(cellAt(4, 6)));
+    const { store } = harness;
+
+    await store.open(REF, ['a']);
+    await walkSteps(store, [1, 1, 1, 1, 1, 1, 1, 1, 1]);
+    expect(harness.notices).toEqual(['blocked']);
+
+    // Moving away and bumping again says it again
+    await walkSteps(store, [3, 1, 1]);
+    expect(harness.notices).toEqual(['blocked', 'blocked']);
   });
 
   it('passes on the server refusing an open', async () => {

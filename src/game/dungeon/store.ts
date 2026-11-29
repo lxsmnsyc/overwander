@@ -10,7 +10,7 @@ import {
 } from '../../auth/dungeon';
 import type Awards from '../../data/ids/awards';
 import type { TrailPartner } from '../../data/overworld/dungeon-trail';
-import type { Direction } from '../../data/overworld/dungeon-floors';
+import { type Direction, moveCell } from '../../data/overworld/dungeon-floors';
 import type { ItemStack } from '../../data/overworld/item-pool';
 import {
   type DungeonClearAnswer,
@@ -32,6 +32,7 @@ import {
   type FloorOpenings,
   type FloorWalk,
   createFloorWalk,
+  findDoorAt,
   findFoeAt,
   findFoesSeeing,
   findNextCell,
@@ -68,6 +69,10 @@ export type DungeonNotice =
   /** The stairs are shut until the floor's guard is beaten */
   | { kind: 'guarded' }
   | { kind: 'taken'; stash: string }
+  /** A step was refused on a lock or field-move block that is still shut */
+  | { kind: 'blocked'; door: FloorDoorKind }
+  /** The walker picked up a key */
+  | { kind: 'key_taken' }
   /**
    * The party was healed after a win: by the Companion Trail's partner,
    * or by the Endless Stair after an 8th floor (no partner)
@@ -80,8 +85,14 @@ export type DungeonNotice =
   | { kind: 'failed'; error: unknown };
 
 export interface DungeonDeps {
-  /** The field-move blocks a run's party can clear; none when left out */
-  fieldMoves?: (run: DungeonRunRecord) => ReadonlySet<FloorDoorKind>;
+  /**
+   * The field-move blocks a run's party can clear; none when left out. A promise (the party
+   * is read from the box) is taken when it settles: the floor stands with every block shut
+   * until then, and stays so if the read fails
+   */
+  fieldMoves?: (
+    run: DungeonRunRecord,
+  ) => ReadonlySet<FloorDoorKind> | Promise<ReadonlySet<FloorDoorKind>>;
   /**
    * Put a foe's challenge to the player (an action form). `spotted` is
    * a foe that saw them; false is one walked into or faced. `rental` is
@@ -166,12 +177,23 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
   let pendingClear: string | null = null;
   /** Whether the last drop was refused and said so, so a retry stays quiet */
   let fallRefused = false;
+  /** Whether the shut door the walker is bumping has been said, until they move */
+  let blockedSaid = false;
+  /** The blocks the last settled party read cleared, and the run it was read for */
+  let settled: { run: string; moves: ReadonlySet<FloorDoorKind> } | null = null;
 
   function readOpenings(current: DungeonWalk): FloorOpenings {
     return { beaten: current.beaten, fieldMoves: current.fieldMoves };
   }
 
+  /** What the same run's last read cleared, or nothing for a run not read yet */
+  function seedMoves(runId: string): ReadonlySet<FloorDoorKind> {
+    return settled?.run === runId ? settled.moves : NO_FIELD_MOVES;
+  }
+
   function enter(run: DungeonRunRecord): void {
+    const clearing = deps.fieldMoves?.(run) ?? NO_FIELD_MOVES;
+
     walk.set({
       ...createFloorWalk(drawRunFloor(run)),
       run,
@@ -179,8 +201,18 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
       claimed: new Set(),
       engaged: new Set(),
       fighting: null,
-      fieldMoves: deps.fieldMoves?.(run) ?? NO_FIELD_MOVES,
+      fieldMoves: clearing instanceof Promise ? seedMoves(run.id) : clearing,
     });
+    if (clearing instanceof Promise) {
+      // A block opens for the run's party the moment the read settles, whichever floor it is on
+      clearing.then(
+        (moves) => {
+          settled = { run: run.id, moves };
+          update(run.id, (current) => ({ ...current, fieldMoves: moves }));
+        },
+        () => undefined,
+      );
+    }
   }
 
   /** Change the walk only while it is still the same run's */
@@ -394,6 +426,35 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     );
   }
 
+  /** Say a key picked up, or why a shut door held the step; a bump is said once until the walker moves */
+  function sayDoor(
+    before: DungeonWalk,
+    after: DungeonWalk,
+    direction: Direction,
+    moved: boolean,
+  ): void {
+    if (moved) {
+      blockedSaid = false;
+      if (after.keys.size > before.keys.size) {
+        deps.notify({ kind: 'key_taken' });
+      }
+      return;
+    }
+
+    const door = findDoorAt(before.floor, moveCell(before.cell, direction, before.floor.width));
+    const block = door?.kind === 'cut' || door?.kind === 'smash' || door?.kind === 'surf';
+    const shut =
+      door != null &&
+      (door.kind === 'lock'
+        ? !before.keys.has(door.id)
+        : block && !before.fieldMoves.has(door.kind));
+
+    if (door != null && shut && !blockedSaid) {
+      blockedSaid = true;
+      deps.notify({ kind: 'blocked', door: door.kind });
+    }
+  }
+
   function step(direction: Direction): DungeonStep {
     if (retryClear()) {
       return STOOD;
@@ -409,6 +470,7 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     const next: DungeonWalk = { ...current, ...result.walk };
 
     walk.set(next);
+    sayDoor(current, next, direction, result.moved);
     if (isFallen(next)) {
       start(fall(next));
     } else if (result.contact != null) {

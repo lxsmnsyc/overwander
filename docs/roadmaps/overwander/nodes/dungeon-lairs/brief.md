@@ -57,7 +57,7 @@ Beside each legendary lair stands a gate to a lair of 3 to 7 floors. Rooms hold 
 - Placement: a `DungeonGate` in a free cell beside the `LegendaryLair` cell, placed through a `GateSite` from the kind file's gate plan (`registerDungeonGate`, dungeon-run v5) under a named draw. The lair's roll is `getLegendaryLairs()` in [chunk-snapshot.ts](../../../../../src/overworld/chunk-snapshot.ts) (a `RaidRoll`): the legendary at the end is that roll's species in that window.
 - Reuse: raid catches, [src/server/raids/reward.ts](../../../../../src/server/raids/reward.ts) with `RAID_SHINY_BOOST` (8 times today: pass 16), the perfect IVs a raid boss already has, and horde fights as raid-style multi-foe fights from [raid/battle.ts](../../../../../src/overworld/raid/battle.ts). Spawn pools and species rules: the `spawn-surfaces` skill.
 - Art: a lair floor is the cave exactly as the cave layer draws it ([cave.ts](../../../../../src/overworld/cave.ts)); the lair's corridors wander like a cave's (`style: wander`).
-- Hordes drop items: which items is the maintainer's open question (carried by dungeon-standings). Until it answers, use one constant table in `dungeon-lair.ts`.
+- Hordes drop items from one constant table in `dungeon-lair.ts` (the maintainer left the pick to the planner, 2026-11-29): Heart Scale on every floor, PP Max from floor 3, Max Revive from floor 5, each rarer than the one before it. `Items.HeartScale`, `Items.PPMax` and `Items.MaxRevive` already exist.
 - Contracts: [dungeon-run](../../contracts/dungeon-run.md), [dungeon-floor](../../contracts/dungeon-floor.md), [dungeon-puzzle](../../contracts/dungeon-puzzle.md).
 - Skills: `world-generation`, `spawn-surfaces`, `species-forms`, `data-yaml`, `server-function-validation`, `ts-style`.
 

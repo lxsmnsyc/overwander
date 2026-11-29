@@ -36,15 +36,15 @@ export const EMBLEM_PATHS: Record<EmblemIcon, readonly string[]> = {
     'M3.75 12h5.25m6 0h5.25',
     'M14.25 12a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z',
   ],
-  // A mountain peak with a flag on its top, for the Summit. Proposed, awaiting the maintainer's approval
+  // A mountain peak with a flag on its top, for the Summit
   summit: ['M2.25 20.25 9 9.75l3.375 5.25 2.625-3.75 6.75 9H2.25Z', 'M9 9.75V3l4.5 1.875L9 6.75'],
-  // Two people side by side, for the Companion Trail. Proposed, awaiting the maintainer's approval
+  // Two people side by side, for the Companion Trail
   trail: [
     'M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z',
   ],
-  // Stairs climbing to the right with an arrow off the top, for the Endless Stair. Proposed, awaiting the maintainer's approval
+  // Stairs climbing to the right with an arrow off the top, for the Endless Stair
   stair: ['M3 20.25h4.5v-4.5H12v-4.5h4.5V6.75H21', 'M15.75 3h5.25v5.25'],
-  // A star, the interface's own, for the Battle Frontier. Proposed, awaiting the maintainer's approval
+  // A star, the interface's own, for the Battle Frontier
   frontier: [
     'M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z',
   ],

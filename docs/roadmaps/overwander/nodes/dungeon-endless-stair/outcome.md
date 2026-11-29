@@ -12,7 +12,7 @@
 - `src/overworld/dungeon/kinds/stair.ts`:
   - Every floor is a `ladderFloor` with one ace before the stairs and no top.
   - `createEntrance()`: one standalone site per surface chunk (label `stair`, chance 1/40), none underground, style `GateStyle.EndlessStair`.
-  - The gate's look: trim `#2a8c9c`, `createPointCap('#cdeaee')`, `createIconEmblem('stair')` (stairs climbing with an arrow). **Proposed, awaiting the maintainer's approval.** The look is kept in `registerStairGateStyle` in this file and the `stair` entry of `EMBLEM_PATHS` only.
+  - The gate's look: trim `#2a8c9c`, `createPointCap('#cdeaee')`, `createIconEmblem('stair')` (stairs climbing with an arrow). Approved by the maintainer (2026-11-29). The look is kept in `registerStairGateStyle` in this file and the `stair` entry of `EMBLEM_PATHS` only.
 - `src/overworld/dungeon/entrances.ts`: `GATE_ORDER` and `listGateKinds()`. A kind left out of the list (a test's own plan) is placed after the listed ones, by number.
 - `src/canvas/gate/registry.ts`: `GateStyle.EndlessStair = 5`. `src/canvas/gate/emblems.ts`: the `stair` icon, with the given paths.
 - `src/canvas/dungeon/look.ts`: each Stair floor's ace wears a coat of the Ace class drawn from the floor's seed (`drawSummitAce`, `getSummitAceSheet`).

@@ -62,8 +62,7 @@ function drawSummitFloor(run: DungeonRunRecord): Floor {
 
 /**
  * The Summit gate's look: slate-blue trim, snow-white points and a peak
- * with a flag. Proposed, awaiting the maintainer's approval, so the look
- * is kept here and in the `summit` entry of `EMBLEM_PATHS` alone
+ * with a flag. Approved by the maintainer (2026-11-29)
  */
 function registerSummitGateStyle(): void {
   if (!hasGateStyle(GateStyle.Summit)) {

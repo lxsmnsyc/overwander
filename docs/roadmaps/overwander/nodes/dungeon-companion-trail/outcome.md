@@ -13,7 +13,7 @@
 - `src/overworld/dungeon/kinds/trail.ts`:
   - Floors: `generateFloor` with no theme, `branchEnds: 'trainers'` and no stashes.
   - `createEntrance()`: one site per surface chunk where a partner walks, labelled with the partner's name, anchored on the cave mouth for Mira, so her gate stands on the surface beside it. Style `GateStyle.CompanionTrail`.
-  - The gate's look: trim `#3d9a5b`, `createPointCap('#cfe8d5')`, `createIconEmblem('trail')` (two people). **Proposed, awaiting the maintainer's approval.** The look is kept in `registerTrailGateStyle` in this file and the `trail` entry of `EMBLEM_PATHS` only.
+  - The gate's look: trim `#3d9a5b`, `createPointCap('#cfe8d5')`, `createIconEmblem('trail')` (two people). Approved by the maintainer (2026-11-29). The look is kept in `registerTrailGateStyle` in this file and the `trail` entry of `EMBLEM_PATHS` only.
 - `src/canvas/gate/registry.ts`: `GateStyle.CompanionTrail = 4`. `src/canvas/gate/emblems.ts`: the `trail` icon.
 - `src/server/dungeon-trail.ts`, `registerCompanionTrail()` called by `loadDungeonKinds()`:
   - `roster`: two parties, one per trainer of the pair. `describeFoe`: both trainers by name (`A & B`) in the board's coat, the first trainer's. The row keeps one sheet.

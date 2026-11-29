@@ -45,8 +45,7 @@ function drawTrailFloor(run: DungeonRunRecord): Floor {
 
 /**
  * The trail gate's look: green trim, pale green points and two people.
- * Proposed, awaiting the maintainer's approval, so the look is kept here
- * and in the `trail` entry of `EMBLEM_PATHS` alone
+ * Approved by the maintainer (2026-11-29)
  */
 function registerTrailGateStyle(): void {
   if (!hasGateStyle(GateStyle.CompanionTrail)) {

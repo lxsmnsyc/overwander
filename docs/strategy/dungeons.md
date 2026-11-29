@@ -190,7 +190,7 @@ The Endless Stair pays no gold per floor, because it has no window and its easy 
 
 ## Still to decide
 
-- **Prize items:** which items hordes leave, for batch 12 to pick. Victory Road gives no item (settled by the maintainer on 2026-11-27).
+Nothing. Hordes leave Heart Scales, then PP Max from floor 3 and Max Revives from floor 5 (left to the planner on 2026-11-29). Victory Road gives no item (settled by the maintainer on 2026-11-27). Past level 100 the Endless Stair's aces grow by gear and training instead of levels, which also sharpens their trainer's skill (settled by the maintainer on 2026-11-29).
 
 ## Pace
 

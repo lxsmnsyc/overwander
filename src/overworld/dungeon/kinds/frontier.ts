@@ -31,8 +31,7 @@ function drawFrontierFloor(run: DungeonRunRecord): Floor {
 
 /**
  * The Frontier gate's look: orange trim, orange points and a star.
- * Proposed, awaiting the maintainer's approval, so the look is kept here
- * and in the `frontier` entry of `EMBLEM_PATHS` alone
+ * Approved by the maintainer (2026-11-29)
  */
 function registerFrontierGateStyle(): void {
   if (!hasGateStyle(GateStyle.BattleFrontier)) {

@@ -37,8 +37,8 @@ function drawStairFloor(run: DungeonRunRecord): Floor {
 
 /**
  * The Stair gate's look: teal trim, pale teal points and stairs climbing
- * with an arrow. Proposed, awaiting the maintainer's approval, so the
- * look is kept here and in the `stair` entry of `EMBLEM_PATHS` alone
+ * with an arrow. Approved by the
+ * maintainer (2026-11-29)
  */
 function registerStairGateStyle(): void {
   if (!hasGateStyle(GateStyle.EndlessStair)) {

@@ -13,7 +13,7 @@
 - `src/overworld/dungeon/kinds/summit.ts`:
   - Floors 0 to 3 are `generateFloor` floors with the run's theme, the aces, `branchEnds: 'trainers'` and no stashes. Floor 4 is a `ladderFloor` with the legend as boss.
   - `createEntrance()`: resolves its own `DungeonGate` cells as `DungeonKind.Summit`. It plans one site per surface chunk (label `summit`, chance 1/40) and none underground, with style `GateStyle.Summit`.
-  - The gate's look: trim `#7d8ea6`, `createPointCap('#e6ecf3')`, `createIconEmblem('summit')`. **Proposed, awaiting the maintainer's approval.** The look is kept in two places only, `registerSummitGateStyle` in this file and the `summit` entry of `EMBLEM_PATHS`.
+  - The gate's look: trim `#7d8ea6`, `createPointCap('#e6ecf3')`, `createIconEmblem('summit')`. Approved by the maintainer (2026-11-29). The look is kept in two places only, `registerSummitGateStyle` in this file and the `summit` entry of `EMBLEM_PATHS`.
 - `src/canvas/gate/registry.ts`: `GateStyle.Summit = 3`. `src/canvas/gate/emblems.ts`: the `summit` icon (a peak with a flag).
 - `src/server/dungeon-summit.ts`:
   - `registerSummit()`, called by `loadDungeonKinds()`.

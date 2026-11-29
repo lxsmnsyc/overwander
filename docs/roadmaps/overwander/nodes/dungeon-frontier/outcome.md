@@ -12,7 +12,7 @@
 - `src/overworld/dungeon/kinds/frontier.ts`:
   - Every floor is a `ladderFloor`: floors 0 to 5 a Factory trainer on the stairs, floor 6 the Brain alone (boss, no stairs).
   - `createEntrance()` resolves every `FrontierBrain` cell as `DungeonKind.Frontier`, style `GateStyle.BattleFrontier`. No gate is placed and `GATE_ORDER` is unchanged.
-  - The gate's look: trim `#d9732b`, `createPointCap('#d9732b')`, `createIconEmblem('frontier')` (the interface's StarIcon). **Proposed, awaiting the maintainer's approval.** Kept in `registerFrontierGateStyle` in this file and the `frontier` entry of `EMBLEM_PATHS` only.
+  - The gate's look: trim `#d9732b`, `createPointCap('#d9732b')`, `createIconEmblem('frontier')` (the interface's StarIcon). Approved by the maintainer (2026-11-29). Kept in `registerFrontierGateStyle` in this file and the `frontier` entry of `EMBLEM_PATHS` only.
 - `src/canvas/gate/registry.ts`: `GateStyle.BattleFrontier = 6`. `src/canvas/gate/emblems.ts`: the `frontier` icon.
 - `src/server/dungeon-frontier.ts`, `registerFrontier()` called by `loadDungeonKinds()`:
   - `roster`: a Factory trainer three from the crate by `${seedKey}:${foe.id}`; the Brain their first three, or their second for a holder of the silver symbol (read on the plain connection).

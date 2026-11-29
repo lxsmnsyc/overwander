@@ -1,7 +1,8 @@
 ---
 id: dungeon-stair-growth
 title: The Endless Stair grows past level 100
-status: active
+status: done
+spent: 143418
 priority: could
 type: feature
 outline: false
@@ -41,15 +42,15 @@ Once a floor's ace reaches the level cap, the Stair keeps getting harder through
 
 ## Steps
 
-- [ ] One pure rule beside `getStairLevels`: the floor's uncapped top level (party top minus `STAIR_START_UNDER` plus the floors climbed) past `MAX_LEVEL`, stepped every `STAIR_MILESTONE_EVERY` floors: under 8 past the cap `ACE_OUTFIT`, then `ELITE_OUTFIT`, `CHAMPION_OUTFIT`, and `LEGEND_OUTFIT` from 24 past on, which is the ceiling. A level 100 party meets Elite gear on floor 14, a champion's on 22, a legend's on 30.
-- [ ] The band's low end rises to the cap too, so past it every foe stands at 100, not 97 to 100.
-- [ ] Let the `levels` hook also give the outfit (bump the dungeon-run contract to v15 and fold it). Only the Stair uses it.
-- [ ] Check that `skillOf` gives `TOP_SKILL` from the Elite step on; if it does not, say so in the outcome rather than changing `skillOf`.
+- [x] One pure rule beside `getStairLevels`: the floor's uncapped top level (party top minus `STAIR_START_UNDER` plus the floors climbed) past `MAX_LEVEL`, stepped every `STAIR_MILESTONE_EVERY` floors: under 8 past the cap `ACE_OUTFIT`, then `ELITE_OUTFIT`, `CHAMPION_OUTFIT`, and `LEGEND_OUTFIT` from 24 past on, which is the ceiling. A level 100 party meets Elite gear on floor 14, a champion's on 22, a legend's on 30.
+- [x] The band's low end rises to the cap too, so past it every foe stands at 100, not 97 to 100.
+- [x] Let the `levels` hook also give the outfit (bump the dungeon-run contract to v15 and fold it). Only the Stair uses it.
+- [x] Check that `skillOf` gives `TOP_SKILL` from the Elite step on; if it does not, say so in the outcome rather than changing `skillOf`.
 
 ## Acceptance
 
-- [ ] `pnpm exec vitest run test/overworld/dungeon/stair` covers the steps for a level 100 party (floors 6, 13, 14, 22, 30, 200), a level 50 party staying on `ACE_OUTFIT` until its foes reach 100, and the band at the cap being `[100, 100]`.
-- [ ] Typecheck and oxlint on the touched files pass (read the exit code).
+- [x] `pnpm exec vitest run test/overworld/dungeon/stair` covers the steps for a level 100 party (floors 6, 13, 14, 22, 30, 200), a level 50 party staying on `ACE_OUTFIT` until its foes reach 100, and the band at the cap being `[100, 100]`.
+- [x] Typecheck and oxlint on the touched files pass (read the exit code).
 
 ## Sizing
 

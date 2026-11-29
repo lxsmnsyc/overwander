@@ -498,7 +498,7 @@ dungeon-elite-four, dungeon-summit and dungeon-frontier (their hooks resolve the
 # Change request: dungeon-run v14 to v15
 
 - From node: dungeon-stair-growth
-- Status: proposed, built on `feat/dungeon-stair-growth`
+- Status: accepted, folded into v15
 
 ## Problem
 

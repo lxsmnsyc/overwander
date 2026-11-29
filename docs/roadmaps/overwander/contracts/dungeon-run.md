@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 14
+version: 15
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -273,7 +273,8 @@ Level bands, climb prizes and gate order (v12, built by dungeon-endless-stair):
 ```ts
 // src/server/dungeon-registry.ts
 interface DungeonKindSpec {
-  levels?(run: DungeonRunRecord, foe: DungeonFoe, party: readonly number[]): LevelBand; // left out: the tier's band
+  // v15: answers an outfit beside the band; left out, the tier's band and outfit stand
+  levels?(run: DungeonRunRecord, foe: DungeonFoe, party: readonly number[]): DungeonLevels;
   onClimbed?(run, transaction, context: DungeonClearContext): Promise<DungeonClearPrize | void>;
 }
 advanceDungeonRun(uid, runId, now): Promise<DungeonClearAnswer | 'refused'> // browser: advanceDungeonRun(runId)
@@ -333,3 +334,4 @@ grantAwardIn(transaction, uid, award, now): Promise<boolean>  // true only for t
 - v12 (2026-11-29): `levels` kind hook; `onClimbed` takes the clear context and may resolve a prize, which the climb answers; gates placed in `GATE_ORDER`. Built by dungeon-endless-stair.
 - v13 (2026-11-29): rosters may be async; `rules(run)` per run; `partyLimit`; house rules staged in `startDungeonFight` by pay key. Built by dungeon-frontier.
 - v14 (2026-11-29): awards on fight results, start answers and clear prizes, named only on the first grant. Built by dungeon-standings.
+- v15 (2026-11-29): the `levels` hook answers `DungeonLevels { levels: LevelBand; outfit?: StopOutfit }`, merged over the tier's staging. Built by dungeon-stair-growth.

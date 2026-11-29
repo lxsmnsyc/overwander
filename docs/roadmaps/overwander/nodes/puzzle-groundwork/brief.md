@@ -1,7 +1,8 @@
 ---
 id: puzzle-groundwork
 title: Puzzle rework groundwork, sizes per theme, puzzles across rooms and a render tool
-status: active
+status: done
+spent: 752845
 priority: could
 type: feature
 outline: false
@@ -19,6 +20,8 @@ owns:
   - test/overworld/dungeon/puzzles/render*
   - test/overworld/dungeon/puzzles/contract.ts
 shared:
+  - src/game/dungeon/rules.ts
+  - src/game/dungeon/store.ts
   - src/overworld/dungeon/floor.ts
   - src/overworld/dungeon/puzzles/index.ts
   - src/data/overworld/dungeon-floors.ts
@@ -47,12 +50,12 @@ What every reworked puzzle theme needs before it can be built, from [dungeon-puz
 
 ## Acceptance
 
-- [ ] Existing floor digests unchanged; every existing theme still passes `expectPuzzleContract`.
-- [ ] A test theme with a large size range gets rooms in that range on floors 1, 3 and 5.
-- [ ] A test floor-level theme gets its sealed rooms, the stash, horde and trainer rooms hang off it as dead ends, and the floor walk reaches the stairs only through the theme's moves.
-- [ ] The builders' tests: the tree's exit is a leaf, the list visits each node once, the dense path covers its region with no thin-corridor stretch longer than a set bound.
-- [ ] `pnpm puzzles:render <dir>` writes one PNG per theme.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Existing floor digests unchanged; every existing theme still passes `expectPuzzleContract`.
+- [x] A test theme with a large size range gets rooms in that range on floors 1, 3 and 5.
+- [x] A test floor-level theme gets its sealed rooms, the stash, horde and trainer rooms hang off it as dead ends, and the floor walk reaches the stairs only through the theme's moves.
+- [x] The builders' tests: the tree's exit is a leaf, the list visits each node once, the dense path covers its region with no thin-corridor stretch longer than a set bound.
+- [x] `pnpm puzzles:render <dir>` writes one PNG per theme.
+- [x] Typecheck and oxlint on touched files pass.
 
 ## Sizing
 

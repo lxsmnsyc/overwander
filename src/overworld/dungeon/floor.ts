@@ -9,18 +9,32 @@ import {
   getCorridorStyle,
   getFloorShape,
   isTile,
+  moveCell,
   turnBack,
 } from '../../data/overworld/dungeon-floors';
 import type { DungeonKind } from '../../model/dungeon-record';
-import { placeContents } from './contents';
+import { findFarCorner, getCentre, getFacing, placeContents } from './contents';
 import { BlockGrid, type Corridor, carveCorridor, claimCorridor, routeCorridor } from './corridors';
-import { findNeighbours, partitionFloor, placeRoom } from './layout';
+import {
+  canHoldPuzzle,
+  findNeighbours,
+  partitionAround,
+  partitionFloor,
+  placeRoom,
+  rollInt,
+  shuffle,
+} from './layout';
 import { type PlanLink, planFloor } from './plan';
 import {
   type BuiltRoom,
+  type PuzzleRoomSpec,
   type PuzzleState,
   PuzzleTheme,
+  type PuzzleWingSpec,
+  type WingRole,
+  type WingRoom,
   getPuzzle,
+  getPuzzleSize,
   hasPuzzle,
 } from './puzzles/index';
 import { checkFloor } from './solver';
@@ -166,9 +180,25 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
   const style = request.style ?? getCorridorStyle(request.kind);
   const theme =
     request.theme === null || hasPuzzle(request.theme) ? request.theme : PuzzleTheme.Plain;
+  const spec = theme === null ? null : getPuzzle(theme);
+  if (spec?.wing && theme !== null) {
+    return drawWing(request, { rng, seed, fine, theme, spec, wing: spec.wing });
+  }
 
-  // The path plan over the partition's leaves
-  const leaves = partitionFloor(rng, blockWidth, blockHeight);
+  // The path plan over the partition's leaves; a theme with its own size has a leaf kept for its room
+  const size = spec?.size;
+  let leaves: Rect[];
+  let reserved: number | undefined;
+  if (size) {
+    const partition = partitionAround(rng, blockWidth, blockHeight, size);
+    if (!partition) {
+      return null;
+    }
+    leaves = partition.leaves;
+    reserved = partition.reserved[0];
+  } else {
+    leaves = partitionFloor(rng, blockWidth, blockHeight);
+  }
   const { ends, fights } = pickFoes(request);
   const plan = planFloor(rng, leaves, findNeighbours(leaves), {
     shape,
@@ -176,6 +206,8 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
     branchPuzzle: theme !== null && request.floor >= 2,
     trainers: fights.length,
     trainerEnds: request.branchEnds === 'trainers',
+    puzzleSize: size,
+    reserved,
   });
   if (!plan) {
     return null;
@@ -186,7 +218,7 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
   const placed = [];
   const rooms: FloorRoom[] = [];
   for (let id = 0; id < plan.rooms.length; id++) {
-    const room = placeRoom(rng, leaves[plan.rooms[id].leaf], plan.rooms[id].role, fine);
+    const room = placeRoom(rng, leaves[plan.rooms[id].leaf], plan.rooms[id].role, fine, size);
     placed.push(room);
     rooms.push({ id, ...room.cells, role: plan.rooms[id].role });
     fillRect(tiles, width, room.cells, FloorTile.Floor);
@@ -229,7 +261,7 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
   const puzzles: FloorPuzzle[] = [];
   const puzzleDoors: FloorDoor[] = [];
   for (const room of rooms) {
-    if (room.role !== 'puzzle' || theme === null) {
+    if (room.role !== 'puzzle' || theme === null || spec === null) {
       continue;
     }
     let entry = -1;
@@ -246,7 +278,6 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
       return null;
     }
 
-    const spec = getPuzzle(theme);
     const rect = { x: room.x, y: room.y, w: room.w, h: room.h, entry, exit };
     const built = spec.build(
       new AleaRNG(`${seed}:room:${room.id}`),
@@ -297,6 +328,225 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
     puzzles,
     doors: [...contents.doors, ...puzzleDoors],
   };
+}
+
+/** What `drawWing` needs from the floor draw that called it. */
+interface WingDraw {
+  rng: AleaRNG;
+  seed: string;
+  fine: boolean;
+  theme: PuzzleTheme;
+  spec: PuzzleRoomSpec;
+  wing: PuzzleWingSpec;
+}
+
+/** The floor room role each wing role stands in. */
+const WING_ROLES: Record<WingRole, FloorRoom['role']> = {
+  entry: 'entry',
+  exit: 'guard',
+  puzzle: 'puzzle',
+  stash: 'branch',
+  fight: 'branch',
+};
+
+/**
+ * A floor of a floor-level theme: rooms in the partition's leaves with no corridors, the entry
+ * room, the stairs room, the theme's own rooms and a dead end for each room fight and stash.
+ * The foes and stashes are placed first, so the theme knows the cells it must keep and reach;
+ * then the theme joins the rooms with its moves, as one puzzle that covers the whole floor.
+ */
+function drawWing(request: FloorRequest, draw: WingDraw): Floor | null {
+  const { rng, seed, fine, theme, spec } = draw;
+  const shape = getFloorShape(request.floor);
+  const [blockWidth, blockHeight] = shape.blocks;
+  const size = getPuzzleSize(spec);
+  const puzzleCount = draw.wing.rooms(request.floor);
+
+  // A theme with its own size has a leaf kept whole for each of its rooms; otherwise its rooms take leaves that hold PUZZLE_ROOM
+  let leaves: Rect[];
+  let reserved: number[] = [];
+  if (spec.size) {
+    const partition = partitionAround(rng, blockWidth, blockHeight, spec.size, puzzleCount);
+    if (!partition) {
+      return null;
+    }
+    leaves = partition.leaves;
+    reserved = partition.reserved;
+  } else {
+    leaves = partitionFloor(rng, blockWidth, blockHeight);
+  }
+
+  // The rooms the wing needs: the entry, the exit, the theme's rooms and a dead end per fight and stash
+  const { ends, fights } = pickFoes(request);
+  const branches = rollInt(rng, shape.branches[0], shape.branches[1]);
+  const stashCount = request.branchEnds === 'trainers' ? 0 : Math.max(1, branches - fights.length);
+  const roles: WingRole[] = ['entry', 'exit'];
+  for (let count = 0; count < puzzleCount; count++) {
+    roles.push('puzzle');
+  }
+  for (const _ of fights) {
+    roles.push('fight');
+  }
+  for (let count = 0; count < stashCount; count++) {
+    roles.push('stash');
+  }
+
+  // The entry takes a random leaf and the exit the free leaf farthest from it; kept leaves are only for the theme's rooms
+  const order = shuffle(rng, Array.from(leaves.keys()));
+  const taken = new Set<number>(reserved);
+  const picked: number[] = [];
+  for (const leaf of order) {
+    if (!taken.has(leaf)) {
+      picked.push(leaf);
+      taken.add(leaf);
+      break;
+    }
+  }
+  let far = -1;
+  for (const leaf of order) {
+    const farther =
+      far < 0 ||
+      measureApart(leaves[picked[0]], leaves[leaf]) > measureApart(leaves[picked[0]], leaves[far]);
+    if (!taken.has(leaf) && farther) {
+      far = leaf;
+    }
+  }
+  if (picked.length === 0 || far < 0) {
+    return null;
+  }
+  taken.add(far);
+  picked.push(far);
+
+  // The theme's rooms take the kept leaves, or leaves that hold its size; the dead ends any free leaf
+  let kept = 0;
+  for (const role of roles.slice(2)) {
+    let found = -1;
+    if (role === 'puzzle' && kept < reserved.length) {
+      found = reserved[kept];
+      kept++;
+    } else {
+      for (const leaf of order) {
+        if (!taken.has(leaf) && (role !== 'puzzle' || canHoldPuzzle(leaves[leaf], size))) {
+          found = leaf;
+          break;
+        }
+      }
+    }
+    if (found < 0) {
+      return null;
+    }
+    taken.add(found);
+    picked.push(found);
+  }
+
+  // Rooms in their leaves, laid into the cells, then the floor cut down to them
+  let width = blockWidth * 2;
+  let tiles: Uint8Array = new Uint8Array(width * blockHeight * 2);
+  const rooms: FloorRoom[] = [];
+  for (let id = 0; id < roles.length; id++) {
+    const role = WING_ROLES[roles[id]];
+    const placed = placeRoom(rng, leaves[picked[id]], role, fine, size);
+    rooms.push({ id, ...placed.cells, role });
+    fillRect(tiles, width, placed.cells, FloorTile.Floor);
+  }
+  const cropped = cropFloor(tiles, blockWidth, blockHeight, rooms, []);
+  width = cropped.width;
+  tiles = cropped.tiles;
+
+  // The entry in the middle of its room; the stairs in the exit room's corner farthest from the entry
+  const entry = getCentre(rooms[0], width);
+  const exitRoom = rooms[1];
+  const corner = findFarCorner(exitRoom, entry, width);
+  const toward = getFacing(corner, getCentre(exitRoom, width), width);
+  const keeps: number[][] = [[entry], [corner]];
+  const foes: FloorFoe[] = [];
+  let stairs: number | null = corner;
+  function addFoe(foe: FoeSpec, room: number, cell: number, facing: Direction): void {
+    let count = 0;
+    for (const placed of foes) {
+      count += placed.room === room ? 1 : 0;
+    }
+    foes.push({ id: `${request.floor}:${room}:${count}`, ...foe, room, cell, facing, sight: 0 });
+  }
+
+  // The boss takes the stairs' corner on the last floor; a guard stands one cell in front of them
+  for (const foe of ends) {
+    if (foe.tier === 'boss') {
+      stairs = null;
+      addFoe(foe, 1, corner, toward);
+    } else {
+      const front = moveCell(corner, toward, width);
+      addFoe(foe, 1, front, toward);
+      keeps[1].push(front);
+    }
+  }
+
+  // Each fight stands in the middle of its dead end; each stash in a corner of its own
+  const stashes: FloorStash[] = [];
+  let fight = 0;
+  for (let id = 2; id < roles.length; id++) {
+    const room = rooms[id];
+    if (roles[id] === 'fight') {
+      const cell = getCentre(room, width);
+      addFoe(fights[fight], id, cell, 2);
+      fight++;
+      keeps.push([cell]);
+    } else if (roles[id] === 'stash') {
+      const corners = [
+        room.y * width + room.x,
+        room.y * width + room.x + room.w - 1,
+        (room.y + room.h - 1) * width + room.x,
+        (room.y + room.h - 1) * width + room.x + room.w - 1,
+      ];
+      const cell = corners[Math.floor(rng.random() * corners.length)];
+      stashes.push({ id: `${request.floor}:${id}:stash`, room: id, cell, branch: true });
+      keeps.push([cell]);
+    } else {
+      keeps.push([]);
+    }
+  }
+
+  // The theme joins the rooms with its moves, as one puzzle over the whole floor
+  const wingRooms: WingRoom[] = [];
+  for (let id = 0; id < roles.length; id++) {
+    const { x, y, w, h } = rooms[id];
+    wingRooms.push({ id, x, y, w, h, role: roles[id], keep: keeps[id] });
+  }
+  const wing = { x: 0, y: 0, w: width, h: cropped.height, entry, exit: corner, rooms: wingRooms };
+  const built = draw.wing.build(new AleaRNG(`${seed}:wing`), wing, request.floor, tiles, width);
+  const moves = spec.solve(built);
+  const [least, most] = spec.band(request.floor);
+  if (moves == null || moves.length < least || moves.length > most) {
+    return null;
+  }
+  const puzzle: FloorPuzzle = {
+    room: 0,
+    theme,
+    gate: true,
+    built,
+    solved: (state) => state.player === built.room.exit,
+  };
+  return {
+    id: `${request.seedKey}:${request.floor}`,
+    width,
+    height: cropped.height,
+    tiles,
+    entry,
+    stairs,
+    rooms,
+    foes,
+    stashes,
+    puzzles: [puzzle],
+    doors: built.doors,
+  };
+}
+
+/** How far apart two leaves' centres stand, in blocks across plus down. */
+function measureApart(one: Rect, two: Rect): number {
+  return (
+    Math.abs(one.x * 2 + one.w - two.x * 2 - two.w) +
+    Math.abs(one.y * 2 + one.h - two.y * 2 - two.h)
+  );
 }
 
 /**

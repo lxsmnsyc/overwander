@@ -8,7 +8,7 @@ import {
   moveCell,
 } from '../../data/overworld/dungeon-floors';
 import type { Corridor, Doorway } from './corridors';
-import type { FloorDoor, FloorFoe, FloorRoom, FloorStash, FoeSpec } from './floor';
+import type { FloorDoor, FloorFoe, FloorRoom, FloorStash, FoeSpec, Rect } from './floor';
 import { shuffle } from './layout';
 import type { PathPlan } from './plan';
 
@@ -198,7 +198,7 @@ export function placeContents(input: ContentsInput): FloorContents {
   return { entry, stairs, foes, stashes, doors };
 }
 
-export function getCentre(room: FloorRoom, width: number): number {
+export function getCentre(room: Rect, width: number): number {
   return (room.y + (room.h >> 1)) * width + room.x + (room.w >> 1);
 }
 
@@ -208,7 +208,8 @@ function isInRoom(room: FloorRoom, cell: number, width: number): boolean {
   return x >= room.x && x < room.x + room.w && y >= room.y && y < room.y + room.h;
 }
 
-function findFarCorner(room: FloorRoom, from: number, width: number): number {
+/** The corner cell of a room farthest from `from`. */
+export function findFarCorner(room: Rect, from: number, width: number): number {
   const fx = from % width;
   const fy = Math.floor(from / width);
   let best = -1;
@@ -226,7 +227,7 @@ function findFarCorner(room: FloorRoom, from: number, width: number): number {
 }
 
 /** The way from one cell toward another, along the longer axis. */
-function getFacing(from: number, to: number, width: number): Direction {
+export function getFacing(from: number, to: number, width: number): Direction {
   const dx = (to % width) - (from % width);
   const dy = Math.floor(to / width) - Math.floor(from / width);
   if (Math.abs(dx) >= Math.abs(dy)) {

@@ -20,6 +20,7 @@ import {
   PuzzleTheme,
   getPuzzle,
   hasPuzzle,
+  isWing,
 } from '../../overworld/dungeon/puzzles/index';
 
 /**
@@ -94,28 +95,54 @@ const NOTHING_OPEN: FloorOpenings = { beaten: new Set(), fieldMoves: new Set() }
 
 const NO_KEYS: ReadonlySet<string> = new Set();
 
-/** A walker standing at the floor's entry, facing up the floor */
+/**
+ * A walker standing at the floor's entry, facing up the floor. On a
+ * floor-level theme's floor the entry lies inside the wing, so the walk
+ * starts inside that puzzle with its theme's starting state
+ */
 export function createFloorWalk(floor: Floor): FloorWalk {
+  const index = findPuzzleAt(floor, floor.entry);
+  const puzzle: InPuzzle | null =
+    index < 0
+      ? null
+      : { index, state: { player: floor.entry, extra: floor.puzzles[index].built.start.extra } };
+
   return {
     floor,
     cell: floor.entry,
     facing: 0,
     behind: findCellBehind(floor, floor.entry, 0),
-    puzzle: null,
+    puzzle,
     keys: new Set(),
   };
+}
+
+/** Whether the puzzle at `index` is a floor-level theme's wing, which covers the whole floor */
+export function isWingAt(floor: Floor, index: number): boolean {
+  // Read by index, never `at`: -1 means no puzzle here, not the last one
+  const puzzle = index >= 0 ? floor.puzzles[index] : undefined;
+
+  return puzzle != null && isWing(puzzle.built.room);
 }
 
 /**
  * The cell a walker facing `facing` has behind them, for a partner to
  * stand on: their own cell where that one is off the grid, rock, a pit,
  * a boulder, a barrier, a gate, a door or block, in a puzzle room, or
- * taken by a foe, a stash or the stairs
+ * taken by a foe, a stash or the stairs. Inside a wing, which covers the
+ * whole floor, plain floor behind the walker will do
  */
 function findCellBehind(floor: Floor, cell: number, facing: Direction): number {
   const behind = findNextCell(floor, cell, turnBack(facing));
 
-  if (behind < 0 || findPuzzleAt(floor, behind) >= 0) {
+  if (behind < 0) {
+    return cell;
+  }
+
+  const puzzle = findPuzzleAt(floor, behind);
+  const wingFloor = isWingAt(floor, puzzle) && isTile(floor.tiles, behind, FloorTile.Floor);
+
+  if (puzzle >= 0 && !wingFloor) {
     return cell;
   }
 
@@ -256,6 +283,16 @@ function stepInPuzzle(
   const step = getRoomSpec(puzzle).step(puzzle.built, inside.state, direction);
   const turned = { ...walk, facing: direction };
 
+  // A foe still standing where the move would land holds it; a horde, a room fight or a guard engages
+  const target = step.state.player;
+  const foe = target === inside.state.player ? null : findFoeAt(walk.floor, target);
+
+  if (foe != null && !openings.beaten.has(foe.id)) {
+    const engages = foe.tier === 'horde' || foe.tier === 'room' || foe.tier === 'guard';
+
+    return { walk: turned, moved: false, changed: [], contact: engages ? foe : null };
+  }
+
   // The theme moved the walker or the room: the room keeps the new state
   if (step.state.player !== inside.state.player || step.changed.length > 0) {
     // A jump (a pad, a belt) says which way the walker faces on landing
@@ -320,7 +357,16 @@ function stepWalker(walk: FloorWalk, direction: Direction, openings: FloorOpenin
     return stepInPuzzle(walk, walk.puzzle, direction, openings);
   }
 
+  // A walker found inside a wing without its state (the wing covers the whole floor) walks it afresh
   const { floor } = walk;
+  const here = findPuzzleAt(floor, walk.cell);
+
+  if (isWingAt(floor, here)) {
+    const state: PuzzleState = { player: walk.cell, extra: floor.puzzles[here].built.start.extra };
+
+    return stepInPuzzle(walk, { index: here, state }, direction, openings);
+  }
+
   const turned = { ...walk, facing: direction };
   const held: FloorStep = { walk: turned, moved: false, changed: [], contact: null };
   const to = findNextCell(floor, walk.cell, direction);

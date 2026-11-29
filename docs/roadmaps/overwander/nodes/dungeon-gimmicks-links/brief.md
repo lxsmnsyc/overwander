@@ -2,7 +2,7 @@
 id: dungeon-gimmicks-links
 title: Hideout rooms, warp pads, conveyors and barrier switches
 status: todo
-priority: later
+priority: could
 type: feature
 outline: false
 milestone: later

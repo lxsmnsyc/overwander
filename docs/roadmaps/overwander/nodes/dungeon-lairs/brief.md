@@ -2,7 +2,7 @@
 id: dungeon-lairs
 title: Explorable legendary lairs
 status: todo
-priority: later
+priority: could
 type: feature
 outline: false
 milestone: later

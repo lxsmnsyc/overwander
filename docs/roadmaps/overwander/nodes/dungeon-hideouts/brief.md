@@ -2,7 +2,7 @@
 id: dungeon-hideouts
 title: Syndicate hideouts
 status: todo
-priority: later
+priority: could
 type: feature
 outline: false
 milestone: later

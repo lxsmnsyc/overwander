@@ -1,8 +1,8 @@
 ---
 id: dungeon-gimmicks-floor
 title: Lair rooms, ice, cracked floor and dark floor
-status: todo
-priority: later
+status: active
+priority: could
 type: feature
 outline: false
 milestone: later

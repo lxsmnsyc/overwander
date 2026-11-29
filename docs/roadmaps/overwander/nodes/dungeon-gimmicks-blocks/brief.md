@@ -2,7 +2,7 @@
 id: dungeon-gimmicks-blocks
 title: Hideout rooms, field-move blocks, keys and locked doors
 status: todo
-priority: later
+priority: could
 type: feature
 outline: false
 milestone: later

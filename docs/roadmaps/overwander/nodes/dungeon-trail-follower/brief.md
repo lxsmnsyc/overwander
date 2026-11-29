@@ -1,7 +1,8 @@
 ---
 id: dungeon-trail-follower
 title: The trail partner walks behind the player
-status: active
+status: done
+spent: 227361
 priority: could
 type: feature
 outline: false
@@ -45,16 +46,16 @@ Today `placePartner` in [board-floor.ts](../../../../../src/canvas/dungeon/board
 
 ## Steps
 
-- [ ] The walk keeps the player's last cell (`behind`) as they step: set on each step to the cell left, on entering a floor to the cell behind the start (as `placePartner` picks it today, or the player's own cell when that one is blocked), unchanged on a turn without a step or a refused step, and following the walker on a boulder push (the walker moves).
-- [ ] `ChunkCanvas` takes an optional follower (`{ at, sheet }` in board cells) and draws it as a walker: eased toward `at` at the player's pace, in the walking frames while it moves, facing the way it last moved and standing still when it stops. It sorts with the other people on the board by depth, so walls and trainers cover it as they cover the player.
-- [ ] `placePartner` goes. The dungeon board hands the follower to `ChunkCanvas` from `walk.behind` on trail runs only.
-- [ ] On the stairs and through a fight start the partner stays drawn, since they fight beside the player. A new floor starts them behind the player again rather than gliding across the board.
+- [x] The walk keeps the player's last cell (`behind`) as they step: set on each step to the cell left, on entering a floor to the cell behind the start (as `placePartner` picks it today, or the player's own cell when that one is blocked), unchanged on a turn without a step or a refused step, and following the walker on a boulder push (the walker moves).
+- [x] `ChunkCanvas` takes an optional follower (`{ at, sheet }` in board cells) and draws it as a walker: eased toward `at` at the player's pace, in the walking frames while it moves, facing the way it last moved and standing still when it stops. It sorts with the other people on the board by depth, so walls and trainers cover it as they cover the player.
+- [x] `placePartner` goes. The dungeon board hands the follower to `ChunkCanvas` from `walk.behind` on trail runs only.
+- [x] On the stairs and through a fight start the partner stays drawn, since they fight beside the player. A new floor starts them behind the player again rather than gliding across the board.
 
 ## Acceptance
 
-- [ ] `pnpm exec vitest run test/game/dungeon test/canvas/dungeon` covers: `behind` after a step, a turn in place, a boulder push (it follows the walker) and a refused step; the follower only on trail runs; no follower prop on other kinds.
-- [ ] The maintainer approves the walk in `/demo/board` (this is why `gate: true`): straight lines, corners, a turn in place, the stairs.
-- [ ] Typecheck and oxlint on the touched files pass (read the exit code).
+- [x] `pnpm exec vitest run test/game/dungeon test/canvas/dungeon` covers: `behind` after a step, a turn in place, a boulder push (it follows the walker) and a refused step; the follower only on trail runs; no follower prop on other kinds.
+- [x] The maintainer approves the walk in `/demo/board` (this is why `gate: true`): straight lines, corners, a turn in place, the stairs.
+- [x] Typecheck and oxlint on the touched files pass (read the exit code).
 
 ## Notes for the worker
 

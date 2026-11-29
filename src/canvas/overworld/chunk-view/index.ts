@@ -220,6 +220,9 @@ const SPRITE_LIFT = 0.3;
 /** Every cell a press can land on, listed once */
 const PRESSABLE = boardCells();
 
+/** The follower's place among the people drawn as other players, which no real uid takes */
+const FOLLOWER_UID = '\u0000follower';
+
 /** Whether a point falls inside a quad, its corners given in order round it */
 function inQuad(point: { x: number; y: number }, corners: { x: number; y: number }[]): boolean {
   let inside = false;
@@ -337,6 +340,14 @@ export interface ChunkCanvasProps {
    * dungeon's foes are all fights, and its floor says so in its own HUD
    */
   quietPeople?: boolean;
+  /**
+   * Somebody walking the cell behind the player, in the board's world
+   * cells: a dungeon's trail partner. It is a sprite crossing the board,
+   * eased toward `at` at the player's pace, in the walking frames of its
+   * own `sheet` while it moves and standing still once it stops. Left
+   * out, nothing is drawn
+   */
+  follower?: { at: [number, number]; sheet: string } | null;
   /**
    * Leave off the board's own furniture: the compass marks, the ring
    * round the player's cell, and the haze at the rim. A dungeon floor
@@ -1215,6 +1226,17 @@ export default function createChunkView(
   const walkers = new Map<string, { sheet: string; sprite: OWCharSprite; x: number; y: number }>();
   /** The other players as they stand this frame */
   let crowd: StrangerStanding[] = [];
+  /**
+   * The follower's own slide toward `props.follower.at`, the way the
+   * player's is, kept in the crowd's own terms so it is drawn as one of
+   * them: where it was sent last and how long that step was. Null while
+   * nobody follows
+   */
+  let trailing: {
+    sheet: string;
+    slide: StrangerStanding;
+    stepped: [number, number, number];
+  } | null = null;
 
   const playerPerson = (): OWCharSprite | null => {
     const sheet = props.charset ?? PLAYER_SHEET;
@@ -4633,6 +4655,68 @@ export default function createChunkView(
 
     // The other players, each walked by how far they moved this frame
     crowd = props.strangers?.standing({ x: props.at[0], y: props.at[1] }) ?? [];
+
+    const following = props.follower ?? null;
+
+    if (following == null) {
+      trailing = null;
+    } else {
+      const [wantX, wantY] = following.at;
+
+      if (trailing?.sheet !== following.sheet) {
+        trailing = {
+          sheet: following.sheet,
+          slide: {
+            uid: FOLLOWER_UID,
+            charset: following.sheet,
+            x: wantX,
+            y: wantY,
+            facing: [props.facing[0], props.facing[1]],
+            moving: false,
+          },
+          stepped: [wantX, wantY, 1],
+        };
+        dirty = true;
+      }
+
+      const trail = trailing.slide;
+
+      if (wantX !== trailing.stepped[0] || wantY !== trailing.stepped[1]) {
+        trailing.stepped[2] = Math.min(
+          Math.hypot(wantX - trailing.stepped[0], wantY - trailing.stepped[1]),
+          Math.SQRT2,
+        );
+        trailing.stepped[0] = wantX;
+        trailing.stepped[1] = wantY;
+      }
+
+      const gapX = wantX - trail.x;
+      const gapY = wantY - trail.y;
+      const gap = Math.hypot(gapX, gapY);
+
+      if (gap > SNAP_STEPS * trailing.stepped[2]) {
+        // A new floor: they start behind the player again rather than crossing the board
+        trail.x = wantX;
+        trail.y = wantY;
+        trail.moving = false;
+        dirty = true;
+      } else if (gap > 0) {
+        const gain = slideGain(gap, elapsed, trailing.stepped[2]);
+
+        trail.facing[0] = gapX;
+        trail.facing[1] = gapY;
+        trail.x += (gapX / gap) * gain;
+        trail.y += (gapY / gap) * gain;
+        trail.moving = true;
+        dirty = true;
+      } else {
+        // The tick a slide ends is drawn too, or the follower holds a stride
+        dirty = dirty || trail.moving;
+        trail.moving = false;
+      }
+      // The strangers' list is built fresh each frame, so the follower joins it in place
+      crowd.push(trail);
+    }
 
     const present = new Set<string>();
 

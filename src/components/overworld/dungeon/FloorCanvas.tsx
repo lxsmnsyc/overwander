@@ -109,6 +109,7 @@ export default function FloorCanvas(props: {
         dug={board().dug}
         auras={NOTHING}
         decorations={board().decorations}
+        follower={board().follower}
         spawns={NOTHING}
         goal={null}
         label={label}

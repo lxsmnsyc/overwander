@@ -1,5 +1,6 @@
 import { createEffect } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import Landmark from '../../../data/overworld/landmark';
 import { createFloorWalk } from '../../../game/dungeon/rules';
 import createDungeonStore from '../../../game/dungeon/store';
 import { type Store, type WritableStore, createStore } from '../../../game/store';
@@ -11,6 +12,10 @@ import {
   generateFloor,
   ladderFloor,
 } from '../../../overworld/dungeon/floor';
+import type Chunk from '../../../overworld/chunk';
+import getWorld from '../../../overworld/current';
+import { dungeonAt } from '../../../overworld/dungeon/entrances';
+import { findKeyPartner } from '../../../overworld/npcs/partners';
 import { PuzzleTheme, getPuzzle } from '../../../overworld/dungeon/puzzles';
 import { readBoulderRoom, readBoulderState } from '../../../overworld/dungeon/puzzles/boulders';
 import { readGateRoom } from '../../../overworld/dungeon/puzzles/gates';
@@ -35,6 +40,7 @@ export const enum DemoFloor {
   Hideout = 5,
   Ledges = 6,
   Gates = 7,
+  Trail = 8,
 }
 
 export const DEMO_FLOOR_OPTIONS: { value: DemoFloor; label: string }[] = [
@@ -46,6 +52,7 @@ export const DEMO_FLOOR_OPTIONS: { value: DemoFloor; label: string }[] = [
   { value: DemoFloor.Gates, label: 'Gate rooms' },
   { value: DemoFloor.Lair, label: 'Lair floor' },
   { value: DemoFloor.Hideout, label: 'Hideout floor' },
+  { value: DemoFloor.Trail, label: 'Companion Trail floor' },
 ];
 
 const FIGHTS: FoeSpec[] = [
@@ -77,11 +84,58 @@ async function readDemoParty(): Promise<PartyMember[]> {
 /** The mockup's walker */
 const DEMO_CHARSET = 'characters/hgss/ethan';
 
+/**
+ * The key of the nearest Companion Trail gate with a partner, read off
+ * the rings of chunks round the origin, or null when none is in reach.
+ * The trail's partner is the gate's own, so the demo needs a real one
+ */
+function findTrailKey(): string | null {
+  for (let ring = 0; ring <= 40; ring++) {
+    const key = findRingTrailKey(ring);
+
+    if (key != null) {
+      return key;
+    }
+  }
+  return null;
+}
+
+/** The first trail gate key with a partner among the chunks on one ring's own edge */
+function findRingTrailKey(ring: number): string | null {
+  const world = getWorld();
+
+  for (let chunkY = -ring; chunkY <= ring; chunkY++) {
+    for (let chunkX = -ring; chunkX <= ring; chunkX++) {
+      const key =
+        Math.max(Math.abs(chunkX), Math.abs(chunkY)) === ring
+          ? findChunkTrailKey(world.getChunk(chunkX, chunkY))
+          : null;
+
+      if (key != null) {
+        return key;
+      }
+    }
+  }
+  return null;
+}
+
+/** The key of a trail gate with a partner standing in the chunk, or null */
+function findChunkTrailKey(chunk: Chunk): string | null {
+  for (const [cell, landmark] of chunk.getLandmarkCells()) {
+    const ref = landmark === Landmark.DungeonGate ? dungeonAt(chunk, cell) : null;
+
+    if (ref?.kind === DungeonKind.CompanionTrail && findKeyPartner(ref.key) != null) {
+      return ref.key;
+    }
+  }
+  return null;
+}
+
 /** A run record for a floor the server never saw */
-function createDemoRun(kind: DungeonKind, floor: number): DungeonRunRecord {
+function createDemoRun(kind: DungeonKind, floor: number, key?: string): DungeonRunRecord {
   return {
     id: `demo:${kind}:${floor}`,
-    ref: { kind, key: `1:${kind}:0:0,0:0`, cell: 0, windowAt: 0 },
+    ref: { kind, key: key ?? `1:${kind}:0:0,0:0`, cell: 0, windowAt: 0 },
     floor,
     status: 'active',
     party: ['1', '2', '3', '4', '5', '6'],
@@ -279,6 +333,8 @@ function drawDemoFloor(pick: DemoFloor): { kind: DungeonKind; floor: Floor; at: 
     kind = DungeonKind.Lair;
   } else if (pick === DemoFloor.Hideout) {
     kind = DungeonKind.Hideout;
+  } else if (pick === DemoFloor.Trail) {
+    kind = DungeonKind.CompanionTrail;
   }
 
   return {
@@ -337,7 +393,11 @@ export default function DungeonDemoLayer(props: { floor: DemoFloor }): JSX.Eleme
                 index: spot.index,
                 state: { player: spot.cell, extra: floor.puzzles[spot.index].built.start.extra },
               },
-        run: createDemoRun(kind, at),
+        run: createDemoRun(
+          kind,
+          at,
+          pick === DemoFloor.Trail ? (findTrailKey() ?? undefined) : undefined,
+        ),
         beaten: new Set(),
         claimed: new Set(),
         engaged: new Set(),

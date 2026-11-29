@@ -3,7 +3,7 @@ import { SPRITE_DIRECTIONS } from '../sprites/sheet';
 import Biome from '../../data/ids/biome';
 import Decoration from '../../data/overworld/decoration';
 import Landmark from '../../data/overworld/landmark';
-import { type Direction, moveCell, turnBack } from '../../data/overworld/dungeon-floors';
+import type { Direction } from '../../data/overworld/dungeon-floors';
 import { DungeonKind } from '../../model/dungeon-record';
 import { findKeyPartner, getPartnerNpc } from '../../overworld/npcs/partners';
 import type { DungeonWalk } from '../../game/dungeon/store';
@@ -33,7 +33,8 @@ import { type FloorLook, getFoeSheet, isRock } from './look';
  * What stands on the floor goes through the board's landmarks: the
  * stairs and the entry are cave mouths, a stash is an item cache (dug
  * once it is had), and each foe still standing is a trainer in its own
- * coat, facing the way the floor says. A beaten foe is left out: it no
+ * coat, facing the way the floor says. A Companion Trail's partner is
+ * handed over as the board's follower rather than stood on a cell. A beaten foe is left out: it no
  * longer stands in anybody's way.
  *
  * What a puzzle room stands up goes through the terrain too, never as a
@@ -97,6 +98,8 @@ export interface FloorBoard {
   foes: Map<string, number>;
   /** The boulders in the puzzle rooms, as scenery by board cell */
   decorations: Map<number, Decoration>;
+  /** The partner walking behind the player, in the board's cells, on a Companion Trail only */
+  follower: { at: [number, number]; sheet: string } | null;
 }
 
 /** The world facing a floor direction is, as an index into `SPRITE_DIRECTIONS` */
@@ -208,6 +211,7 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
     dug: new Set(),
     foes: new Map(),
     decorations: new Map(),
+    follower: null,
   };
 
   // Each boulder where the walker's pushes left it, or where it starts in a room they are not in
@@ -254,20 +258,15 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
       board.foes.set(foe.id, seat);
     }
   }
-  placePartner(walk, board, seatOf);
+  placeFollower(walk, board);
   return board;
 }
 
 /**
- * The Companion Trail's partner, one step behind the player and facing
- * the way they face, so the two walk the trail together. Left out where
- * that cell is rock, off the grid, or taken by a foe or a landmark
+ * The Companion Trail's partner, who walks the cell the player last
+ * left. Nobody follows on any other kind of run
  */
-function placePartner(
-  walk: DungeonWalk,
-  board: FloorBoard,
-  seatOf: (cell: number) => number | null,
-): void {
+function placeFollower(walk: DungeonWalk, board: FloorBoard): void {
   const { floor, run } = walk;
 
   if (run.ref.kind !== DungeonKind.CompanionTrail) {
@@ -280,19 +279,8 @@ function placePartner(
   if (partner == null) {
     return;
   }
-
-  // The cell behind, on the same row or column: a step back that wraps a row is no step
-  const behind = moveCell(walk.cell, turnBack(walk.facing), floor.width);
-  const sameRow = Math.floor(behind / floor.width) === Math.floor(walk.cell / floor.width);
-  const straight = walk.facing === 0 || walk.facing === 2 || sameRow;
-  const x = behind % floor.width;
-  const y = Math.floor(behind / floor.width);
-  const seat = behind < 0 || !straight || isRock(floor, x, y) ? null : seatOf(behind);
-
-  if (seat == null || board.landmarks.has(seat)) {
-    return;
-  }
-  board.landmarks.set(seat, Landmark.Trainer);
-  board.coats.set(seat, getPartnerNpc(partner).sheet);
-  board.facings.set(seat, WORLD_FACING[walk.facing]);
+  board.follower = {
+    at: [board.place + (walk.behind % floor.width), Math.floor(walk.behind / floor.width)],
+    sheet: getPartnerNpc(partner).sheet,
+  };
 }

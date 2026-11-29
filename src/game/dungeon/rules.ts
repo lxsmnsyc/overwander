@@ -1,4 +1,10 @@
-import { type Direction, FloorTile, isTile, moveCell } from '../../data/overworld/dungeon-floors';
+import {
+  type Direction,
+  FloorTile,
+  isTile,
+  moveCell,
+  turnBack,
+} from '../../data/overworld/dungeon-floors';
 import type {
   Floor,
   FloorDoor,
@@ -33,6 +39,13 @@ export interface FloorWalk {
   floor: Floor;
   cell: number;
   facing: Direction;
+  /**
+   * The cell the walker last stood on before `cell`: where a following
+   * partner walks to. Set by each step that moves them, left alone by a
+   * turn in place or a refused step, and the cell behind the entry (or the
+   * entry itself where that is rock) on a new floor
+   */
+  behind: number;
   /** Null outside puzzle rooms. Leaving a room drops its state */
   puzzle: InPuzzle | null;
   /** Lock ids whose key this visit picked up */
@@ -65,6 +78,9 @@ const SOLID = new Set<number>([
   FloorTile.Barrier,
 ]);
 
+/** Tiles a following partner is not stood on: the solid ones, and gates, doors and blocks */
+const NO_STANDING = new Set<number>([...SOLID, FloorTile.Gate, FloorTile.Door, FloorTile.Block]);
+
 /** Tiles a foe cannot see through; a door or block is opaque only while shut */
 const OPAQUE = new Set<number>([
   FloorTile.Wall,
@@ -79,7 +95,36 @@ const NO_KEYS: ReadonlySet<string> = new Set();
 
 /** A walker standing at the floor's entry, facing up the floor */
 export function createFloorWalk(floor: Floor): FloorWalk {
-  return { floor, cell: floor.entry, facing: 0, puzzle: null, keys: new Set() };
+  return {
+    floor,
+    cell: floor.entry,
+    facing: 0,
+    behind: findCellBehind(floor, floor.entry, 0),
+    puzzle: null,
+    keys: new Set(),
+  };
+}
+
+/**
+ * The cell a walker facing `facing` has behind them, for a partner to
+ * stand on: their own cell where that one is off the grid, rock, a pit,
+ * a boulder, a barrier, a gate, a door or block, in a puzzle room, or
+ * taken by a foe, a stash or the stairs
+ */
+function findCellBehind(floor: Floor, cell: number, facing: Direction): number {
+  const behind = findNextCell(floor, cell, turnBack(facing));
+
+  if (behind < 0 || findPuzzleAt(floor, behind) >= 0) {
+    return cell;
+  }
+
+  const shut = NO_STANDING.has(floor.tiles[behind]);
+  const taken =
+    findFoeAt(floor, behind) != null ||
+    findStashAt(floor, behind) != null ||
+    behind === floor.stairs;
+
+  return shut || taken ? cell : behind;
 }
 
 /** The cell one step from `cell`, or -1 off the grid or across a row's end */
@@ -252,6 +297,13 @@ export function stepFloor(
   direction: Direction,
   openings: FloorOpenings,
 ): FloorStep {
+  const step = stepWalker(walk, direction, openings);
+
+  // The cell left is where a follower goes, and only a step that moved leaves one
+  return step.moved ? { ...step, walk: { ...step.walk, behind: walk.cell } } : step;
+}
+
+function stepWalker(walk: FloorWalk, direction: Direction, openings: FloorOpenings): FloorStep {
   if (walk.puzzle != null) {
     return stepInPuzzle(walk, walk.puzzle, direction, openings);
   }

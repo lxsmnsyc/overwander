@@ -167,6 +167,81 @@ describe('stepFloor', () => {
   });
 });
 
+describe('behind', () => {
+  it('starts on the cell below the entry, or on the entry where that is rock', () => {
+    const floor = corridorFixture();
+    const start = createFloorWalk(floor);
+
+    expect(start.behind).toBe(start.cell + floor.width);
+
+    const closed = createFloorWalk({ ...floor, entry: cellAt(2, 6) });
+
+    expect(closed.behind).toBe(closed.cell);
+
+    // A foe, a stash, the stairs or a gate on that cell stands in the partner's way too
+    const spot = cellAt(2, 5);
+    const gated = floor.tiles.slice();
+
+    gated[spot] = FloorTile.Gate;
+    expect(createFloorWalk({ ...floor, tiles: gated }).behind).toBe(floor.entry);
+    expect(createFloorWalk({ ...floor, foes: [{ ...floor.foes[0], cell: spot }] }).behind).toBe(
+      floor.entry,
+    );
+    expect(
+      createFloorWalk({ ...floor, stashes: [{ ...floor.stashes[0], cell: spot }] }).behind,
+    ).toBe(floor.entry);
+    expect(createFloorWalk({ ...floor, stairs: spot }).behind).toBe(floor.entry);
+  });
+
+  it('is the cell a step left, and keeps it on a turn in place or a refused step', () => {
+    const floor = corridorFixture();
+    const start = createFloorWalk(floor);
+    const stepped = stepFloor(start, 1, NOTHING_OPEN).walk;
+
+    expect(stepped.behind).toBe(start.cell);
+
+    const turned = stepFloor(stepped, 0, NOTHING_OPEN);
+
+    expect(turned.moved).toBe(true);
+    expect(turned.walk.behind).toBe(stepped.cell);
+
+    // Rock above the room's top row: the step is refused and only turns
+    const top = walkFrom(floor, cellAt(2, 2));
+    const refused = stepFloor({ ...top, behind: cellAt(2, 3) }, 0, NOTHING_OPEN);
+
+    expect(refused.moved).toBe(false);
+    expect(refused.walk.behind).toBe(cellAt(2, 3));
+  });
+
+  it('follows a step inside a puzzle room and keeps still when the room refuses it', () => {
+    registerPuzzle(createCountingPuzzle());
+
+    const floor = puzzleFixture();
+    const entered = stepFloor(walkFrom(floor, cellAt(12, 4)), 1, NOTHING_OPEN).walk;
+
+    expect(entered.behind).toBe(cellAt(12, 4));
+
+    const moved = stepFloor(entered, 1, NOTHING_OPEN).walk;
+
+    expect(moved.behind).toBe(cellAt(13, 4));
+
+    // Rock round the room's top: the theme refuses and the walker only turns
+    const top = walkFrom(floor, cellAt(15, 2));
+    const refused = stepFloor(
+      {
+        ...top,
+        behind: cellAt(15, 3),
+        puzzle: { index: 0, state: { player: cellAt(15, 2), extra: 0 } },
+      },
+      0,
+      NOTHING_OPEN,
+    );
+
+    expect(refused.moved).toBe(false);
+    expect(refused.walk.behind).toBe(cellAt(15, 3));
+  });
+});
+
 describe('findFoesSeeing', () => {
   it('sees down the corridor up to its sight', () => {
     const floor = corridorFixture();

@@ -1,7 +1,7 @@
 ---
 id: puzzle-groundwork
 title: Puzzle rework groundwork, sizes per theme, puzzles across rooms and a render tool
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

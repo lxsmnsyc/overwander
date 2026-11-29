@@ -81,6 +81,8 @@ stairs_ok: フロアに もどる
 
 stash_taken: 'この かくしばしょは この じかんたい もう からっぽだ。'
 refused: 'サーバーが その うごきを みとめなかった。'
+fell_down: 'ゆかが くずれた！ {floor}かいへ おちた。'
+fell_restart: 'ゆかが くずれた！ いりぐちへ もどされた。'
 
 result_cleared: クリア
 result_failed: ちょうせん しっぱい

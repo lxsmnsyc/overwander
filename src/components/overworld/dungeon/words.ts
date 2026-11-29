@@ -87,6 +87,8 @@ const KEYS = [
   'stairs_ok',
   'stash_taken',
   'refused',
+  'fell_down',
+  'fell_restart',
   'result_cleared',
   'result_failed',
   'result_left',

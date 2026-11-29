@@ -2,10 +2,17 @@ import { createMemo, createSignal, onSettled } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import createFloorOverlay, { type FloorOverlay } from '../../../canvas/dungeon';
 import { type FloorBoard, readFloorBoard } from '../../../canvas/dungeon/board-floor';
-import { FLOOR_FRAMING, type FloorLook, getFloorLook } from '../../../canvas/dungeon/look';
+import {
+  FLOOR_FRAMING,
+  type FloorLook,
+  getFloorLook,
+  hasDarkRoom,
+} from '../../../canvas/dungeon/look';
 import Weather from '../../../data/overworld/weather';
 import type { DungeonWalk } from '../../../game/dungeon/store';
+import { createLoad } from '../../app/create-load';
 import ChunkCanvas, { type CellPlacing } from '../chunk-canvas';
+import { readPartySight } from './party';
 import { nameFoe } from './words';
 
 /**
@@ -38,7 +45,14 @@ export default function FloorCanvas(props: {
   onPress: (x: number, y: number) => void;
 }): JSX.Element {
   let overlayCanvas: HTMLCanvasElement | undefined;
-  const look = createMemo((): FloorLook => getFloorLook(props.walk.run.ref.kind, props.walk.floor));
+  // Read only on a floor with a dark room: two cells until it lands, five once a light is among them
+  const sight = createLoad(
+    () => hasDarkRoom(props.walk.floor) && props.walk.run.party.join(','),
+    async (key): Promise<number> => readPartySight(key.split(',')),
+  );
+  const look = createMemo((): FloorLook =>
+    getFloorLook(props.walk.run.ref.kind, props.walk.floor, sight.latest() ?? undefined),
+  );
   const board = createMemo((): FloorBoard => readFloorBoard(props.walk, look()));
   const [placing, setPlacing] = createSignal<CellPlacing | null>(null);
 

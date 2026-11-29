@@ -83,6 +83,13 @@ export const PUZZLE_DOORS_APART = 5;
  */
 export const VICTORY_ROAD_THEMES: readonly PuzzleTheme[] = [2, 9, 3];
 
+/**
+ * A legendary lair's puzzle themes, Ice, Cracked and Dark, which each
+ * lair floor draws from. Written as the enum's numbers for the reason
+ * `VICTORY_ROAD_THEMES` is. A test pins each to its name
+ */
+export const LAIR_THEMES: readonly PuzzleTheme[] = [1, 7, 8];
+
 /** The smallest leaf the binary partition leaves, in blocks: a 3-block room and a block of rock each side. */
 export const LEAF_MIN = 5;
 

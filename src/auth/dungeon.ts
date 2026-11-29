@@ -12,6 +12,7 @@ import check, {
 import {
   advanceDungeonRun as advanceOnServer,
   claimDungeonStash as claimOnServer,
+  dropDungeonRun as dropOnServer,
   failDungeonRun as failOnServer,
   leaveDungeonRun as leaveOnServer,
   openDungeonRun as openOnServer,
@@ -196,6 +197,21 @@ async function advanceRunOnServer(
   check(TOKEN, token);
   check(ID, runId);
   return advanceOnServer(await requireUid(token), runId, Date.now());
+}
+
+/** Fall to the floor below, as a cracked floor drops the walker; the run goes on */
+export async function dropDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'> {
+  return dropRunOnServer(await getIdToken(), runId);
+}
+
+async function dropRunOnServer(
+  token: string,
+  runId: string,
+): Promise<DungeonRunRecord | 'refused'> {
+  'use server';
+  check(TOKEN, token);
+  check(ID, runId);
+  return dropOnServer(await requireUid(token), runId, Date.now());
 }
 
 /** End a run as lost; the entrance may be opened again from floor 0 this window */

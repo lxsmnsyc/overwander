@@ -92,7 +92,7 @@ const DARK_FLOOR_DIM = 0.08;
 export const FLOOR_FRAMING = 8;
 
 /** Whether a floor holds a dark room, which cuts the light to the dark-cave reach */
-function hasDarkRoom(floor: Floor): boolean {
+export function hasDarkRoom(floor: Floor): boolean {
   for (const puzzle of floor.puzzles) {
     if (puzzle.theme === PuzzleTheme.Dark) {
       return true;
@@ -101,13 +101,20 @@ function hasDarkRoom(floor: Floor): boolean {
   return false;
 }
 
-/** How a kind's floor is drawn */
-export function getFloorLook(kind: DungeonKind, floor: Floor): FloorLook {
+/**
+ * How a kind's floor is drawn. On a floor with a dark room, `sight` is how
+ * far the party sees (`getSightRadius`), which is 2 until a light is named
+ */
+export function getFloorLook(
+  kind: DungeonKind,
+  floor: Floor,
+  sight: number = CAVE_DARK_CELLS,
+): FloorLook {
   const dark = hasDarkRoom(floor);
 
   return {
     ...(LOOKS[kind] ?? STONE),
-    light: dark ? CAVE_DARK_CELLS : FLOOR_LIGHT,
+    light: dark ? sight : FLOOR_LIGHT,
     dim: dark ? DARK_FLOOR_DIM : FLOOR_DIM,
   };
 }

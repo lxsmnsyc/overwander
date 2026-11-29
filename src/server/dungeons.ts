@@ -482,6 +482,47 @@ export async function advanceDungeonRun(
 }
 
 /**
+ * Fall to the floor below (the floor number minus one), as a cracked floor drops the walker. The run
+ * stays live and its party stays locked: only the floor moves, one down
+ * and never below 0, and a floor 0 answers the run as it stands. No foe
+ * is un-beaten (the guards of the floor fallen to are added, since the
+ * stairs were climbed past them), and nothing is paid, so the climb
+ * back up pays what it pays as any other climb. A run that is not live
+ * is `'refused'`
+ */
+export async function dropDungeonRun(
+  uid: string,
+  runId: string,
+  now: number,
+): Promise<DungeonRunRecord | 'refused'> {
+  return tx(async (transaction): Promise<DungeonRunRecord | 'refused'> => {
+    const run = await readOwnRun(transaction, uid, runId, true);
+
+    if (run.status !== 'active' || (await endIfStale(transaction, run, now))) {
+      return 'refused';
+    }
+    if (run.floor === 0) {
+      return run;
+    }
+
+    const below = getRunFloor({ ...run, floor: run.floor - 1 });
+    const beaten = [...run.beaten];
+
+    for (const foe of below.foes) {
+      if (foe.tier === 'guard' && !beaten.includes(foe.id)) {
+        beaten.push(foe.id);
+      }
+    }
+    await transaction`
+      update dungeon_runs
+      set floor = ${run.floor - 1}, beaten = ${jsonOf(transaction, beaten)}, updated_at = ${now}
+      where generation = ${WORLD_GENERATION} and id = ${run.id}
+    `;
+    return { ...run, floor: run.floor - 1, beaten, updatedAt: now };
+  });
+}
+
+/**
  * End a run as lost: a fight went against the party, or the player
  * gave up. The window stays open, so the entrance may be opened again
  * from floor 0. A run already ended is answered as it stands

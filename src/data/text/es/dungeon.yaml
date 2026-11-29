@@ -83,6 +83,8 @@ stairs_ok: Volver a la planta
 
 stash_taken: 'Este escondite ya se vació en este turno.'
 refused: 'El servidor no ha permitido ese movimiento.'
+fell_down: '¡El suelo cedió! Caíste a la planta {floor}.'
+fell_restart: '¡El suelo cedió! Estás de vuelta en la entrada.'
 
 result_cleared: Superada
 result_failed: Intento fallido

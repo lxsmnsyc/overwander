@@ -3,7 +3,7 @@ import { SPRITE_DIRECTIONS } from '../sprites/sheet';
 import Biome from '../../data/ids/biome';
 import Decoration from '../../data/overworld/decoration';
 import Landmark from '../../data/overworld/landmark';
-import type { Direction } from '../../data/overworld/dungeon-floors';
+import { type Direction, FloorTile, isTile } from '../../data/overworld/dungeon-floors';
 import { DungeonKind } from '../../model/dungeon-record';
 import { findKeyPartner, getPartnerNpc } from '../../overworld/npcs/partners';
 import type { DungeonWalk } from '../../game/dungeon/store';
@@ -15,6 +15,9 @@ import {
   readBoulderState,
 } from '../../overworld/dungeon/puzzles/boulders';
 import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
+import { findCrackedMark } from './painters/cracked';
+import { findIceMark } from './painters/ice';
+import { readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
 import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
 import { type FloorLook, getFoeSheet, isRock } from './look';
 
@@ -155,6 +158,23 @@ function readBoulderMarks(walk: DungeonWalk): {
   return { looks, name: names.join('|') };
 }
 
+/**
+ * The cracked tiles that are broken now, in the room the walker stands
+ * in and nowhere else (a room not walked is whole). Named as a whole, so
+ * the board repaints its floor when a tile breaks
+ */
+function readBrokenTiles(walk: DungeonWalk): { broken: Set<number>; name: string } {
+  const broken = new Set<number>();
+
+  if (walk.puzzle == null || walk.floor.puzzles[walk.puzzle.index]?.theme !== PuzzleTheme.Cracked) {
+    return { broken, name: '' };
+  }
+  for (const cell of readCrackedState(walk.puzzle.state).broken) {
+    broken.add(cell);
+  }
+  return { broken, name: `c${walk.puzzle.index}:${[...broken].join(',')}` };
+}
+
 /** Read a walk into what the board draws */
 export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
   const { floor } = walk;
@@ -176,6 +196,7 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
   // A trench floor is another country's ground, so the sheet blends its edge and it reads as low ground
   const trench = look.ground === Biome.Volcano ? Biome.Mountain : Biome.Volcano;
   const marks = readBoulderMarks(walk);
+  const cracks = readBrokenTiles(walk);
   const ground: BoardGround = {
     margin: FLOOR_BOARD_MARGIN,
     role: (x, y) => (rock(x, y) ? 'wall' : 'ground'),
@@ -193,11 +214,25 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
     seam: (x, y) => !rock(x, y) && terraces.ramps.has(cellAt(x, y)),
     bare: (x, y) => rock(x, y),
     mark: (x, y) => {
-      const mark = rock(x, y) ? undefined : marks.looks.get(cellAt(x, y));
+      if (rock(x, y)) {
+        return null;
+      }
 
-      return mark == null ? null : findBoulderMark(mark);
+      const cell = cellAt(x, y);
+      const mark = marks.looks.get(cell);
+
+      if (mark != null) {
+        return findBoulderMark(mark);
+      }
+      if (isTile(floor.tiles, cell, FloorTile.Ice)) {
+        return findIceMark();
+      }
+      if (isTile(floor.tiles, cell, FloorTile.Cracked)) {
+        return findCrackedMark(cracks.broken.has(cell) ? 'broken' : 'whole');
+      }
+      return null;
     },
-    marks: marks.name,
+    marks: `${marks.name}${cracks.name}`,
   };
   const place = findFloorPlace(floor.id);
   const board: FloorBoard = {

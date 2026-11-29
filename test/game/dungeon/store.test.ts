@@ -44,6 +44,7 @@ vi.mock('../../../src/auth/dungeon', () => ({
 
     return held.prize == null || answer === 'refused' ? answer : { ...answer, prize: held.prize };
   },
+  dropDungeonRun: async (id: string) => getRuns().dropDungeonRun(id),
   clearDungeonRun: async (id: string) => {
     held.clears += 1;
 
@@ -97,6 +98,7 @@ const { registerRunFloor } = await import('../../../src/overworld/dungeon/run-fl
 const {
   cellAt,
   createCountingPuzzle,
+  crackedFixture,
   drawGuardedFloor,
   guardedFixture,
   hordeFixture,
@@ -453,6 +455,46 @@ describe('createDungeonStore', () => {
 
     await walkSteps(store, [3, 1]);
     expect(store.walk.get()?.puzzle?.state.extra).toBe(0);
+  });
+
+  it('drops the run a floor when the walker falls through a cracked tile, and walks the floor below', async () => {
+    const harness = setUp(crackedFixture);
+    const { store } = harness;
+
+    await store.open(REF, ['a']);
+    await getRuns().advanceDungeonRun(store.walk.get()?.run.id ?? '');
+    expect(await store.resume(REF)).toBe(true);
+    expect(store.walk.get()?.run.floor).toBe(1);
+
+    // Onto the tile, off it (it breaks), and back onto it
+    await walkSteps(store, [...EAST, 1, 1, 1, 1, 1]);
+    expect(store.walk.get()?.puzzle?.state.player).toBe(cellAt(14, 4));
+    await walkSteps(store, [1, 3]);
+    await settle();
+
+    const now = store.walk.get();
+
+    expect(now?.run.floor).toBe(0);
+    expect(now?.run.status).toBe('active');
+    expect(now?.cell).toBe(crackedFixture().entry);
+    expect(now?.puzzle).toBeNull();
+    expect(harness.notices).toEqual(['fell']);
+  });
+
+  it('resets floor 0 to its entry when the walker falls, since there is no floor below', async () => {
+    const harness = setUp(crackedFixture);
+    const { store } = harness;
+
+    await store.open(REF, ['a']);
+    await walkSteps(store, [...EAST, 1, 1, 1, 1, 1, 1, 3]);
+    await settle();
+
+    const now = store.walk.get();
+
+    expect(now?.run.floor).toBe(0);
+    expect(now?.cell).toBe(crackedFixture().entry);
+    expect(now?.puzzle).toBeNull();
+    expect(harness.notices).toEqual(['fell']);
   });
 
   it('restores the floor entry after a reload, never mid-puzzle', async () => {

@@ -117,6 +117,29 @@ export function puzzleFixture(): Floor {
   };
 }
 
+/** The puzzle fixture with its room a cracked one: the tile at (14, 4) holds once */
+export function crackedFixture(): Floor {
+  const floor = puzzleFixture();
+  const [puzzle] = floor.puzzles;
+
+  floor.tiles[cellAt(14, 4)] = FloorTile.Cracked;
+  return {
+    ...floor,
+    puzzles: [
+      {
+        ...puzzle,
+        theme: PuzzleTheme.Cracked,
+        built: {
+          ...puzzle.built,
+          theme: PuzzleTheme.Cracked,
+          tiles: floor.tiles,
+          start: { player: puzzle.built.room.entry, extra: { broken: [], fell: false } },
+        },
+      },
+    ],
+  };
+}
+
 /** A floor with a wall cut into the corridor at `x` */
 export function walledFixture(x: number): Floor {
   const floor = corridorFixture();

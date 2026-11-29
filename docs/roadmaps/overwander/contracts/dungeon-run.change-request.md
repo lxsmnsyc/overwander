@@ -530,3 +530,34 @@ Only the Stair registers `levels`. Its old band-only answer is the one caller ch
 ## Contract tests
 
 - `test/overworld/dungeon/stair/plan.test.ts`: "steps a level 100 party up the outfit ladder every 8 floors past the cap" and "keeps a level 50 party on aces until its foes reach the cap".
+
+# Change request: dungeon-run v15 to v16
+
+- From node: dungeon-gimmicks-floor
+- Status: proposed
+
+## Problem
+
+The run has no way down a floor. The cracked floor of a legendary lair drops the walker to the floor below (floor number minus one) when a tile that already held once is crossed again, and the run is not to end by it.
+
+## Change
+
+```ts
+// src/server/dungeons.ts
+export function dropDungeonRun(uid: string, runId: string, now: number): Promise<DungeonRunRecord | 'refused'>;
+// src/auth/dungeon.ts
+export function dropDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'>;
+```
+
+- The floor goes down by one and never below 0; a run on floor 0 is answered as it stands.
+- The run stays `active` and its party stays locked. Nothing is paid.
+- `beaten` is only added to: the guards of the floor fallen to are put in it, since the stairs were climbed past them. No foe is un-beaten.
+- A run that is not live (ended, or idle past its limit) or not the caller's is refused, as `advanceDungeonRun` refuses it.
+
+## Affected nodes
+
+Only dungeon-gimmicks-floor calls it. The run store (`src/game/dungeon/store.ts`) calls it when `hasFallen` (in `src/overworld/dungeon/puzzles/cracked.ts`) reads true for the walker in a cracked room, then walks the answered floor from its entry.
+
+## Contract tests
+
+- `test/db/dungeon-drop.test.ts`: "drops one floor and keeps the run and its lock", "never goes below floor 0 and never ends the run", "puts the guards of the floor fallen to in beaten, as the stairs were climbed past them", "pays nothing, and a stash stays taken however often the walker falls to its floor" and "refuses another player's run and a run that has ended or gone idle".

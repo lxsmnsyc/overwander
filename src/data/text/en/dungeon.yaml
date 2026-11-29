@@ -83,6 +83,8 @@ stairs_ok: Back to the floor
 
 stash_taken: 'This stash is already empty this window.'
 refused: 'The server would not allow that move.'
+fell_down: 'The floor gave way! You fell to floor {floor}.'
+fell_restart: 'The floor gave way! You are back at the entrance.'
 
 result_cleared: Cleared
 result_failed: Run over

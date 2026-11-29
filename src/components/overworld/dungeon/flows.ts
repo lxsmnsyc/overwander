@@ -161,6 +161,13 @@ export function describeNotice(notice: DungeonNotice): NoticeSaid {
   if (notice.kind === 'taken') {
     return { toast: sayDungeon('stash_taken'), tone: 'neutral' };
   }
+  if (notice.kind === 'fell') {
+    const line = notice.restarted
+      ? sayDungeon('fell_restart')
+      : sayDungeon('fell_down', { floor: notice.floor + 1 });
+
+    return { toast: line, tone: 'ember' };
+  }
   if (notice.kind === 'failed') {
     return { toast: describeFailure(notice.error), tone: 'ember' };
   }

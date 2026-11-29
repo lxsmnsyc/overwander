@@ -61,6 +61,7 @@ export interface FakeRuns {
   ): Promise<DungeonRunRecord | 'cleared' | 'locked' | 'busy'>;
   readDungeonRun(ref: DungeonRef): Promise<DungeonRunRecord | null>;
   advanceDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'>;
+  dropDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'>;
   failDungeonRun(runId: string): Promise<DungeonRunRecord>;
   clearDungeonRun(runId: string): Promise<DungeonRunRecord | 'refused'>;
   leaveDungeonRun(runId: string): Promise<void>;
@@ -270,6 +271,17 @@ export function createFakeRuns(options: FakeRunsOptions = {}): FakeRuns {
         return 'refused';
       }
       return update(run, { floor: run.floor + 1, beaten: [] });
+    },
+
+    async dropDungeonRun(runId) {
+      await waitForAnswer();
+
+      const run = readLive(runId);
+
+      if (run == null) {
+        return 'refused';
+      }
+      return run.floor === 0 ? run : update(run, { floor: run.floor - 1 });
     },
 
     async failDungeonRun(runId) {

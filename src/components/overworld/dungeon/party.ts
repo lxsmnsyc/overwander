@@ -1,4 +1,6 @@
 import { getCaughtBatched } from '../../../auth/caught';
+import ensureLearnSets from '../../../data/learnset-data';
+import { getSightRadius } from '../../../overworld/dungeon/puzzles/dark';
 import { getMaxHealth } from '../../../model/health';
 import { type PartyMember, readHealthShare } from './hud-text';
 
@@ -28,4 +30,28 @@ export default async function readLockedParty(ids: readonly string[]): Promise<P
     }
   }
   return party;
+}
+
+/**
+ * How far the locked party sees on a dark floor: 5 with a light among
+ * them (Illuminate, a Flash learner or the Explorer Kit held), else 2.
+ * Read from the same batched box read as the party's health
+ */
+export async function readPartySight(ids: readonly string[]): Promise<number> {
+  const pending = [];
+
+  // Asked for together, since the batch only merges reads started in the same tick
+  for (const id of ids) {
+    pending.push(getCaughtBatched(id));
+  }
+
+  const [found] = await Promise.all([Promise.all(pending), ensureLearnSets()]);
+  const members = [];
+
+  for (const caught of found) {
+    if (caught != null) {
+      members.push({ species: caught.species, abilities: caught.abilities, items: caught.items });
+    }
+  }
+  return getSightRadius(members);
 }

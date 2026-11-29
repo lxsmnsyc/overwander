@@ -2,6 +2,7 @@ import {
   advanceDungeonRun,
   claimDungeonStash,
   clearDungeonRun,
+  dropDungeonRun,
   leaveDungeonRun,
   openDungeonRun,
   readDungeonRun,
@@ -20,6 +21,8 @@ import {
   isFightStart,
 } from '../../model/dungeon-record';
 import type { FloorDoorKind, FloorFoe, FloorStash } from '../../overworld/dungeon/floor';
+import { hasFallen } from '../../overworld/dungeon/puzzles/cracked';
+import { PuzzleTheme } from '../../overworld/dungeon/puzzles/index';
 import { drawRunFloor } from '../../overworld/dungeon/run-floor';
 import { findKeyPartner } from '../../overworld/npcs/partners';
 import { type FightRental, findFightRental } from './entry';
@@ -55,7 +58,13 @@ export interface DungeonWalk extends FloorWalk {
 
 /** Something the interface says in words; the store says it as data */
 export type DungeonNotice =
-  | { kind: 'refused'; action: 'fight' | 'stairs' | 'stash' | 'clear' }
+  /**
+   * The walker fell through a broken tile: `floor` is the floor they are
+   * on now (counted from 0), and `restarted` says there was no floor below
+   * so they stand at the entry of the same one
+   */
+  | { kind: 'fell'; floor: number; restarted: boolean }
+  | { kind: 'refused'; action: 'fight' | 'stairs' | 'stash' | 'clear' | 'fall' }
   /** The stairs are shut until the floor's guard is beaten */
   | { kind: 'guarded' }
   | { kind: 'taken'; stash: string }
@@ -155,6 +164,8 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
   const busy = createStore(false);
   /** The run whose clear call failed twice, asked again on the next action or resume */
   let pendingClear: string | null = null;
+  /** Whether the last drop was refused and said so, so a retry stays quiet */
+  let fallRefused = false;
 
   function readOpenings(current: DungeonWalk): FloorOpenings {
     return { beaten: current.beaten, fieldMoves: current.fieldMoves };
@@ -316,6 +327,37 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     }
   }
 
+  /**
+   * The walker fell through a broken tile: the run drops a floor, and the
+   * floor below is walked from its entry. On floor 0 the run answers as
+   * it stands, so the floor is walked from its entry again
+   */
+  async function fall(current: DungeonWalk): Promise<void> {
+    const answer = await hold(async () => dropDungeonRun(current.run.id));
+
+    if (answer == null) {
+      return;
+    }
+    // A refused drop leaves the walker fallen, so the next step asks again: retry is
+    // intended, and the refusal is said once rather than on every keypress
+    if (answer === 'refused') {
+      if (!fallRefused) {
+        fallRefused = true;
+        deps.notify({ kind: 'refused', action: 'fall' });
+      }
+      return;
+    }
+    fallRefused = false;
+    if (walk.get()?.run.id === answer.id) {
+      enter(answer);
+      deps.notify({
+        kind: 'fell',
+        floor: answer.floor,
+        restarted: answer.floor === current.run.floor,
+      });
+    }
+  }
+
   /** What standing on the walker's cell sets off: a foe's sight, a stash, the stairs */
   function arrive(current: DungeonWalk): void {
     for (const foe of findFoesSeeing(
@@ -341,6 +383,17 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     }
   }
 
+  /** Whether the walker stands in a cracked room on a tile that has given way */
+  function isFallen(current: DungeonWalk): boolean {
+    const inside = current.puzzle;
+
+    return (
+      inside != null &&
+      current.floor.puzzles[inside.index]?.theme === PuzzleTheme.Cracked &&
+      hasFallen(inside.state)
+    );
+  }
+
   function step(direction: Direction): DungeonStep {
     if (retryClear()) {
       return STOOD;
@@ -356,7 +409,9 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     const next: DungeonWalk = { ...current, ...result.walk };
 
     walk.set(next);
-    if (result.contact != null) {
+    if (isFallen(next)) {
+      start(fall(next));
+    } else if (result.contact != null) {
       start(engage(next, result.contact, false));
     } else if (result.moved) {
       arrive(next);

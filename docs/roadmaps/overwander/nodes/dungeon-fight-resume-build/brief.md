@@ -2,7 +2,7 @@
 id: dungeon-fight-resume-build
 title: Resume a dungeon fight after a reload
 status: todo
-priority: could
+priority: later
 type: feature
 outline: false
 milestone: later
@@ -22,7 +22,6 @@ owns:
 shared:
   - src/game/battle/watch.ts
   - src/server/raids/battle.ts
-  - src/auth/battles.ts
   - src/auth/battles.ts
   - src/data/text/*/dungeon.yaml
 provides: []

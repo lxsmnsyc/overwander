@@ -1,7 +1,7 @@
 ---
 id: solid-2
 title: Migrate to Solid 2.0
-status: active
+status: done
 priority: could
 type: story
 outline: false

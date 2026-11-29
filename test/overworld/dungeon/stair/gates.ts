@@ -1,0 +1,43 @@
+import Landmark from '../../../../src/data/overworld/landmark';
+import { DungeonKind, type DungeonRef } from '../../../../src/model/dungeon-record';
+import type Chunk from '../../../../src/overworld/chunk';
+import { dungeonAt } from '../../../../src/overworld/dungeon/entrances';
+import type World from '../../../../src/overworld/world';
+
+/** A Stair gate standing in the world */
+export interface StairGate {
+  chunk: Chunk;
+  cell: number;
+  ref: DungeonRef;
+}
+
+/** The Stair gates standing in one chunk */
+function listChunkGates(chunk: Chunk): StairGate[] {
+  const gates: StairGate[] = [];
+
+  for (const [cell, landmark] of chunk.getLandmarkCells()) {
+    const ref = landmark === Landmark.DungeonGate ? dungeonAt(chunk, cell) : null;
+
+    if (ref?.kind === DungeonKind.EndlessStair) {
+      gates.push({ chunk, cell, ref });
+    }
+  }
+  return gates;
+}
+
+/** The Stair gates in the chunks round the origin, nearest rings first, up to `limit` */
+export function findStairGates(world: World, limit: number, reach = 24): StairGate[] {
+  const gates: StairGate[] = [];
+
+  for (let ring = 0; ring <= reach && gates.length < limit; ring++) {
+    for (let chunkY = -ring; chunkY <= ring; chunkY++) {
+      for (let chunkX = -ring; chunkX <= ring; chunkX++) {
+        // Only the ring's own edge, so no chunk is read twice
+        if (Math.max(Math.abs(chunkX), Math.abs(chunkY)) === ring) {
+          gates.push(...listChunkGates(world.getChunk(chunkX, chunkY)));
+        }
+      }
+    }
+  }
+  return gates.slice(0, limit);
+}

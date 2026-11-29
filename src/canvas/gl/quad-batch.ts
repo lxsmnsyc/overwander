@@ -556,6 +556,10 @@ export default class QuadBatch {
     gl.deleteBuffer(this.buffer);
     gl.deleteVertexArray(this.array);
     gl.deleteProgram(this.program);
+    // The context itself, as the scenes give theirs back: a page holds
+    // only a handful, and a board mounted again would otherwise take a
+    // fresh one while the old one waits on the collector
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
   /**

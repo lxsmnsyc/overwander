@@ -14,7 +14,7 @@ own, and beating one is kept for good.
 | **Elite Four mark** | 24       | Beating that member of the Elite Four                                                                |
 | **Champion**        | 6        | Beating that league's Champion                                                                       |
 | **Legend's mark**   | 5        | Beating a legend, who asks for nothing                                                               |
-| **Frontier symbol** | 24       | Taking a facility: silver for the win, gold for its second three. Hoenn hangs symbols, Sinnoh prints |
+| **Frontier symbol** | 24       | Clearing a house: silver the first time, gold for its second three. Hoenn hangs symbols, Sinnoh prints |
 | **Syndicate marks** | 30       | Beating a grunt, an executive or the boss of any of the six syndicates                               |
 | **Dex medal**       | 5        | Filling that region's dex                                                                            |
 

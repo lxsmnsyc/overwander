@@ -1,0 +1,507 @@
+import { BOARD_CELLS, BOARD_CENTER } from '../overworld/board';
+import type { SpawnCoat } from '../overworld/scenery';
+import { SPRITE_DIRECTIONS } from '../sprites/sheet';
+import Biome from '../../data/ids/biome';
+import Decoration from '../../data/overworld/decoration';
+import Landmark from '../../data/overworld/landmark';
+import { type Direction, FloorTile, isTile } from '../../data/overworld/dungeon-floors';
+import { DungeonKind } from '../../model/dungeon-record';
+import type { Species } from '../../data/ids/species';
+import { findKeyBiome, findLairLegend, rollLairHorde } from '../../overworld/dungeon/lair';
+import { findKeyPartner, getPartnerNpc } from '../../overworld/npcs/partners';
+import type { DungeonWalk } from '../../game/dungeon/store';
+import { findPuzzleAt } from '../../game/dungeon/rules';
+import type { BoardGround, CellMark } from '../../overworld/board/ground';
+import { isBlockKind, mapDoorCells } from '../../overworld/dungeon/doors/index';
+import type { Floor, FloorDoor, FloorFoe } from '../../overworld/dungeon/floor';
+import { PuzzleTheme } from '../../overworld/dungeon/puzzles/index';
+import {
+  isBarrierShut,
+  readBoulderRoom,
+  readBoulderState,
+} from '../../overworld/dungeon/puzzles/boulders';
+import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
+import { findBarrierMark, findToggleMark } from './painters/barriers';
+import { findArrowMark, findSpinnerMark } from './painters/conveyors';
+import { findCrackedMark } from './painters/cracked';
+import { type DoorLook, findDoorMark, findKeyMark } from './painters/doors';
+import { findPadMark } from './painters/pads';
+import { findIceMark } from './painters/ice';
+import { readBarrierState } from '../../overworld/dungeon/puzzles/barriers';
+import {
+  readArrowDirection,
+  readSpinnerFacing,
+  readSpinnerTurns,
+} from '../../overworld/dungeon/puzzles/conveyors';
+import { readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
+import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
+import { type FloorLook, getFoeSheet, isRock } from './look';
+
+/**
+ * A dungeon floor as the board's own chunk view draws it: the same
+ * props a world chunk hands `ChunkCanvas`, read off the walk instead of
+ * the world.
+ *
+ * The ground is the cave layer's rule. A floor cell is cave ground in
+ * the look's country, paved where the look is. A rock cell is a `wall`
+ * a level up and bare, so the terrain sheet rings it with its cliff, the
+ * laid-back board stands the ring up as a face from the floor to the
+ * rock's top, and floor meets wall through the ring's edge tiles as a
+ * cave passage does. Off the grid is rock.
+ *
+ * What stands on the floor goes through the board's landmarks: the
+ * stairs and the entry are cave mouths, a stash is an item cache (dug
+ * once it is had), and each foe still standing is a trainer in its own
+ * coat, facing the way the floor says. A Companion Trail's partner is
+ * handed over as the board's follower rather than stood on a cell. A beaten foe is left out: it no
+ * longer stands in anybody's way.
+ *
+ * What a puzzle room stands up goes through the terrain too, never as a
+ * picture laid over it. A ledge room's trench is ground half a level
+ * down in another country's earth, so its rims are the sheet's cliffs,
+ * its edge is the sheet's blend, and its ramps are seams the board draws
+ * as slopes. A boulder is the board's own scenery, standing
+ * where the walker's state puts it, so it sorts behind walls and people
+ * and takes the board's light. A boulder room's holes, switches and
+ * barriers are marks laid into the floor itself, under everything that
+ * stands, each inside its own cell.
+ */
+
+/**
+ * How far a ledge drops, in terrace levels. Half a level, so a ledge's
+ * cliff stands half as tall as the rock walls and reads as a lip in the
+ * floor rather than as another wall
+ */
+const LEDGE_DROP = 0.5;
+
+/** Cells of ground read past the board's edge, as the world's window reads them */
+export const FLOOR_BOARD_MARGIN = 4;
+
+/**
+ * Where on the board's own coordinates each floor is laid, far from any
+ * world cell and from every other floor. The board's scene keeps the
+ * ground it built by those coordinates, so two floors laid at the same
+ * cells would show each other's rock
+ */
+const FLOOR_PLACE = -10_000_000;
+const FLOOR_STRIDE = 10_000;
+const placed = new Map<string, number>();
+
+/** The column a floor is laid at, the same for as long as the page lives */
+function findFloorPlace(id: string): number {
+  let place = placed.get(id);
+
+  if (place == null) {
+    place = FLOOR_PLACE - placed.size * FLOOR_STRIDE;
+    placed.set(id, place);
+  }
+  return place;
+}
+
+/** Who leads each lair foe, kept for the run, since the board is read at every step */
+const LAIR_LEADS = new Map<string, Species | null>();
+
+/**
+ * Who stands in a lair foe's cell: the lair's legendary for the one at
+ * the end, the species that leads the horde for the rest. Null at any
+ * other kind of dungeon, where foes are trainers
+ */
+function readLairLead(walk: DungeonWalk, foe: FloorFoe): Species | null {
+  const { run } = walk;
+
+  if (run.ref.kind !== DungeonKind.Lair) {
+    return null;
+  }
+
+  const id = `${run.seedKey}:${foe.id}`;
+
+  if (!LAIR_LEADS.has(id)) {
+    const biome = findKeyBiome(run.ref.key, run.ref.windowAt);
+    let lead: Species | null = null;
+
+    if (foe.tier === 'boss') {
+      lead = findLairLegend(run.ref.key, run.ref.windowAt);
+    } else if (biome != null) {
+      lead = rollLairHorde(biome, run.seedKey, foe, run.floor)[0]?.[0] ?? null;
+    }
+
+    LAIR_LEADS.set(id, lead);
+  }
+  return LAIR_LEADS.get(id) ?? null;
+}
+
+export interface FloorBoard {
+  /** The player's cell as the board places it, which it chases at walking pace */
+  at: [number, number];
+  /** The board's cell 0, as the board places it */
+  origin: [number, number];
+  /** What to take off a board coordinate to read it as a floor cell */
+  place: number;
+  ground: BoardGround;
+  landmarks: Map<number, Landmark>;
+  /** A foe's coat by board cell */
+  coats: Map<number, string>;
+  /** The wild pokemon standing in a lair foe's place, by board cell */
+  spawns: Map<number, SpawnCoat>;
+  /** Which way each foe faces, as an index of `SPRITE_DIRECTIONS` in the world */
+  facings: Map<number, number>;
+  /** Stashes already had, which draw as an emptied cache */
+  dug: Set<number>;
+  /** The board cell of each foe, for marking one that calls out */
+  foes: Map<string, number>;
+  /** The boulders in the puzzle rooms, as scenery by board cell */
+  decorations: Map<number, Decoration>;
+  /** The partner walking behind the player, in the board's cells, on a Companion Trail only */
+  follower: { at: [number, number]; sheet: string } | null;
+}
+
+/** The world facing a floor direction is, as an index into `SPRITE_DIRECTIONS` */
+const WORLD_FACING: Record<Direction, number> = {
+  0: SPRITE_DIRECTIONS.indexOf('Up'),
+  1: SPRITE_DIRECTIONS.indexOf('Right'),
+  2: SPRITE_DIRECTIONS.indexOf('Down'),
+  3: SPRITE_DIRECTIONS.indexOf('Left'),
+};
+
+/**
+ * How each hole, switch and barrier of the boulder rooms shows now: the
+ * walker's state in the room they stand in, how it was built in the rest.
+ * Named as a whole, so the board repaints its floor when one changes
+ */
+function readBoulderMarks(walk: DungeonWalk): {
+  looks: Map<number, BoulderMarkLook>;
+  name: string;
+} {
+  const looks = new Map<number, BoulderMarkLook>();
+  const names: string[] = [];
+
+  for (const [index, puzzle] of walk.floor.puzzles.entries()) {
+    if (puzzle.theme !== PuzzleTheme.Boulders || puzzle.built.extra == null) {
+      continue;
+    }
+
+    const layout = readBoulderRoom(puzzle.built);
+    const state = readBoulderState(
+      puzzle.built,
+      walk.puzzle?.index === index ? walk.puzzle.state : null,
+    );
+    const shut = isBarrierShut(layout, state.boulders);
+
+    for (const pit of layout.pits) {
+      looks.set(pit, state.filled.includes(pit) ? 'pit-filled' : 'pit');
+    }
+    const pressed: number[] = [];
+
+    for (const held of layout.switches) {
+      const down = state.boulders.includes(held);
+
+      looks.set(held, down ? 'switch-held' : 'switch');
+      if (down) {
+        pressed.push(held);
+      }
+    }
+    for (const barrier of layout.barriers) {
+      looks.set(barrier, shut ? 'barrier-shut' : 'barrier-open');
+    }
+    names.push(`${index}:${state.filled.join(',')}:${pressed.join(',')}:${shut ? 's' : 'o'}`);
+  }
+  return { looks, name: names.join('|') };
+}
+
+/**
+ * The cracked tiles that are broken now, in the room the walker stands
+ * in and nowhere else (a room not walked is whole). Named as a whole, so
+ * the board repaints its floor when a tile breaks
+ */
+function readBrokenTiles(walk: DungeonWalk): { broken: Set<number>; name: string } {
+  const broken = new Set<number>();
+
+  if (walk.puzzle == null || walk.floor.puzzles[walk.puzzle.index]?.theme !== PuzzleTheme.Cracked) {
+    return { broken, name: '' };
+  }
+  for (const cell of readCrackedState(walk.puzzle.state).broken) {
+    broken.add(cell);
+  }
+  return { broken, name: `c${walk.puzzle.index}:${[...broken].join(',')}` };
+}
+
+/**
+ * Which barrier set stands open in each barrier room, by room index: the
+ * walker's room as they have left it, every other room as it was built.
+ * Named as a whole, so the board repaints its floor when a switch flips
+ */
+function readOpenBarriers(walk: DungeonWalk): { open: Map<number, 0 | 1>; name: string } {
+  const open = new Map<number, 0 | 1>();
+  const names: string[] = [];
+
+  for (const [index, puzzle] of walk.floor.puzzles.entries()) {
+    if (puzzle.theme !== PuzzleTheme.Barriers) {
+      continue;
+    }
+
+    const held = readBarrierState(walk.puzzle?.index === index ? walk.puzzle.state : null).open;
+
+    open.set(index, held);
+    names.push(`${index}:${held}`);
+  }
+  return { open, name: names.length === 0 ? '' : `b${names.join(',')}` };
+}
+
+/**
+ * The turn code of each conveyor room's spinners, by room index: the walker's room as they have
+ * turned them, every other room as it was built. Named as a whole, so the board repaints its
+ * floor when a spinner turns
+ */
+function readSpinnerRooms(walk: DungeonWalk): { turns: Map<number, number>; name: string } {
+  const turns = new Map<number, number>();
+  const names: string[] = [];
+
+  for (const [index, puzzle] of walk.floor.puzzles.entries()) {
+    if (puzzle.theme !== PuzzleTheme.Conveyors) {
+      continue;
+    }
+
+    const held = readSpinnerTurns(walk.puzzle?.index === index ? walk.puzzle.state : null);
+
+    turns.set(index, held);
+    if (held !== 0) {
+      names.push(`${index}:${held}`);
+    }
+  }
+  return { turns, name: names.length === 0 ? '' : `s${names.join(',')}` };
+}
+
+/**
+ * The mark of a door or key at a cell, or null for a cell that holds neither: a lock shut or
+ * open, a block the party has not cleared, a key not yet picked up. A cleared block draws nothing
+ */
+function findDoorLook(walk: DungeonWalk, door: FloorDoor | undefined): CellMark | null {
+  if (door == null) {
+    return null;
+  }
+  if (door.kind === 'key') {
+    return door.pair != null && walk.keys.has(door.pair) ? null : findKeyMark();
+  }
+  if (door.kind === 'lock') {
+    const look: DoorLook = walk.keys.has(door.id) ? 'unlocked' : 'lock';
+
+    return findDoorMark(look);
+  }
+  if (isBlockKind(door.kind)) {
+    return walk.fieldMoves.has(door.kind) ? null : findDoorMark(door.kind);
+  }
+  return null;
+}
+
+/** The mark of a hideout room's tile at a cell, or null for any other cell */
+function findPuzzleMark(
+  floor: Floor,
+  cell: number,
+  open: ReadonlyMap<number, 0 | 1>,
+  turns: ReadonlyMap<number, number>,
+): CellMark | null {
+  if (isTile(floor.tiles, cell, FloorTile.Pad)) {
+    return findPadMark();
+  }
+  if (isTile(floor.tiles, cell, FloorTile.Toggle)) {
+    return findToggleMark();
+  }
+  if (isTile(floor.tiles, cell, FloorTile.Spinner)) {
+    const room = findPuzzleAt(floor, cell);
+    const way =
+      room < 0 ? null : readSpinnerFacing(floor.puzzles[room].built, cell, turns.get(room) ?? 0);
+
+    return way == null ? null : findSpinnerMark(way);
+  }
+
+  const isArrow = isTile(floor.tiles, cell, FloorTile.Arrow);
+  const isBarrierA = isTile(floor.tiles, cell, FloorTile.BarrierA);
+
+  if (!isArrow && !isBarrierA && !isTile(floor.tiles, cell, FloorTile.BarrierB)) {
+    return null;
+  }
+
+  const index = findPuzzleAt(floor, cell);
+
+  if (index < 0) {
+    return null;
+  }
+  if (isArrow) {
+    const way = readArrowDirection(floor.puzzles[index].built, cell);
+
+    return way == null ? null : findArrowMark(way);
+  }
+
+  const set = isBarrierA ? 0 : 1;
+
+  return findBarrierMark(set === 0 ? 'a' : 'b', open.get(index) === set ? 'open' : 'shut');
+}
+
+/** Read a walk into what the board draws */
+export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
+  const { floor } = walk;
+  const atX = walk.cell % floor.width;
+  const atY = Math.floor(walk.cell / floor.width);
+  const originX = atX - BOARD_CENTER;
+  const originY = atY - BOARD_CENTER;
+  /** A board cell's index for a floor cell, or null off the board */
+  const seatOf = (cell: number): number | null => {
+    const x = (cell % floor.width) - originX;
+    const y = Math.floor(cell / floor.width) - originY;
+
+    return x < 0 || y < 0 || x >= BOARD_CELLS || y >= BOARD_CELLS ? null : y * BOARD_CELLS + x;
+  };
+  const rock = (x: number, y: number): boolean => isRock(floor, originX + x, originY + y);
+  // A board cell's floor cell; off the grid it is rock, which nothing below asks about
+  const cellAt = (x: number, y: number): number => (originY + y) * floor.width + originX + x;
+  const terraces = readLedgeGround(floor);
+  // A trench floor is another country's ground, so the sheet blends its edge and it reads as low ground
+  const trench = look.ground === Biome.Volcano ? Biome.Mountain : Biome.Volcano;
+  const marks = readBoulderMarks(walk);
+  const cracks = readBrokenTiles(walk);
+  const barriers = readOpenBarriers(walk);
+  const spinners = readSpinnerRooms(walk);
+  const doorAt = mapDoorCells(floor.doors);
+  // What the keys picked up and the blocks cleared have opened, named so the floor repaints
+  const opened = `d${[...walk.keys].sort().join(',')}:${[...walk.fieldMoves].sort().join(',')}`;
+  const ground: BoardGround = {
+    margin: FLOOR_BOARD_MARGIN,
+    role: (x, y) => (rock(x, y) ? 'wall' : 'ground'),
+    biome: (x, y) => {
+      if (rock(x, y)) {
+        return look.rock;
+      }
+      return terraces.levels.has(cellAt(x, y)) ? trench : look.ground;
+    },
+    shelf: () => false,
+    road: (x, y) => look.paved && !rock(x, y),
+    route: () => false,
+    town: () => false,
+    level: (x, y) => (rock(x, y) ? 1 : (terraces.levels.get(cellAt(x, y)) ?? 0) * LEDGE_DROP),
+    seam: (x, y) => !rock(x, y) && terraces.ramps.has(cellAt(x, y)),
+    bare: (x, y) => rock(x, y),
+    mark: (x, y) => {
+      if (rock(x, y)) {
+        return null;
+      }
+
+      const cell = cellAt(x, y);
+      const mark = marks.looks.get(cell);
+
+      if (mark != null) {
+        return findBoulderMark(mark);
+      }
+      if (isTile(floor.tiles, cell, FloorTile.Ice)) {
+        return findIceMark();
+      }
+      if (isTile(floor.tiles, cell, FloorTile.Cracked)) {
+        return findCrackedMark(cracks.broken.has(cell) ? 'broken' : 'whole');
+      }
+      return (
+        findDoorLook(walk, doorAt.get(cell)) ??
+        findPuzzleMark(floor, cell, barriers.open, spinners.turns)
+      );
+    },
+    marks: `${marks.name}${cracks.name}${barriers.name}${spinners.name}${opened}`,
+  };
+  const place = findFloorPlace(floor.id);
+  const board: FloorBoard = {
+    at: [place + atX, atY],
+    origin: [place + originX, originY],
+    place,
+    ground,
+    landmarks: new Map(),
+    coats: new Map(),
+    spawns: new Map(),
+    facings: new Map(),
+    dug: new Set(),
+    foes: new Map(),
+    decorations: new Map(),
+    follower: null,
+  };
+
+  // Each boulder where the walker's pushes left it, or where it starts in a room they are not in
+  for (const [index, puzzle] of floor.puzzles.entries()) {
+    if (puzzle.theme !== PuzzleTheme.Boulders || puzzle.built.extra == null) {
+      continue;
+    }
+
+    const state = walk.puzzle?.index === index ? walk.puzzle.state : null;
+
+    for (const boulder of readBoulderState(puzzle.built, state).boulders) {
+      const seat = seatOf(boulder);
+
+      if (seat != null) {
+        board.decorations.set(seat, Decoration.LooseBoulder);
+      }
+    }
+  }
+
+  for (const cell of [floor.entry, floor.stairs]) {
+    const seat = cell == null ? null : seatOf(cell);
+
+    if (seat != null) {
+      board.landmarks.set(seat, Landmark.CaveMouth);
+    }
+  }
+  for (const stash of floor.stashes) {
+    const seat = seatOf(stash.cell);
+
+    if (seat != null) {
+      board.landmarks.set(seat, Landmark.ItemCache);
+      if (walk.claimed.has(stash.id)) {
+        board.dug.add(seat);
+      }
+    }
+  }
+  for (const foe of floor.foes) {
+    const seat = seatOf(foe.cell);
+
+    if (seat != null && !walk.beaten.has(foe.id)) {
+      const lead = readLairLead(walk, foe);
+
+      // A lair's foes are wild: the horde's lead, or the legendary, stands in the foe's cell
+      if (lead != null) {
+        board.spawns.set(seat, {
+          id: foe.id,
+          species: lead,
+          shiny: false,
+          female: false,
+          featured: false,
+          rank: foe.tier === 'boss' ? 'legendary' : null,
+        });
+        board.foes.set(foe.id, seat);
+        continue;
+      }
+      board.landmarks.set(seat, Landmark.Trainer);
+      board.coats.set(seat, getFoeSheet(walk.run.ref.kind, floor, foe));
+      board.facings.set(seat, WORLD_FACING[foe.facing]);
+      board.foes.set(foe.id, seat);
+    }
+  }
+  placeFollower(walk, board);
+  return board;
+}
+
+/**
+ * The Companion Trail's partner, who walks the cell the player last
+ * left. Nobody follows on any other kind of run
+ */
+function placeFollower(walk: DungeonWalk, board: FloorBoard): void {
+  const { floor, run } = walk;
+
+  if (run.ref.kind !== DungeonKind.CompanionTrail) {
+    return;
+  }
+
+  // The gate's own partner, which the server checked the run was opened with
+  const partner = findKeyPartner(run.ref.key);
+
+  if (partner == null) {
+    return;
+  }
+  board.follower = {
+    at: [board.place + (walk.behind % floor.width), Math.floor(walk.behind / floor.width)],
+    sheet: getPartnerNpc(partner).sheet,
+  };
+}

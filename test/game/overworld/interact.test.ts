@@ -23,9 +23,6 @@ vi.mock('../../../src/auth/raids', () => ({
 }));
 vi.mock('../../../src/game/overworld/challengers', () => ({
   default: () => null,
-  championGate: () => '',
-  eliteGate: () => '',
-  frontierGate: () => '',
 }));
 vi.mock('../../../src/auth/safari', () => ({
   createSafariSession: vi.fn(),

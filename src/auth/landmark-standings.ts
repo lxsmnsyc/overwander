@@ -65,22 +65,12 @@ export async function readLandmarkStandings(
     }
   }
   // Only the cells that stage somebody this window: a stop row is
-  // keyed by the window, so an empty cell has nothing to look up. The
-  // experts keep their houses for good, so theirs are the cells the
-  // landmark itself is on
+  // keyed by the window, so an empty cell has nothing to look up
   const fighters = [
     ...snapshot.getTrainerStops().keys(),
     ...snapshot.getRocketStops().keys(),
     ...snapshot.getGymStops().keys(),
-    ...snapshot.getEliteStops().keys(),
-    ...snapshot.getChampionStops().keys(),
   ];
-
-  for (const [cell, landmark] of chunk.getLandmarkCells()) {
-    if (landmark === Landmark.FrontierBrain) {
-      fighters.push(cell);
-    }
-  }
   for (const cell of fighters) {
     stops.set(stopIdOf(chunk, snapshot.npcTimestamp, cell, offset), cell);
   }

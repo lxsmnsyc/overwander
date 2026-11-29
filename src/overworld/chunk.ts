@@ -19,8 +19,16 @@ import {
   getIslandDecorations,
 } from '../data/overworld/decoration';
 import Landmark, { LANDMARKS, LANDMARK_WEIGHTS } from '../data/overworld/landmark';
-import { TOWN_LANDMARKS, getTownLots, isTownAt, portalCellIn, townOverChunk } from './town';
+import {
+  RETIRED_LANDMARKS,
+  TOWN_LANDMARKS,
+  getTownLots,
+  isTownAt,
+  portalCellIn,
+  townOverChunk,
+} from './town';
 import { caveMouthCellIn } from './cave';
+import { placeDungeonGates } from './dungeon/entrances';
 import { isFace, isSeam } from './terrain/cliff';
 import { isRouteAt } from './route';
 import { Depth } from './depth';
@@ -120,7 +128,8 @@ function carvedFrom(kind: Landmark, within: number, depth: Depth): Landmark | nu
  * cut them into rather than rolled anywhere, and the carved ones
  */
 const WILD_LANDMARKS = ((): Landmark[] => {
-  const town = new Set(TOWN_LANDMARKS);
+  // A retired landmark is laid nowhere, out here included
+  const town = new Set([...TOWN_LANDMARKS, ...RETIRED_LANDMARKS]);
   const carved = new Set<Landmark>();
   const wild: Landmark[] = [];
 
@@ -628,8 +637,9 @@ export default class Chunk {
           MIN_DECORATIONS +
           Math.floor(draws.random('count') * (MAX_DECORATIONS - MIN_DECORATIONS + 1));
         // Nothing grows out of a pool, a rock's reach, or a
-        // landmark's approach
-        const landmarks = this.getLandmarkArea();
+        // landmark's approach. The rolled ones only: the dungeon gates
+        // are placed after the scenery and fit round it
+        const landmarks = this.getRolledArea();
         const taken = new Set<number>();
         const order = shuffled(sourceOf(draws, 'order'), centeredCells(PLACEMENT_AREA));
 
@@ -675,6 +685,60 @@ export default class Chunk {
   private landmarkCells: Map<number, Landmark> | null = null;
 
   /**
+   * The chunk's landmarks, each on its own cell, keyed by row-major cell
+   * index: the ones the chunk lays and rolls, then the dungeon gates.
+   *
+   * The gates come last, after the scenery as well, and only where a
+   * dungeon kind has registered where its gates go
+   * (`src/overworld/dungeon/entrances.ts`). They take their own draws
+   * and fit round everything already here, so nothing rolled moves, and
+   * a world with no gate plan is the rolled landmarks alone
+   */
+  getLandmarkCells(): Map<number, Landmark> {
+    if (this.landmarkCells == null) {
+      const rolled = this.getRolledLandmarkCells();
+      const gates = placeDungeonGates(this, {
+        landmarks: rolled,
+        isFree: (cell) => this.isGateFree(cell),
+        isStoodOn: (cell) => rolled.has(cell) || this.getDecorationCells().has(cell),
+      });
+
+      if (gates.size === 0) {
+        this.landmarkCells = rolled;
+      } else {
+        const cells = new Map(rolled);
+
+        for (const cell of gates.keys()) {
+          cells.set(cell, Landmark.DungeonGate);
+        }
+        this.landmarkCells = cells;
+      }
+    }
+    return this.landmarkCells;
+  }
+
+  /**
+   * Whether a dungeon gate may stand on this cell: dry ground clear of
+   * rock, off every rolled landmark's approach and the scenery's, and off
+   * a cliff, the lava, a town, a route and a way up a cliff
+   */
+  private isGateFree(cell: number): boolean {
+    return (
+      !this.getRolledArea().has(cell) &&
+      !this.getDecorationArea().has(cell) &&
+      this.getCellRole(cell) === 'ground' &&
+      this.isClear(cell) &&
+      !this.getFaceCells().has(cell) &&
+      !this.getLavaCells().has(cell) &&
+      !this.isTownCell(cell) &&
+      !this.isRouteCell(cell) &&
+      !this.isBesideSeam(cell)
+    );
+  }
+
+  private rolledCells: Map<number, Landmark> | null = null;
+
+  /**
    * The chunk's 5-8 landmarks (duplicates allowed, the singletons
    * aside), each on its own cell, keyed by row-major cell index.
    * Rolled from the chunk seed alone — no clock or snapshot involved
@@ -687,8 +751,8 @@ export default class Chunk {
    * nothing else is placed there either. Only a genuinely full board
    * takes fewer than the roll asked
    */
-  getLandmarkCells(): Map<number, Landmark> {
-    if (this.landmarkCells == null) {
+  private getRolledLandmarkCells(): Map<number, Landmark> {
+    if (this.rolledCells == null) {
       const draws = this.world.draws(`${this.seed}landmarks`);
       const count =
         MIN_LANDMARKS + Math.floor(draws.random('count') * (MAX_LANDMARKS - MIN_LANDMARKS + 1));
@@ -842,9 +906,17 @@ export default class Chunk {
           taken.add(neighbor);
         }
       }
-      this.landmarkCells = cells;
+      this.rolledCells = cells;
     }
-    return this.landmarkCells;
+    return this.rolledCells;
+  }
+
+  private rolledArea: Set<number> | null = null;
+
+  /** Every cell a rolled or laid landmark occupies or keeps clear, which the scenery fits round */
+  private getRolledArea(): Set<number> {
+    this.rolledArea ??= spread(this.getRolledLandmarkCells().keys());
+    return this.rolledArea;
   }
 
   private landmarkArea: Set<number> | null = null;
@@ -855,7 +927,13 @@ export default class Chunk {
    * may stand here — it is what a player walks through to reach one
    */
   getLandmarkArea(): Set<number> {
-    this.landmarkArea ??= spread(this.getLandmarkCells().keys());
+    if (this.landmarkArea == null) {
+      const cells = this.getLandmarkCells();
+
+      // With no gates the map is the rolled one, whose area is already kept
+      this.landmarkArea =
+        cells === this.getRolledLandmarkCells() ? this.getRolledArea() : spread(cells.keys());
+    }
     return this.landmarkArea;
   }
 

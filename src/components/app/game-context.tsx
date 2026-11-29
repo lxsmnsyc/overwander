@@ -25,6 +25,7 @@ import ItemSprite from '../items/ItemSprite';
 import playEffect, { Effect, playEffectAfter } from './sound';
 import createStoreSignal from './store-signal';
 import { useToast } from '../styled';
+import { settleDungeonBattle } from '../overworld/dungeon/run';
 import { m } from '../../i18n/paraglide/messages.js';
 
 export {
@@ -313,6 +314,8 @@ export default function GameProvider(
     trainerBeaten: () => {
       playEffectAfter(Effect.TrainerBeaten, Effect.BattleWon);
     },
+    // The run is the dungeon layer's, kept outside the board across the fight
+    settleDungeon: settleDungeonBattle,
     paidInPassing: (paid) => {
       if (paid.seat === 'freed') {
         toast.push({

@@ -6,6 +6,7 @@ import {
   BOARD_CENTER,
   BOARD_SPAN,
   type BoardCell,
+  CELL_LIFT,
   type ProjectedPoint,
   TERRACE_LIFT,
   TURN_DEAD_ZONE,
@@ -57,10 +58,18 @@ import drawTileQuad, { grownQuad } from '../../../canvas/overworld/tile-quad';
 import loadTerrainTiles, { type TerrainTiles } from '../../../canvas/overworld/terrain-tiles';
 import createBoardScene, {
   type BoardScene,
+  type SceneGate,
   type SceneSpot,
   hazeAt,
 } from '../../../canvas/three/board-scene';
 import terrainCell from '../../../canvas/overworld/terrain-cell';
+import { type BoardGate, GateState } from '../../../canvas/gate/registry';
+import { GATE_REACH, GATE_SPAN, getBeamPulse } from '../../../canvas/gate/parts';
+import {
+  type GateView,
+  type StampedGate,
+  createGateStamps,
+} from '../../../canvas/overworld/gate-sprite';
 import QuadBatch, { type Painter } from '../../../canvas/gl/quad-batch';
 import Bakery, { type Baked } from '../../../canvas/bakery';
 import {
@@ -112,6 +121,7 @@ import {
   CLOCK_STEP,
   COLORS,
   DRAW_PACE,
+  type DrawnBox,
   GOAL_PULSE,
   HERALD_ALPHA,
   HERALD_ARC_POINTS,
@@ -209,6 +219,9 @@ const SPRITE_LIFT = 0.3;
 
 /** Every cell a press can land on, listed once */
 const PRESSABLE = boardCells();
+
+/** The follower's place among the people drawn as other players, which no real uid takes */
+const FOLLOWER_UID = '\u0000follower';
 
 /** Whether a point falls inside a quad, its corners given in order round it */
 function inQuad(point: { x: number; y: number }, corners: { x: number; y: number }[]): boolean {
@@ -317,6 +330,42 @@ export interface ChunkCanvasProps {
    */
   coats: Map<number, string>;
   /**
+   * Which way somebody standing on a cell faces, as an index of
+   * `SPRITE_DIRECTIONS` in the world, in place of watching the player.
+   * A dungeon's foes face down the corridors they guard
+   */
+  facings?: Map<number, number>;
+  /**
+   * Leave the call-out off the cell under somebody standing there. A
+   * dungeon's foes are all fights, and its floor says so in its own HUD
+   */
+  quietPeople?: boolean;
+  /**
+   * Somebody walking the cell behind the player, in the board's world
+   * cells: a dungeon's trail partner. It is a sprite crossing the board,
+   * eased toward `at` at the player's pace, in the walking frames of its
+   * own `sheet` while it moves and standing still once it stops. Left
+   * out, nothing is drawn
+   */
+  follower?: { at: [number, number]; sheet: string } | null;
+  /**
+   * Leave off the board's own furniture: the compass marks, the ring
+   * round the player's cell, and the haze at the rim. A dungeon floor
+   * is a room rather than a country to look out over
+   */
+  plainBoard?: boolean;
+  /**
+   * How much light reaches everywhere underground, from 0 (the cave's
+   * own black) to 1. A dungeon floor is dim past its lamp, not unseen
+   */
+  caveAmbient?: number;
+  /**
+   * How many cells round the player a screen wider than a phone frames,
+   * in place of the board's own live circle. A dungeon floor frames
+   * itself close; it is this board's own and no other board's
+   */
+  framing?: number;
+  /**
    * What each plant is bearing this window, by cell: a patch's berry
    * or a tree's apricorn. A landmark says the plant is there; this
    * says what is on it, which is what decides the drawing
@@ -346,6 +395,11 @@ export interface ChunkCanvasProps {
    * left out burns red; a Totem site needs no word
    */
   beacons?: Map<number, RaidBeacon>;
+  /**
+   * The dungeon gates standing on the board, by cell: which gate, and in
+   * which state. Drawn only where the board has a scene
+   */
+  gates?: Map<number, BoardGate>;
   /**
    * The chunk's scenery by cell. It is drawn and nothing else: a tree
    * cannot be pressed, and standing on one does nothing
@@ -437,7 +491,7 @@ export interface ChunkCanvasProps {
    * a cell — a reward, a remark — in the page's own coordinates rather
    * than the board's
    */
-  onPlaced?: (spotOf: (cell: number) => CellSpot | null) => void;
+  onPlaced?: (spotOf: (cell: number) => CellSpot | null, placing?: CellPlacing) => void;
 }
 
 /**
@@ -450,6 +504,25 @@ export interface CellSpot {
   x: number;
   y: number;
   scale: number;
+}
+
+/** The board measured once, for a caller asking about many cells in one frame */
+export interface CellPlacer {
+  /** A cell's middle, in client pixels */
+  spotOf: (cell: number) => CellSpot;
+  /**
+   * A cell's ground quad on its own level, clockwise from the far left
+   * corner, in client pixels: flat on the cell however high it stands
+   */
+  quadOf: (cell: number) => CellSpot[];
+  /** How much light reaches a cell this frame, from 0 (unseen) to 1 (daylight) */
+  lightAt: (cell: number) => number;
+}
+
+/** What the board hands up besides `spotOf`, for a layer drawn over it */
+export interface CellPlacing {
+  /** Measure the board once and answer for this frame; null while there is nothing drawn */
+  measure: () => CellPlacer | null;
 }
 
 /**
@@ -480,10 +553,11 @@ const enum Standing {
   Plant = 3,
   Person = 4,
   Spawn = 5,
+  Gate = 6,
 }
 
 /** How many of those there are, which is what spaces the keys out */
-const STANDINGS = 6;
+const STANDINGS = 7;
 
 /** The player's settings the board is drawn by */
 export interface ChunkViewSettings {
@@ -824,6 +898,11 @@ export default function createChunkView(
    * charset yet is the letter in a circle it was before there were any
    */
   const personOn = (index: number): OWCharSprite | null => {
+    // A dungeon gate stands on its cell alone: nobody waits in its doorway
+    if (props.gates?.has(index) === true) {
+      return null;
+    }
+
     const landmark = props.landmarks.get(index);
     let fallback: Npc | null = null;
 
@@ -835,13 +914,7 @@ export default function createChunkView(
       fallback = Npc.NurseJoy;
     } else if (landmark === Landmark.TeamRocket) {
       fallback = Npc.RocketGrunt;
-    } else if (
-      landmark === Landmark.Trainer ||
-      landmark === Landmark.GymLeader ||
-      landmark === Landmark.EliteFour ||
-      landmark === Landmark.Champion ||
-      landmark === Landmark.FrontierBrain
-    ) {
+    } else if (landmark === Landmark.Trainer || landmark === Landmark.GymLeader) {
       // The experts wear their own coats from the snapshot; the plain
       // trainer's sheet only stands in while a coat is missing
       fallback = Npc.Trainer;
@@ -1093,6 +1166,9 @@ export default function createChunkView(
     return sheet?.ready === true ? { sheet, name: picture.name } : null;
   };
 
+  /** No gates, for a board handed none */
+  const noGates = new Map<number, BoardGate>();
+
   /**
    * The picture a landmark is drawn as, once its sheet is in hand.
    *
@@ -1107,7 +1183,12 @@ export default function createChunkView(
       return null;
     }
 
-    const name = landmarkPicture(kind, props.dug.has(index), props.underground);
+    const name = landmarkPicture(
+      kind,
+      props.dug.has(index),
+      props.underground,
+      props.gates?.get(index)?.style ?? null,
+    );
 
     if (name == null) {
       return null;
@@ -1145,6 +1226,17 @@ export default function createChunkView(
   const walkers = new Map<string, { sheet: string; sprite: OWCharSprite; x: number; y: number }>();
   /** The other players as they stand this frame */
   let crowd: StrangerStanding[] = [];
+  /**
+   * The follower's own slide toward `props.follower.at`, the way the
+   * player's is, kept in the crowd's own terms so it is drawn as one of
+   * them: where it was sent last and how long that step was. Null while
+   * nobody follows
+   */
+  let trailing: {
+    sheet: string;
+    slide: StrangerStanding;
+    stepped: [number, number, number];
+  } | null = null;
 
   const playerPerson = (): OWCharSprite | null => {
     const sheet = props.charset ?? PLAYER_SHEET;
@@ -1229,8 +1321,19 @@ export default function createChunkView(
     decorations: Map<number, Decoration>;
     spawns: Map<number, SpawnCoat>;
     phenomena: Map<number, Phenomenon>;
+    gates: Map<number, BoardGate>;
     order: number[];
   } | null = null;
+
+  /**
+   * Whether the last picture had a gate's beam pulsing, and the pulse it
+   * was drawn at. The beam steps on the sprite clock, so the board is
+   * redrawn when the step changes rather than every frame
+   */
+  let gatesPulsing = false;
+  let pulseDrawn = 0;
+  /** The gates' own pictures, for a board with no scene to stand them in */
+  const gateStamps = createGateStamps();
 
   /** How many cells the scene reaches past the board on each side: only the full board reaches further */
   const edgeExtra = (): number => (settings().boardEdge === 'full' ? FULL_BOARD_EXTRA : 0);
@@ -1605,13 +1708,13 @@ export default function createChunkView(
 
     // The pointer reads the board the painter drew, so it names the
     // same screen first
-    setBoardScreen(bounds.width, bounds.height);
+    setBoardScreen(bounds.width, bounds.height, props.framing ?? null);
     // Through the picture rather than the element. They were the same
     // thing while the canvas was the board; now the canvas is the page
     // and the picture is as much of it as the board's proportions
     // allow, so a press has to be put back through the same fitting
     // the painter drew it with
-    const frame = fitPicture(bounds.width, bounds.height);
+    const frame = fitPicture(bounds.width, bounds.height, props.framing ?? null);
 
     if (frame.width === 0 || frame.height === 0) {
       return null;
@@ -1632,9 +1735,9 @@ export default function createChunkView(
 
     const bounds = element.getBoundingClientRect();
 
-    setBoardScreen(bounds.width, bounds.height);
+    setBoardScreen(bounds.width, bounds.height, props.framing ?? null);
 
-    const frame = fitPicture(bounds.width, bounds.height);
+    const frame = fitPicture(bounds.width, bounds.height, props.framing ?? null);
 
     if (frame.width === 0 || frame.height === 0) {
       return null;
@@ -1647,10 +1750,6 @@ export default function createChunkView(
       scale: point.scale,
     };
   };
-
-  // Handed up once, since it reads the canvas and the yaw as it is
-  // called rather than closing over either
-  props.onPlaced?.(spotOf);
 
   const cellAt = (event: { clientX: number; clientY: number }): BoardCell | null => {
     const at = fractionAt(event);
@@ -1798,6 +1897,78 @@ export default function createChunkView(
    * reaches everywhere, and every lamp standing on it
    */
   const lighting: Lighting = { ambient: DAYLIGHT, sources: [] };
+
+  /** Overwritten by every reading of the light for a layer over the board */
+  const overLight: Colour = [1, 1, 1, 1];
+
+  /**
+   * How much light reaches a cell this frame. With no scene the dark
+   * underground is the cave's veil, black past the lamps, whatever
+   * reaches everywhere in a scene
+   */
+  const lightAt = (cell: number): number => {
+    if (!isLit(lighting)) {
+      return 1;
+    }
+
+    const square = shifted(boardCellOf(cell));
+    // The same test the frame uses before it blacks the cave out, so a
+    // mark is never lit where the board under it is dark
+    const painting = staged?.marks ?? layerBatch;
+    const veiled = painting == null && props.underground && props.lit !== true;
+    const reading = litAt(
+      veiled ? { ambient: CAVE_LIGHT, sources: lighting.sources } : lighting,
+      square.x + 0.5,
+      square.y + 0.5,
+    );
+
+    // A scene lights its ground in plain light, which a painter's colours
+    // are not: bent onto the page's curve, as the sprites are, so a mark
+    // is as lit as the ground under it
+    const seen = veiled ? reading : encoded(reading, overLight);
+
+    return Math.max(seen[0], seen[1], seen[2]);
+  };
+
+  /** The board measured once, for a layer over it asking about many cells in a frame */
+  const measure = (): CellPlacer | null => {
+    const bounds = canvas.getBoundingClientRect();
+
+    setBoardScreen(bounds.width, bounds.height, props.framing ?? null);
+
+    const frame = fitPicture(bounds.width, bounds.height, props.framing ?? null);
+
+    if (frame.width === 0 || frame.height === 0) {
+      return null;
+    }
+
+    const toClient = (point: ProjectedPoint): CellSpot => ({
+      x: bounds.left + frame.x + point.x * frame.width,
+      y: bounds.top + frame.y + point.y * frame.height,
+      scale: point.scale,
+    });
+
+    return {
+      spotOf: (cell) => toClient(groundPoint(cell)),
+      quadOf: (cell) => {
+        const square = boardCellOf(cell);
+        // On the cell's own level, the way `groundPoint` stands things on it
+        const lift =
+          boardView().mode === '2d' ? 0 : props.ground.level(square.x, square.y) * TERRACE_LIFT;
+        const corners: CellSpot[] = [];
+
+        for (const corner of projectBoardCellQuad(shifted(square), yaw(), lift)) {
+          corners.push(toClient(corner));
+        }
+        return corners;
+      },
+      lightAt,
+    };
+  };
+
+  // Handed up once, since it reads the canvas and the yaw as it is
+  // called rather than closing over either
+  props.onPlaced?.(spotOf, { measure });
   /**
    * The ambient in hand, and what it is on its way from and to. A
    * sky turning over swaps its light as slowly as it swaps its rain,
@@ -1870,11 +2041,25 @@ export default function createChunkView(
    * as much as to the ground, and a picture lit cell by cell leaves
    * everything that is not a cell standing at noon
    */
+  /** The light a dim cave lets reach everywhere, kept rather than made every frame */
+  const caveDim: Colour = [0, 0, 0, 1];
+
   const ambientLight = (now: number): Colour => {
     let wanted = DAYLIGHT;
 
     if (props.underground) {
-      wanted = props.lit === true ? DAYLIGHT : CAVE_LIGHT;
+      const dim = props.caveAmbient ?? 0;
+
+      if (props.lit === true) {
+        wanted = DAYLIGHT;
+      } else if (dim > 0) {
+        caveDim[0] = dim;
+        caveDim[1] = dim;
+        caveDim[2] = dim;
+        wanted = caveDim;
+      } else {
+        wanted = CAVE_LIGHT;
+      }
     } else if (props.weather === Weather.DarkDay) {
       wanted = DARK_DAY_LIGHT;
     }
@@ -2148,11 +2333,11 @@ export default function createChunkView(
     // single point is put through it: a screen taller than it is
     // wide is drawn flat, and so is any screen when the player asked
     setBoardFlat(settings().flatBoard);
-    setBoardScreen(screen.width, screen.height);
+    setBoardScreen(screen.width, screen.height, props.framing ?? null);
     // Nothing stands above a flat board, so there is nothing for the
     // camera to climb there either
     setBoardStand(boardView().mode === '2d' ? 0 : underfoot.at);
-    placed = fitPicture(screen.width, screen.height);
+    placed = fitPicture(screen.width, screen.height, props.framing ?? null);
     magnify = placed.width / pictureWidth();
 
     /**
@@ -2171,7 +2356,7 @@ export default function createChunkView(
     // it: what is ruled on the ground lands on the ground
     show?.look(yaw(), screen, placed, ratio, camera());
 
-    const hazy = settings().boardEdge === 'haze';
+    const hazy = settings().boardEdge === 'haze' && props.plainBoard !== true;
 
     /**
      * The light this frame is drawn under: what reaches everywhere,
@@ -2364,6 +2549,7 @@ export default function createChunkView(
       level: (x: number, y: number) => ground.level(x, y),
       seam: (x: number, y: number) => ground.seam(x, y),
       bare: (x: number, y: number) => ground.bare?.(x, y) === true,
+      mark: (x: number, y: number) => ground.mark?.(x, y) ?? null,
     };
 
     const laidBack = !flat;
@@ -2545,7 +2731,7 @@ export default function createChunkView(
       const extra = edgeExtra();
       const window = `${props.origin[0]},${props.origin[1]}|${flat ? '2d' : '3d'}|${turns}|${
         props.underground ? 'cave' : 'day'
-      }|${extra}`;
+      }|${extra}|${ground.marks ?? ''}`;
 
       if (built !== window) {
         // Asked in the board's own cells, which is what the look
@@ -2555,7 +2741,7 @@ export default function createChunkView(
           [-extra, -extra],
           turns,
           [props.origin[0] - extra, props.origin[1] - extra],
-          `${flat ? '2d' : '3d'}|${props.underground ? 'cave' : 'day'}`,
+          `${flat ? '2d' : '3d'}|${props.underground ? 'cave' : 'day'}|${ground.marks ?? ''}`,
         );
         built = window;
       }
@@ -2648,7 +2834,7 @@ export default function createChunkView(
      * ruled while the player has grid lines on
      */
     const gridLines = settings().gridLines;
-    const chunkLines = settings().chunkLines;
+    const chunkLines = settings().chunkLines && props.plainBoard !== true;
 
     /**
      * The edges of this cell that are a chunk's edge: its far side
@@ -3046,7 +3232,7 @@ export default function createChunkView(
       // colour of what walking up to them does, which the coat they
       // are drawn in does not tell anybody
       if (drawnAsPerson(index)) {
-        if (landmark != null) {
+        if (landmark != null && props.quietPeople !== true) {
           callOut(outline, landmarkCallOut(landmark));
         }
         continue;
@@ -3356,7 +3542,7 @@ export default function createChunkView(
       }
     }
 
-    const reach = reachOutline();
+    const reach = props.plainBoard === true ? null : reachOutline();
 
     if (reach != null) {
       marks?.depth(floorOf(midCell, liftOf(midCell), RING_SPREAD));
@@ -3454,7 +3640,7 @@ export default function createChunkView(
      * be in front of them, and only what covers a real part of them
      * is in the way — a sprite clipping their elbow is not
      */
-    const veil = (index: number, kind: Standing, quad: SpriteQuad | null): number => {
+    const veil = (index: number, kind: Standing, quad: DrawnBox | null): number => {
       const key = index * STANDINGS + kind;
       const held = veils.get(key) ?? 1;
       const hiding =
@@ -3578,6 +3764,7 @@ export default function createChunkView(
 
     const crowded = [...crowdOn.keys()].sort((a, b) => a - b).join(',');
     const roamed = [...roamers.keys()].sort((a, b) => a - b).join(',');
+    const gates = props.gates ?? noGates;
 
     /**
      * Everything with something standing on it, from the back of the
@@ -3594,7 +3781,8 @@ export default function createChunkView(
       standOrder.landmarks !== props.landmarks ||
       standOrder.decorations !== props.decorations ||
       standOrder.spawns !== props.spawns ||
-      standOrder.phenomena !== props.phenomena
+      standOrder.phenomena !== props.phenomena ||
+      standOrder.gates !== gates
     ) {
       const blocked: number[] = [];
 
@@ -3620,6 +3808,7 @@ export default function createChunkView(
         ...roamers.keys(),
         ...props.phenomena.keys(),
         ...crowdOn.keys(),
+        ...gates.keys(),
       ]) {
         if (reachOf(boardCellOf(index)) <= VIEW_RADIUS) {
           occupied.push(index);
@@ -3636,6 +3825,7 @@ export default function createChunkView(
         decorations: props.decorations,
         spawns: props.spawns,
         phenomena: props.phenomena,
+        gates,
         order: depthOrder(occupied, yaw()),
       };
     }
@@ -3657,10 +3847,36 @@ export default function createChunkView(
       });
     };
 
+    /** How solid each gate is drawn this frame, by cell */
+    const gateFades = new Map<number, number>();
+    /** The gates drawn on the canvas this frame, with no scene to stand them in */
+    const stampedGates: StampedGate[] = [];
+
     for (const index of standOrder.order) {
       const cell = boardCellOf(index);
       const middle = at(groundPoint(index));
       const drawnAt = shifted(cell);
+
+      // A gate is drawn by the scene, but it gives way to the player like
+      // anything else standing in front of them: its box is as wide as its
+      // emblem whichever way the camera is turned, from its foot to the
+      // emblem's top
+      if (gates.has(index)) {
+        const lift = flat ? 0 : props.ground.level(cell.x, cell.y) * TERRACE_LIFT;
+        const top = at(projectBoardCell(drawnAt, yaw(), lift + GATE_REACH * CELL_LIFT));
+        const width = CELL * middle.scale * magnify * Math.max(1, GATE_SPAN);
+        const upper = Math.min(top.y, middle.y - width / 2);
+
+        gateFades.set(
+          index,
+          veil(index, Standing.Gate, {
+            left: middle.x - width / 2,
+            top: upper,
+            width,
+            height: middle.y + width / 4 - upper,
+          }),
+        );
+      }
 
       // What stands in the haze fades in the same steps as the ground under it
       marks?.carry(0, 0, hazy ? 1 - hazeAt(reachOf(drawnAt)) : 1);
@@ -3735,6 +3951,31 @@ export default function createChunkView(
             standShadow(quad, middle);
           },
         );
+
+        // With no scene, the gate is drawn here, in its place in the order
+        const gate = show == null ? gates.get(index) : undefined;
+
+        if (gate != null) {
+          const lift = flat ? 0 : props.ground.level(cell.x, cell.y) * TERRACE_LIFT;
+          const view: GateView = {
+            project: (x, z, y) =>
+              at(
+                projectBoardCell(
+                  { x: drawnAt.x + x, y: drawnAt.y + z },
+                  yaw(),
+                  lift + y * CELL_LIFT,
+                ),
+              ),
+            cell: CELL * middle.scale * magnify,
+            yaw: yaw(),
+            flat,
+            clock,
+          };
+
+          stampedGates.push(
+            gateStamps.stamp(context, batch, index, gate, view, gateFades.get(index) ?? 1, ratio),
+          );
+        }
       }
 
       // A bush is drawn before whatever is standing beside it: it is
@@ -3785,14 +4026,15 @@ export default function createChunkView(
         person.facing =
           SPRITE_DIRECTIONS[
             facingFrom(
-              SPRITE_DIRECTIONS.indexOf(
-                facingToward(
-                  index % BOARD_CELLS,
-                  Math.floor(index / BOARD_CELLS),
-                  BOARD_CENTER,
-                  BOARD_CENTER,
+              props.facings?.get(index) ??
+                SPRITE_DIRECTIONS.indexOf(
+                  facingToward(
+                    index % BOARD_CELLS,
+                    Math.floor(index / BOARD_CELLS),
+                    BOARD_CENTER,
+                    BOARD_CENTER,
+                  ),
                 ),
-              ),
               yaw(),
             )
           ];
@@ -4061,6 +4303,46 @@ export default function createChunkView(
 
     pickable = picks;
 
+    // The dungeon gates, stood where the ground is drawn and at its height
+    if (show != null) {
+      const standing: SceneGate[] = [];
+      // An open emblem is lifted over the night as a raid site's light is, as the canvas board does
+      const gateLift = props.underground
+        ? 0
+        : Math.min(1, getAmbient(worldTime(), props.latitude).depth * BEACON_NIGHT_LIFT);
+
+      for (const [index, gate] of gates) {
+        // Only the gates the stand pass reached, as for everything else standing
+        if (!gateFades.has(index)) {
+          continue;
+        }
+        const square = boardCellOf(index);
+        const spot = shifted(square);
+
+        standing.push({
+          spot: { x: spot.x, z: spot.y, y: liftOf(square) * BOARD_SPAN },
+          style: gate.style,
+          state: gate.state,
+          alpha: gateFades.get(index) ?? 1,
+          lift: gateLift,
+        });
+      }
+      gatesPulsing = show.gates(standing, clock);
+      pulseDrawn = getBeamPulse(clock);
+    }
+    // Without one they were stamped in the stand pass, and a drawn open one's beam pulses all the same
+    if (show == null) {
+      const stood = new Set<number>();
+
+      gatesPulsing = false;
+      for (const { index, gate } of stampedGates) {
+        stood.add(index);
+        gatesPulsing ||= gate.state === GateState.Open;
+      }
+      gateStamps.forget(stood);
+      pulseDrawn = getBeamPulse(clock);
+    }
+
     if (announced) {
       props.onShiny?.();
     }
@@ -4166,6 +4448,35 @@ export default function createChunkView(
           'smooth',
         );
       }
+
+      // So is an open gate's emblem, as the scene leaves it out of the night
+      for (const { gate, emblem, medallion, alpha } of stampedGates) {
+        if (gate.state !== GateState.Open) {
+          continue;
+        }
+        // Lifted only as far as the gate is solid, so one giving way to the player stays faded
+        const lift = Math.min(1, night * BEACON_NIGHT_LIFT) * alpha;
+
+        if (batch == null) {
+          context.save();
+          context.globalAlpha = lift;
+          context.imageSmoothingEnabled = false;
+          context.drawImage(medallion, emblem.left, emblem.top, emblem.width, emblem.height);
+          context.restore();
+          continue;
+        }
+        batch.quad(
+          medallion,
+          { x: 0, y: 0, width: medallion.width, height: medallion.height },
+          [
+            { x: emblem.left, y: emblem.top },
+            { x: emblem.left + emblem.width, y: emblem.top },
+            { x: emblem.left + emblem.width, y: emblem.top + emblem.height },
+            { x: emblem.left, y: emblem.top + emblem.height },
+          ],
+          lift,
+        );
+      }
     }
 
     /**
@@ -4183,7 +4494,7 @@ export default function createChunkView(
      */
     const hub = at(projectAir({ u: 0.5, v: 0.5 }, boardStand(), yaw()));
 
-    for (const mark of compassMarks(yaw())) {
+    for (const mark of props.plainBoard === true ? [] : compassMarks(yaw())) {
       const spot = at(mark);
       // Which way is out, measured on the screen rather than on the
       // ground: the picture is taller than it is wide in the
@@ -4279,6 +4590,10 @@ export default function createChunkView(
         dirty = true;
       }
     }
+    // A gate's beam on its next step
+    if (gatesPulsing && getBeamPulse(clock) !== pulseDrawn) {
+      dirty = true;
+    }
 
     // And the climb, at the same pace: a step onto a terrace is one
     // step, so the ground it stands on is reached in one step's time
@@ -4340,6 +4655,68 @@ export default function createChunkView(
 
     // The other players, each walked by how far they moved this frame
     crowd = props.strangers?.standing({ x: props.at[0], y: props.at[1] }) ?? [];
+
+    const following = props.follower ?? null;
+
+    if (following == null) {
+      trailing = null;
+    } else {
+      const [wantX, wantY] = following.at;
+
+      if (trailing?.sheet !== following.sheet) {
+        trailing = {
+          sheet: following.sheet,
+          slide: {
+            uid: FOLLOWER_UID,
+            charset: following.sheet,
+            x: wantX,
+            y: wantY,
+            facing: [props.facing[0], props.facing[1]],
+            moving: false,
+          },
+          stepped: [wantX, wantY, 1],
+        };
+        dirty = true;
+      }
+
+      const trail = trailing.slide;
+
+      if (wantX !== trailing.stepped[0] || wantY !== trailing.stepped[1]) {
+        trailing.stepped[2] = Math.min(
+          Math.hypot(wantX - trailing.stepped[0], wantY - trailing.stepped[1]),
+          Math.SQRT2,
+        );
+        trailing.stepped[0] = wantX;
+        trailing.stepped[1] = wantY;
+      }
+
+      const gapX = wantX - trail.x;
+      const gapY = wantY - trail.y;
+      const gap = Math.hypot(gapX, gapY);
+
+      if (gap > SNAP_STEPS * trailing.stepped[2]) {
+        // A new floor: they start behind the player again rather than crossing the board
+        trail.x = wantX;
+        trail.y = wantY;
+        trail.moving = false;
+        dirty = true;
+      } else if (gap > 0) {
+        const gain = slideGain(gap, elapsed, trailing.stepped[2]);
+
+        trail.facing[0] = gapX;
+        trail.facing[1] = gapY;
+        trail.x += (gapX / gap) * gain;
+        trail.y += (gapY / gap) * gain;
+        trail.moving = true;
+        dirty = true;
+      } else {
+        // The tick a slide ends is drawn too, or the follower holds a stride
+        dirty = dirty || trail.moving;
+        trail.moving = false;
+      }
+      // The strangers' list is built fresh each frame, so the follower joins it in place
+      crowd.push(trail);
+    }
 
     const present = new Set<string>();
 

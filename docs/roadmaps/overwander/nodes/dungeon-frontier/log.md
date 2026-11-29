@@ -1,0 +1,15 @@
+# Log: dungeon-frontier
+
+- Read the brief, the worker rules, dungeons.md (kinds, Prizes, Gold), contracts dungeon-run v12 and dungeon-floor v4, and the outcomes of dungeon-elite-four, dungeon-summit and dungeon-endless-stair.
+- `DUNGEON_PURSES[Frontier]` already paid guards 25k to 60k and the Brain `FRONTIER_GOLD`, with no room purse. `stageDungeonFoe` already staged every Frontier foe at level 100 with `FRONTIER_OUTFIT`. No level scaling, so no `levels` hook.
+- `spec.rules` was one constant per kind. The rule is per Brain, so it became a function of the run (change request v12 to v13).
+- The Brain's gold party needs the account: the roster may now resolve a promise, and the Frontier roster reads the silver symbol over `getSql`.
+- Floors: one Factory trainer on the stairs of floors 0 to 5, the Brain alone on floor 6, no room trainers. The Gold table's rooms pay nothing, and the Stair's ladder shows the same shape.
+- The Brain's cell roll moved out of `ChunkSnapshot.getFrontierBrain` into `rollCellBrain` (same seed string), so `findKeyBrain` reads it without a snapshot. A module of its own (`brains.ts`) for the reason `towers.ts` is one.
+- House rules in the run: moved the Pike curtain, Arcade panel, Pyramid bare hands and Dome/Hall counter parties from `startStopBattle` into `startDungeonFight`, keyed by the fight's pay key. `houseParty` moved to `src/overworld/stop/house.ts` as `applyHouseRule`.
+- Retired the single fight: `FrontierBrain` left `STOP_LANDMARKS`, `FIGHT_LANDMARKS`, the board's and the teaser's glow, the standings' stop cells, the chunk-view person fallback and the snapshot's coats. Gone: `getFrontierStop`, `rentedParty`, `signatureParty`, `frontierGate`, the Frontier branch of `challengerOf`, `tookTheHouse`, the house branch of `awardFor`, `stopPartyLevels`/`stopOutfit`/`stopGoldBand`'s Frontier branches, the `'locked'` stop entry, and StopDialog's rental crate and `bring`/`rule`/`rented`/`unseen` fields. Messages `interact_gate_frontier`, `challenger_frontier_greeting`, `challenger_frontier_wins`, `stop_unseen` and `stop_rent` dropped from en, ja and es.
+- The rental table moved to the dungeon's engage form; the store computes it (`findFightRental`) and sends the picks.
+- Probe: 40 houses near the origin hold every rule, so the db test takes one house per rule from them.
+- First check-touched: typecheck 0, related tests 96 files and 973 tests exit 0, db tests 9 files and 115 tests exit 0, oxlint 2 errors in the new tests (unsafe assertions). Fixed; `--no-tests --no-db` run: typecheck 0, oxlint 0.
+- `generation-fingerprint.test.ts`, `entrances.test.ts`, `tera-sites.test.ts`, `experts.test.ts` and `test/game/overworld` pass untouched (7 files, 91 tests).
+- Review round 1: the Brain's greeting shows at the entrance (`brain_says`, three locales); `interact_not_taking` dropped; db cases for the Pike's curtain (same status after a lost run and a reopen) and the Arcade's panel (weather on the row, both sides); raid-stops.md lists the three stop landmarks; oxfmt on flows.ts and board.tsx; npc-league.md paragraphs rewrapped to 80; `houses.ts` flattened with a helper and an early continue.

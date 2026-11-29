@@ -11,8 +11,10 @@ it cannot be given items, levelled, evolved, entered into a raid or groomed.
 Eggs come from **nests** in the world and from the **breeder**, one of the
 travelling specialists. A **Hidden Grotto** holds one about one time in 64, laid
 the way a nest's is, and the quest **Nest for a Nibble** pays a Chansey egg for
-three Oran Berries. A grotto's egg and the quest's are nest eggs in every way
-described below.
+three Oran Berries. Riley, the partner on the Companion Trail's island gates,
+gives a Riolu egg the first time a player clears one of his trails, once per
+account. A grotto's egg, the quest's and Riley's are nest eggs in every way
+described below, laid from the chunk the trail's gate stands in.
 
 ## Nests
 

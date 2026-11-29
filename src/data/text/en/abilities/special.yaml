@@ -1,5 +1,5 @@
 # The special abilities: marks of what a pokemon is (a raid boss, a
-# shadow, a Totem and its ally, an Alpha, a Noble, a purified shadow)
+# shadow, a Totem and its ally, an Alpha, a Noble, a lair's Guardian, a purified shadow)
 # rather than abilities of any generation. None of them is rolled or
 # granted at birth.
 
@@ -21,6 +21,9 @@ Alpha:
 Noble:
   name: Noble
   description: Cannot faint. Its HP is its Frenzy, and once that is drained it is calmed and leaves. At 3/4, 1/2 and 1/4 it staggers for 4 seconds, unable to act and taking 1.5x from attacks, and every 10 seconds in between it bursts on every foe after a 1.8 second windup.
+Guardian:
+  name: Guardian
+  description: '{health}x its own HP, and no single hit takes more than {hit}% of its HP. It cannot be forced out, trapped or sent a Perish Song, nothing moves its ability or stages about, and it sheds its status and stat drops at {phase_1} and {phase_2} HP. Nothing else can make it faint while it has HP left.'
 Purified:
   name: Purified
   description: The mark of a shadow put right, worth nothing in a fight. As a buddy, 1.5x the catch chance on a wild shadow.

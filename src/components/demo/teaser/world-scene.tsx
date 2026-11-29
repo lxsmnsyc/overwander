@@ -33,13 +33,6 @@ import { findPathNear } from '../../../overworld/path';
 import Strangers, { type Facing } from '../../../overworld/strangers';
 import settings from '../../app/settings';
 
-const EXPERT_LANDMARKS = new Set<Landmark>([
-  Landmark.GymLeader,
-  Landmark.EliteFour,
-  Landmark.Champion,
-  Landmark.FrontierBrain,
-]);
-
 /** How many other trainers wander the board, and how often each picks somewhere new */
 const STRANGER_COUNT = 3;
 const STRANGER_REPLAN = 5000;
@@ -121,13 +114,8 @@ export default function WorldScene(props: WorldSceneProps): JSX.Element {
 
       if (landmark === Landmark.Trainer || landmark === Landmark.TeamRocket) {
         fight = snapshot.getTrainerStops().has(cell) || snapshot.getRocketStops().has(cell);
-      } else if (EXPERT_LANDMARKS.has(landmark)) {
-        fight =
-          landmark === Landmark.FrontierBrain
-            ? snapshot.getFrontierBrain(cell) != null
-            : snapshot.getGymStops().has(cell) ||
-              snapshot.getEliteStops().has(cell) ||
-              snapshot.getChampionStops().has(cell);
+      } else if (landmark === Landmark.GymLeader) {
+        fight = snapshot.getGymStops().has(cell);
       } else if (landmark === Landmark.WanderingNpc) {
         const standing = snapshot.getStandingNpc(cell);
 

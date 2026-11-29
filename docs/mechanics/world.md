@@ -66,16 +66,17 @@ and lairs.
 | In a town                                        | Out in the country                     |
 | ------------------------------------------------ | -------------------------------------- |
 | Market, Auction Board, Gym Seat, Wandering NPC    | Item Cache, Berry Patch, Apricorn Tree  |
-| Gym Leader, Elite Four, Champion                  | Nest, Trainer, Team Rocket              |
+| Gym Leader, Elite Four (the League gate)          | Nest, Trainer, Team Rocket              |
 | Pokémon Center, Portal                            | Legendary and Shadow Raid lairs         |
 
 The portal stands dead centre, on the plaza. That keeps the portal network
 evenly spread, and a player arriving by portal can see down every street at
 once. Around it a town holds **nine to fourteen** lots. Every town holds the whole
 ladder: a **Pokémon Center** so a party can be healed, a **gym seat** and an
-**auction board**, and a **gym leader**, an **Elite Four member** and a
-**champion**, so a badge run is a walk from one town to the next rather than a
-search for the town that has a fight in it. What differs is the second gym:
+**auction board**, a **gym leader**, and the **League gate**, the door of the
+region's League tower, where the Elite Four and the Champion are fought. A badge
+run is a walk from one town to the next rather than a search for the town that
+has a fight in it. What differs is the second gym:
 about a third of towns stand a second leader, which is two badges in one walk.
 The remaining lots are trade.
 
@@ -197,9 +198,8 @@ marked below.
 | **Trainer**         | A duelling trainer: an Ace, or an expert in one type            |
 | **Gym Seat**        | A team another player left standing, to be fought. One to a chunk |
 | **Gym Leader**      | One of the twenty-five, with a badge on the line. One to a chunk |
-| **Elite Four**      | One of the twelve, for a challenger holding their league's badges |
-| **Champion**        | Blue, Lance, Wallace or Cynthia, for whoever has beaten their league's Elite Four. They field the team they are known for, and one window in sixty-four a legend has the seat instead. One to a chunk |
-| **Frontier Brain**  | The house champion of a Battle Frontier facility, for whoever holds that region's crown. Three a side, under the house's own rule |
+| **Elite Four**      | The League gate: the door of the region's League tower, for a challenger holding that league's badges. Eight floors, the Elite Four and the Champion at the top. One to a town |
+| **Frontier Brain**  | The door of a Battle Frontier house, for whoever holds that region's crown: seven floors, every fight three a side under the house's own rule, and the Brain at the top |
 | **Portal**          | A way through to another town's portal, for the price of a Portal Key. One to a town, and none in the country |
 | **Pokémon Center**  | Nurse Joy behind her counter. One to a town, and none in the country |
 

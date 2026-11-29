@@ -504,8 +504,30 @@ async function pictureOf(source: string): Promise<HTMLImageElement> {
   return image;
 }
 
+/**
+ * The pack being read, or read: one read for every board that asks,
+ * so a board mounted again is not a second download and decode. A read
+ * that fails is forgotten, so the next board asks again
+ */
+let reading: Promise<TerrainTiles> | null = null;
+
 /** Load the pack, once, and read it into memory for the board. */
 export default async function loadTerrainTiles(): Promise<TerrainTiles> {
+  if (reading == null) {
+    const read = readTerrainTiles();
+
+    reading = read;
+    read.catch(() => {
+      if (reading === read) {
+        reading = null;
+      }
+    });
+  }
+  return reading;
+}
+
+/** Download the pack and read it into memory */
+async function readTerrainTiles(): Promise<TerrainTiles> {
   const stamp = await sheetStamp(TERRAIN_SHEET);
   const [image, response] = await Promise.all([
     pictureOf(stampedFile(SHEET, stamp)),

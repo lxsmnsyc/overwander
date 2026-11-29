@@ -1,0 +1,110 @@
+# Lo que dicen las plantas de las mazmorras: la línea sobre el tablero y
+# los diálogos de entrada, desafío, escaleras, resultado y salida. Las
+# marcas `{nombre}` las rellena el tablero
+
+kind_hideout: Guarida
+kind_lair: Madriguera
+kind_league: Torre de la Liga
+kind_frontier: Frente Batalla
+kind_stair: Escalera Infinita
+kind_trail: Sendero del Compañero
+kind_summit: Cumbre
+
+hud_floor: 'Planta {floor}'
+hud_foes: 'Rivales restantes: {count}'
+hud_clear: 'Planta despejada'
+hud_party: Equipo bloqueado
+hud_level: 'Nv{level}'
+hud_out: debilitado
+hud_leave: Salir
+hud_waiting: Esperando al servidor
+
+entry_open: 'Un intento nuevo. Lleva hasta {max} Pokémon: se quedan en el intento hasta que acabe y solo tus propias medicinas los curan.'
+entry_resume: 'Tu intento sigue abierto en la planta {floor}.'
+entry_cleared: 'Superada en este turno. La puerta vuelve a abrirse {when}.'
+entry_locked: 'Uno de esos Pokémon está en un combate, en una sala de incursión o en otro intento. Elige de nuevo.'
+entry_busy: 'Ya hay un intento abierto en esta puerta. Prueba de nuevo en un momento.'
+entry_barred: 'Esta puerta sigue cerrada para ti por ahora. Vuelve cuando te hayas ganado la entrada.'
+entry_barred_summit: 'Solo un Campeón puede subir.'
+entry_barred_stair: 'Solo puede subir quien haya vencido a una leyenda.'
+entry_barred_frontier: 'Solo puede retar a esta casa quien tenga el título de {title}.'
+entry_choose: Elegir equipo
+entry_landing: Empezar en el rellano
+entry_from_start: Empezar desde la planta 1
+entry_go_in: Volver a entrar
+fame_title: Salón de la Fama
+fame_empty: 'Nadie ha superado esta torre en este turno todavía.'
+summit_seat: '{name} espera en la cima en este turno.'
+lair_legend: '{name} espera al final de la guarida en este turno. No puede huir, y vencerlo da derecho a capturarlo.'
+hideout_boss: '{name} espera en el fondo del escondite. Vencerlo da su marca la primera vez.'
+stair_rules: 'Sin cima y sin turno: sube tan alto como puedas. Tu equipo se cura por completo tras cada 8.ª planta.'
+frontier_house: '{house}: {name} espera en lo alto de siete plantas.'
+frontier_rented: 'La casa te presta tres para cada combate. Tu propio equipo espera en la puerta.'
+brain_says: '{name}: «{line}»'
+stair_own: 'Tu récord: planta {floor}, puesto {rank}.'
+stair_own_none: 'Aún no tienes récord. Sube más allá de la planta 1 para entrar en la clasificación.'
+stair_board_title: Clasificación
+stair_board_empty: 'Nadie ha subido la Escalera todavía.'
+stair_board_floor: 'Planta {floor}'
+stair_heal: 'Una luz llena el rellano. Todo tu equipo se ha curado.'
+stair_milestone: 'Planta {floor} por primera vez: {item} y {gold} de dinero.'
+partner_says: '{name}: «{line}»'
+partner_cheryl: Cheryl
+partner_cheryl_greet: 'Este sendero entre los árboles está lleno de entrenadores. ¿Lo recorremos juntos? Mi Chansey cuidará de tu equipo, y al final tengo algo para ti.'
+partner_cheryl_again: '¿Otra vez por el sendero del bosque? Me alegro. Chansey y yo volveremos a acompañarte.'
+partner_cheryl_heal: 'Chansey, ¿les ayudas? Listo, como nuevos.'
+partner_mira: Mira
+partner_mira_greet: 'Mira se pierde en las cuevas. ¿Vienes con Mira? Kadabra curará a tu equipo por el camino, y al final Mira tiene un regalo.'
+partner_mira_again: '¡Has vuelto! Mira ya se sabe un poco mejor el camino. Vamos juntos.'
+partner_mira_heal: '¡Kadabra, cura a todos! ¡Mira lo ha conseguido!'
+partner_riley: Riley
+partner_riley_greet: 'Hay entrenadores en este sendero de la isla. Lucario y yo lucharemos a tu lado, curaremos a tu equipo por el camino y al final te daré algo valioso.'
+partner_riley_again: 'Me alegra verte de nuevo. Lucario te recuerda. ¿Recorremos la isla otra vez?'
+partner_riley_heal: 'Deja que cure a tu equipo. Lucario, échame una mano.'
+partner_buck: Buck
+partner_buck_greet: '¿Monte arriba? ¡Cuenta conmigo! Claydol y yo curaremos a tu equipo por el camino, y en la cima te espera un regalo que quema.'
+partner_buck_again: '¡Tú otra vez! ¿Monte arriba una vez más? ¡Claydol está listo!'
+partner_buck_heal: '¡Quieto, que te curo! ¡Como nuevo!'
+partner_marley: Marley
+partner_marley_greet: '... Esta ruta es dura. Voy contigo. Arcanine ayudará a tu equipo. ... Al final hay algo para ti.'
+partner_marley_again: '... Has vuelto. ... Bien. Arcanine te echaba de menos.'
+partner_marley_heal: '... Arcanine. Ayúdales. ... Ya está.'
+
+foe_room: Un entrenador
+foe_guard: El guardián de la escalera
+foe_boss: El jefe
+foe_horde: Una horda salvaje
+engage_spotted: 'Te han visto. El combate empieza si lo aceptas.'
+engage_faced: 'Está listo para combatir.'
+engage_fight: Combatir
+engage_rent: 'Elige {size} para alquilar'
+
+stairs_title: Escaleras
+stairs_guarded: 'El guardián te cierra el paso a la escalera. Derrótalo primero.'
+stairs_ok: Volver a la planta
+
+stash_taken: 'Este escondite ya se vació en este turno.'
+blocked_cut: 'Un árbol bloquea el paso. Un Pokémon que pueda aprender Corte podría despejarlo.'
+blocked_smash: 'Una roca bloquea el paso. Un Pokémon que pueda aprender Golpe Roca podría romperla.'
+blocked_surf: 'El agua bloquea el paso. Un Pokémon que pueda aprender Surf podría cruzarla.'
+blocked_lock: 'La puerta está cerrada con llave. La llave está en algún lugar de esta planta.'
+key_taken: 'Encontraste una llave.'
+refused: 'El servidor no ha permitido ese movimiento.'
+fell_down: '¡El suelo cedió! Caíste a la planta {floor}.'
+fell_restart: '¡El suelo cedió! Estás de vuelta en la entrada.'
+
+result_cleared: Superada
+result_failed: Intento fallido
+result_left: Has salido
+result_floor: 'Llegaste a la planta {floor}.'
+result_gold: 'Dinero ganado: {gold}'
+result_gift_item: '{name} te ha dado: {item}.'
+result_gift_egg: '{name} te ha dado un huevo de {species}. Te espera en la guardería.'
+result_catch: '{species} te espera para ser capturado.'
+result_found: 'Encontrado por el camino:'
+result_nothing: 'No encontraste nada por el camino.'
+result_done: Volver al mundo
+
+leave_title: ¿Salir del intento?
+leave_prompt: 'Tu equipo queda libre y la puerta sigue abierta en este turno. Un intento nuevo empieza otra vez en la puerta.'
+leave_confirm: Salir del intento

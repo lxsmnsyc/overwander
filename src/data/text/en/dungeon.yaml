@@ -1,0 +1,110 @@
+# What the dungeon floors say: the heads-up line over the board, and the
+# entry, challenge, stairs, result and leave dialogs. `{name}` marks are
+# filled in by the board
+
+kind_hideout: Hideout
+kind_lair: Lair
+kind_league: League Tower
+kind_frontier: Battle Frontier
+kind_stair: Endless Stair
+kind_trail: Companion Trail
+kind_summit: Summit
+
+hud_floor: 'Floor {floor}'
+hud_foes: 'Foes left: {count}'
+hud_clear: 'Floor clear'
+hud_party: Locked party
+hud_level: 'Lv{level}'
+hud_out: out
+hud_leave: Leave
+hud_waiting: Waiting for the server
+
+entry_open: 'A fresh run. Bring up to {max} pokemon: they stay with the run until it ends, and only your own medicine heals them.'
+entry_resume: 'Your run is still open on floor {floor}.'
+entry_cleared: 'Cleared this window. The gate opens again {when}.'
+entry_locked: 'One of those pokemon is in a battle, a raid lobby or another run. Choose again.'
+entry_busy: 'A run is already open at this gate. Try again in a moment.'
+entry_barred: 'This gate stays shut to you for now. Come back once you have earned your way in.'
+entry_barred_summit: 'Only a Champion may climb.'
+entry_barred_stair: 'Only a trainer who has beaten a legend may climb.'
+entry_barred_frontier: 'Only a trainer who holds the {title} title may challenge this house.'
+entry_choose: Choose a party
+entry_landing: Start at the landing
+entry_from_start: Start from floor 1
+entry_go_in: Go back in
+fame_title: Hall of Fame
+fame_empty: 'Nobody has cleared this tower yet this window.'
+summit_seat: '{name} waits at the top this window.'
+lair_legend: '{name} waits at the end of the lair this window. It cannot flee, and beating it earns a catch.'
+hideout_boss: '{name} waits at the bottom of the hideout. Beating them earns their mark the first time.'
+stair_rules: 'No top and no window: climb as high as you can. Your party is healed in full after every 8th floor.'
+frontier_house: '{name} keeps the {house} at the top of seven floors.'
+frontier_rented: 'The house lends you three for every fight. Your own party waits at the door.'
+brain_says: '{name}: {line}'
+stair_own: 'Your best: floor {floor}, rank {rank}.'
+stair_own_none: 'You have no best floor yet. Climb past floor 1 to join the board.'
+stair_board_title: Leaderboard
+stair_board_empty: 'Nobody has climbed the Stair yet.'
+stair_board_floor: 'Floor {floor}'
+stair_heal: 'A light fills the landing. Your whole party is healed.'
+stair_milestone: 'Floor {floor} for the first time: a {item} and {gold} gold.'
+partner_says: '{name}: {line}'
+partner_cheryl: Cheryl
+partner_cheryl_greet: 'This trail through the trees is full of trainers. Shall we walk it together? My Chansey will look after your team, and I have something for you at the end.'
+partner_cheryl_again: "Back on the forest trail? I'm glad. Chansey and I will walk it with you again."
+partner_cheryl_heal: 'Chansey, could you help them? There, all better.'
+partner_mira: Mira
+partner_mira_greet: 'Mira gets lost in caves. Will you walk with Mira? Kadabra can heal your team on the way, and Mira has a present at the end.'
+partner_mira_again: "You came back! Mira knows the way a little better now. Let's go together."
+partner_mira_heal: 'Kadabra, heal everyone! Mira did it!'
+partner_riley: Riley
+partner_riley_greet: 'Trainers keep this island trail. Lucario and I will fight beside you, mend your team as we go, and hand you something precious at the end.'
+partner_riley_again: 'Good to see you again. Lucario remembers you. Shall we walk the island once more?'
+partner_riley_heal: 'Let me mend your team. Lucario, lend a hand.'
+partner_buck: Buck
+partner_buck_greet: "Up the mountain, eh? Count me in! Claydol and I will patch your team up on the way, and there's a hot gift waiting at the top."
+partner_buck_again: "You again! Up the mountain one more time? Claydol's ready!"
+partner_buck_heal: "Hold still, I'll patch you up! Good as new!"
+partner_marley: Marley
+partner_marley_greet: '... This route is rough. I will come. Arcanine will help your team. ... There is something for you at the end.'
+partner_marley_again: '... You came back. ... Good. Arcanine missed you.'
+partner_marley_heal: '... Arcanine. Help them. ... There.'
+
+foe_room: A trainer
+foe_guard: The stairs guard
+foe_boss: The boss
+foe_horde: A wild horde
+engage_spotted: 'You were spotted. The fight starts if you take it.'
+engage_faced: 'They are ready for a fight.'
+engage_fight: Fight
+engage_rent: 'Choose {size} to rent'
+
+stairs_title: Stairs
+stairs_guarded: 'The guard stands between you and the stairs. Beat them first.'
+stairs_ok: Back to the floor
+
+stash_taken: 'This stash is already empty this window.'
+blocked_cut: 'A tree blocks the way. A pokemon that can learn Cut could clear it.'
+blocked_smash: 'Rock blocks the way. A pokemon that can learn Rock Smash could break it.'
+blocked_surf: 'Water blocks the way. A pokemon that can learn Surf could cross it.'
+blocked_lock: 'The door is locked. The key is somewhere on this floor.'
+key_taken: 'You found a key.'
+refused: 'The server would not allow that move.'
+fell_down: 'The floor gave way! You fell to floor {floor}.'
+fell_restart: 'The floor gave way! You are back at the entrance.'
+
+result_cleared: Cleared
+result_failed: Run over
+result_left: Left the run
+result_floor: 'Reached floor {floor}.'
+result_gold: 'Gold won: {gold}'
+result_gift_item: '{name} gave you a {item}.'
+result_gift_egg: '{name} gave you a {species} egg. It is waiting in the nursery.'
+result_catch: '{species} is waiting to be caught.'
+result_found: 'Found on the way:'
+result_nothing: 'Nothing found on the way.'
+result_done: Back to the world
+
+leave_title: Leave the run?
+leave_prompt: 'Your party is freed and the gate stays open this window. A new run starts again at the gate.'
+leave_confirm: Leave the run

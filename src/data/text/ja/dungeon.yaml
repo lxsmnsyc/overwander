@@ -1,0 +1,108 @@
+# ダンジョンの フロアで ひょうじする ことば。 {name} の ぶぶんは ボードが いれる
+
+kind_hideout: アジト
+kind_lair: すみか
+kind_league: リーグタワー
+kind_frontier: バトルフロンティア
+kind_stair: はてしない かいだん
+kind_trail: なかまの こみち
+kind_summit: いただき
+
+hud_floor: '{floor}かい'
+hud_foes: 'のこりの あいて: {count}'
+hud_clear: 'フロア クリア'
+hud_party: つれている ポケモン
+hud_level: 'Lv{level}'
+hud_out: ひんし
+hud_leave: でる
+hud_waiting: サーバーの へんじを まっている
+
+entry_open: 'あたらしい ちょうせん。 ポケモンを {max}ひきまで つれていける。 おわるまで ほかでは つかえず、 かいふくは じぶんの どうぐだけ。'
+entry_resume: 'まだ {floor}かいで ちょうせんの とちゅうだ。'
+entry_cleared: 'この じかんたいは クリアずみ。 ゲートは {when} また ひらく。'
+entry_locked: 'その なかに バトルか レイドか ほかの ちょうせんに でている ポケモンが いる。 えらびなおそう。'
+entry_busy: 'この ゲートでは もう ちょうせんが はじまっている。 すこし まってから ためそう。'
+entry_barred: 'この ゲートは まだ ひらかない。 しかくを てに いれてから また こよう。'
+entry_barred_summit: 'チャンピオンだけが のぼれる。'
+entry_barred_stair: 'でんせつを たおした トレーナーだけが のぼれる。'
+entry_barred_frontier: '{title}の しょうごうを もつ トレーナーだけが ちょうせん できる。'
+entry_choose: ポケモンを えらぶ
+entry_landing: おどりばから はじめる
+entry_from_start: 1かいから はじめる
+entry_go_in: なかに もどる
+fame_title: でんどういり
+fame_empty: 'この じかんたいに タワーを せいはした ひとは まだ いない。'
+summit_seat: 'この じかんたいは {name}が いただきで まっている。'
+lair_legend: 'この じかんたいは {name}が ほらあなの おくで まっている。 にげられず、 たおせば つかまえられる。'
+hideout_boss: '{name}が アジトの おくで まっている。 はじめて たおすと その しるしが もらえる。'
+stair_rules: 'てっぺんも じかんたいも ない。 どこまでも のぼろう。 8かいごとに パーティが ぜんかいふくする。'
+frontier_house: '7かいの うえで {name}が {house}を まもっている。'
+frontier_rented: 'たたかう たびに 3びきを かしてくれる。 きみの パーティは いりぐちで まっている。'
+brain_says: '{name}「{line}」'
+stair_own: 'じこベスト: {floor}かい、 {rank}い。'
+stair_own_none: 'まだ きろくが ない。 1かいより うえに のぼると ランキングに のる。'
+stair_board_title: ランキング
+stair_board_empty: 'まだ だれも かいだんを のぼっていない。'
+stair_board_floor: '{floor}かい'
+stair_heal: 'おどりばに ひかりが みちて パーティが ぜんかいふくした。'
+stair_milestone: 'はじめての {floor}かい: {item}と おかね {gold}を てに いれた。'
+partner_says: '{name}「{line}」'
+partner_cheryl: モミ
+partner_cheryl_greet: 'この もりの みちは トレーナーで いっぱい。 いっしょに あるきましょう。 ラッキーが ポケモンを みてあげるし、 さいごに わたしたい ものが あるの。'
+partner_cheryl_again: 'また もりの みちへ? うれしいわ。 ラッキーと いっしょに また あるきましょう。'
+partner_cheryl_heal: 'ラッキー、 てつだって あげて。 はい、 げんきに なったわ。'
+partner_mira: ミル
+partner_mira_greet: 'ミル どうくつで まいごに なるの。 いっしょに きて くれる? ユンゲラーが とちゅうで かいふくするよ。 さいごに プレゼントも あるよ。'
+partner_mira_again: 'また きてくれた! ミル すこし みちを おぼえたよ。 いっしょに いこう。'
+partner_mira_heal: 'ユンゲラー、 みんなを なおして! ミル できた!'
+partner_riley: ゲン
+partner_riley_greet: 'この しまの みちは トレーナーが まもっている。 ルカリオと ともに たたかい、 とちゅうで ポケモンを いやそう。 さいごに だいじな ものを わたすよ。'
+partner_riley_again: 'また あえたね。 ルカリオも きみを おぼえている。 もういちど しまを あるこう。'
+partner_riley_heal: 'ポケモンを いやそう。 ルカリオ、 てを かしてくれ。'
+partner_buck: バク
+partner_buck_greet: 'やまの うえまで いくのか? オレも いくぜ! ネンドールと いっしょに とちゅうで かいふくしてやる。 てっぺんで あつい おくりものが まってるぜ。'
+partner_buck_again: 'また きたのか! もういっかい やまに のぼるか? ネンドールも やる きだぜ!'
+partner_buck_heal: 'じっと してな、 なおしてやる! もう だいじょうぶだ!'
+partner_marley: マイ
+partner_marley_greet: '…この みちは けわしい。 いっしょに いく。 ウインディが てつだう。 …さいごに わたす ものが ある。'
+partner_marley_again: '…また きた。 …よかった。 ウインディも まってた。'
+partner_marley_heal: '…ウインディ。 たすけて あげて。 …これで いい。'
+
+foe_room: トレーナー
+foe_guard: かいだんの ばんにん
+foe_boss: ボス
+foe_horde: やせいの むれ
+engage_spotted: 'みつかった! うければ バトルが はじまる。'
+engage_faced: 'あいては しょうぶする きだ。'
+engage_fight: たたかう
+engage_rent: 'レンタルする {size}ひきを えらぶ'
+
+stairs_title: かいだん
+stairs_guarded: 'ばんにんが かいだんの まえに たっている。 さきに たおそう。'
+stairs_ok: フロアに もどる
+
+stash_taken: 'この かくしばしょは この じかんたい もう からっぽだ。'
+blocked_cut: 'きが みちを ふさいでいる。いあいぎりを おぼえられる ポケモンなら きりはらえそうだ。'
+blocked_smash: 'いわが みちを ふさいでいる。いわくだきを おぼえられる ポケモンなら くだけそうだ。'
+blocked_surf: 'みずが みちを ふさいでいる。なみのりを おぼえられる ポケモンなら わたれそうだ。'
+blocked_lock: 'とびらには かぎが かかっている。かぎは この かいの どこかに ある。'
+key_taken: 'かぎを みつけた。'
+refused: 'サーバーが その うごきを みとめなかった。'
+fell_down: 'ゆかが くずれた！ {floor}かいへ おちた。'
+fell_restart: 'ゆかが くずれた！ いりぐちへ もどされた。'
+
+result_cleared: クリア
+result_failed: ちょうせん しっぱい
+result_left: ちょうせんを やめた
+result_floor: '{floor}かいまで すすんだ。'
+result_gold: 'かせいだ おかね: {gold}'
+result_gift_item: '{name}から {item}を もらった!'
+result_gift_egg: '{name}から {species}の タマゴを もらった! タマゴは あずかりやで まっている。'
+result_catch: '{species}が つかまえられるのを まっている。'
+result_found: 'とちゅうで みつけた もの:'
+result_nothing: 'とちゅうで みつけた ものは ない。'
+result_done: せかいに もどる
+
+leave_title: ちょうせんを やめる?
+leave_prompt: 'ポケモンは じゆうに なり、 この じかんたいは ゲートも ひらいた まま。 つぎは ゲートから はじまる。'
+leave_confirm: ちょうせんを やめる

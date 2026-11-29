@@ -365,6 +365,23 @@ const FLAT_CLOSE = createView('2d', FLAT_PITCH, null, CLOSE_RADIUS);
 /** Whether the player has asked for the flat board on every screen */
 let forcedFlat = false;
 
+/** The views made for an asked framing, kept so a view's identity says it is unchanged */
+const FRAMED = new Map<string, BoardView>();
+
+/** The view for an asked framing, made once */
+function findFramedView(flat: boolean, radius: number): BoardView {
+  const key = `${flat ? '2d' : '3d'}|${radius}`;
+  let view = FRAMED.get(key);
+
+  if (view == null) {
+    view = flat
+      ? createView('2d', FLAT_PITCH, null, radius)
+      : createView('3d', PITCH, FOCAL, radius);
+    FRAMED.set(key, view);
+  }
+  return view;
+}
+
 /**
  * Which of the two a screen this shape is drawn with: taller than it
  * is wide is flat, anything else is laid back.
@@ -382,11 +399,17 @@ let forcedFlat = false;
  * every screen flat, so the browser test can ask it of the box it just
  * measured rather than of whatever the last caller set
  */
-export function viewFor(width: number, height: number): BoardView {
+export function viewFor(width: number, height: number, framing: number | null = null): BoardView {
   const flat = forcedFlat || height > width;
 
   if (Math.min(width, height) < CLOSE_SCREEN) {
     return flat ? FLAT_CLOSE : LAID_BACK_CLOSE;
+  }
+  // A framing one board asks for in place of the board's own, in cells
+  // round the player: a dungeon floor frames itself closer than the live
+  // circle a world chunk shows. A phone keeps its own, closer still
+  if (framing != null) {
+    return findFramedView(flat, framing);
   }
   return flat ? FLAT : LAID_BACK;
 }
@@ -426,8 +449,8 @@ export function boardView(): BoardView {
  * the painter measures its canvas every frame, and the browser test
  * measures the same box before it aims at a cell
  */
-export function setBoardScreen(width: number, height: number): void {
-  looking = viewFor(width, height);
+export function setBoardScreen(width: number, height: number, framing: number | null = null): void {
+  looking = viewFor(width, height, framing);
 }
 
 /**
@@ -480,10 +503,11 @@ const PICTURE_FLOOR = 0.08;
 export function fitPicture(
   width: number,
   height: number,
+  framing: number | null = null,
 ): { x: number; y: number; width: number; height: number } {
   // The screen's own view rather than the one that is set, so that
   // fitting a picture is a reading and nothing else
-  const { aspect } = viewFor(width, height);
+  const { aspect } = viewFor(width, height, framing);
   const room = {
     width: width * PICTURE_INSET,
     height: height * (PICTURE_INSET - PICTURE_FLOOR),

@@ -20,6 +20,9 @@ import { blocksWalk } from '../../overworld/terrain/cliff';
 import { isLavaAt } from '../../overworld/terrain/ground';
 import type { Buddy } from '../../overworld/core';
 import getWorld from '../../overworld/current';
+import { dungeonAt, getEntranceStyle } from '../../overworld/dungeon/entrances';
+import type { GateAnswer, GateRead } from '../../model/dungeon-record';
+import { type BoardGate, GateState, hasGateStyle } from '../../canvas/gate/registry';
 import { deriveGender, deriveShiny } from '../../overworld/encounter';
 import namePlace from '../../overworld/place';
 import { spawnKey } from '../../overworld/safari';
@@ -136,6 +139,14 @@ export interface BoardView {
   coats: Map<number, string>;
   /** How each Max Raid's pillar burns this window: purple over a Gigantamax */
   beacons: Map<number, RaidBeacon>;
+  /**
+   * The dungeon gates standing on landmark cells, drawn as the gate in
+   * place of a landmark. Every one is open here: `standGates` lays the
+   * player's answers over them
+   */
+  gates: Map<number, BoardGate>;
+  /** The entrance key of each gate, by the same board cell, which is what the server answers by */
+  entrances: Map<number, string>;
 }
 
 /** A pokemon standing on the board, with what its fade reads */
@@ -174,6 +185,108 @@ export function findSpawnAt(view: BoardView, index: number, now: number): BoardS
     }
   }
   return undefined;
+}
+
+/** The board state each of the server's answers stands a gate in */
+const GATE_STATES: Record<GateAnswer, GateState> = {
+  cleared: GateState.Cleared,
+  locked: GateState.Locked,
+};
+
+/**
+ * The board's gates as they stand for the player: cleared this window
+ * or locked where the server said so, open everywhere else, and open
+ * throughout until the answers land
+ */
+export function standGates(
+  view: Pick<BoardView, 'gates' | 'entrances'>,
+  answers: ReadonlyMap<string, GateAnswer | null> | undefined,
+): Map<number, BoardGate> {
+  if (answers == null || answers.size === 0) {
+    return view.gates;
+  }
+
+  const gates = new Map<number, BoardGate>();
+
+  for (const [seat, gate] of view.gates) {
+    const key = view.entrances.get(seat);
+    const answer = key == null ? undefined : answers.get(key);
+
+    gates.set(seat, answer == null ? gate : { style: gate.style, state: GATE_STATES[answer] });
+  }
+  return gates;
+}
+
+/**
+ * What the board has been told about gates, kept across reads so a gate
+ * walked back onto the board stands as it did. Every answer is of one
+ * player and one shared window, and a new window drops them all
+ */
+export interface GateMemory {
+  uid: string | null;
+  /** The shared window the answers were read in, -1 before the first */
+  windowAt: number;
+  /** The ask the answers came from; a later ask reads every gate again */
+  round: number;
+  /** Every key asked: its answer, or null for an open gate */
+  answers: ReadonlyMap<string, GateAnswer | null>;
+}
+
+export const NO_GATE_MEMORY: GateMemory = { uid: null, windowAt: -1, round: 0, answers: new Map() };
+
+/**
+ * The keys a board still has to ask after, sorted so an equal board
+ * asks the same question: every gate on it for a new player or a new
+ * round, otherwise only the gates never asked
+ */
+export function listGateQuestion(
+  view: Pick<BoardView, 'entrances'>,
+  memory: GateMemory,
+  uid: string,
+  round: number,
+): string[] {
+  const again = memory.uid !== uid || memory.round !== round;
+  const keys = new Set<string>();
+
+  for (const key of view.entrances.values()) {
+    if (again || !memory.answers.has(key)) {
+      keys.add(key);
+    }
+  }
+  return [...keys].sort();
+}
+
+/**
+ * Add a read to what the board remembers. A read of a later window, or
+ * for another player, starts afresh; one from an older window or round
+ * that lands late is dropped, and so is one asked for anybody but the
+ * player signed in now (`current`)
+ */
+export function rememberGates(
+  memory: GateMemory,
+  asked: { uid: string; round: number; keys: string[] },
+  read: GateRead,
+  current: string | null,
+): GateMemory {
+  if (asked.uid !== current) {
+    return memory;
+  }
+
+  const same = memory.uid === asked.uid;
+
+  if (same && (read.windowAt < memory.windowAt || asked.round < memory.round)) {
+    return memory;
+  }
+
+  const answers = new Map(same && read.windowAt === memory.windowAt ? memory.answers : []);
+
+  for (const key of asked.keys) {
+    answers.set(key, null);
+  }
+  for (const [key, answer] of read.gates) {
+    answers.set(key, answer);
+  }
+  return { uid: asked.uid, windowAt: read.windowAt, round: asked.round, answers };
 }
 
 /** The window's Max Raids by the colour their pillar burns */
@@ -342,6 +455,8 @@ export function buildBoardView(
   const wanderers = new Map<number, Npc>();
   const coats = new Map<number, string>();
   const beacons = new Map<number, RaidBeacon>();
+  const gates = new Map<number, BoardGate>();
+  const entrances = new Map<number, string>();
   const chunks: BoardChunk[] = [];
   const covering = new Map<string, ChunkSnapshot>();
   /** The chunk's snapshot behind each standing spawn, which is all a meeting needs of it */
@@ -469,6 +584,19 @@ export function buildBoardView(
     // one before it has says so
     carry(chunk.getLandmarkCells(), landmarks);
     carry(chunk.getDecorationCells(), decorations);
+
+    // A landmark whose dungeon registered a gate style stands as that gate,
+    // open until the player's answers are laid over it (`standGates`)
+    for (const cell of chunk.getLandmarkCells().keys()) {
+      const seat = board(cell);
+      const style = seat == null ? null : getEntranceStyle(chunk, cell);
+      const entrance = style == null ? null : dungeonAt(chunk, cell);
+
+      if (seat != null && style != null && entrance != null && hasGateStyle(style)) {
+        gates.set(seat, { style, state: GateState.Open });
+        entrances.set(seat, entrance.key);
+      }
+    }
 
     const record = records.get(`${x},${y}`);
 
@@ -599,5 +727,7 @@ export function buildBoardView(
     wanderers,
     coats,
     beacons,
+    gates,
+    entrances,
   };
 }

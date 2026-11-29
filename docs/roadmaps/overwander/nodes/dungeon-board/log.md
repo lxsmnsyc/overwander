@@ -1,0 +1,38 @@
+# Log: dungeon-board
+
+- 2026-11-28: branched `feat/dungeon-board` from `batch/overwander`. dungeon-walking, dungeon-entrances and dungeon-gate-model are in. No kind registers a floor, an entrance or a theme yet, so the game draws plain floors and no landmark is an entrance.
+- The floor is drawn on a plain 2D canvas over the world, not through the board's WebGL scene: `src/canvas/dungeon/draw.ts` projects each floor cell with `projectBoardCellQuad` and lays the composed terrain tile with `drawTileQuad`. Rock is the cave layer's rule: a level above the floor, bare, ringed by the sheet's cliff, laid flat (no terraces).
+- Looks: the League tower and plain caves use the mountain's stone, a lair the volcano's earth, a hideout the volcano's dark-cobble paving. The sheet has no slate recolour, so the hideout is the darkest paving there is rather than the mockup's slate.
+- The camera is square on (yaw 0) on a floor. The ground art is drawn for one point of view and the floor is walked with arrows, so a turned board would need the keys turned too. The world keeps its own yaw.
+- The mockup's light is a pool 7.5 cells wide at 0.72 dark. The cave layer's `paintCavern` was tried first and left the floor black past two cells, so the pool is drawn here as a gradient. A floor with a Dark room cuts it to `CAVE_DARK_CELLS` and darkens past it.
+- The painter registry cannot have painter files call `registerPainter` at import (the glob runs inside `painters.ts`), so painter files default-export a factory, like theme files. Change request appended to `contracts/dungeon-puzzle.change-request.md`.
+- The store lives outside the board (`src/components/overworld/dungeon/run.ts`): a battle unmounts the board and the walk has to be there when it comes back. Callbacks go to the mounted board through `attachDungeonBoard`.
+- Text is a `localePhrases` file, `src/data/text/<locale>/dungeon.yaml`, as the brief asks, rather than paraglide messages.
+- The layer first had `z-[5]`. In `/demo/board` that painted it over the form host's dialog panel (the panel hit-tested but did not paint). The z-index is gone; the layer is after the world in the DOM, which is enough.
+- Screens taken with Playwright against `VITE_SPRITE_ORIGIN= pnpm dev`, stopped after.
+- Checks while iterating: check-touched `--no-tests` found `classList` (gone in Solid 2), a read-only `Store` written in the demo, a nested ternary and two enum comparisons; all fixed.
+- Review round 1 (6 should-fix, nits): the mockup is the spec.
+  - Rock is now the mockup's: `compose.ts` lays the ground fill under every cell, then the rock on its own layer (ground plus the whole ring cliff tile), drawn through the look's filter and `brightness(.58)`, then a 4 px shadow under each wall. The hideout is the rainforest's dark cobbles with the mountain's cliff through the mockup's slate filter. The floor is composed once per floor with 16 cells of rock round it and laid through the projection a cell at a time.
+  - Framing follows the mockup: about 20 by 13 cells (13 by 20 on a tall screen), the player centred a little below the middle, charsets at their own pixel size on a 16 pixel cell, a shadow patch under each, the feet low in the cell. Stairs are `cave-exit`, the entry `cave`, at the mockup's scales.
+  - The screen is named to the projection in CSS pixels and the context scaled to device pixels. The loop draws again when the canvas size, the pixel ratio or the board's view (flat toggle) changes.
+  - `run.ts` keeps a close nobody heard and says it to the next board that attaches.
+  - `open()` in the store answers `'failed'` when its call fails, and the entry flow stays outside on it.
+  - HUD redrawn as the mockup's dark panels. The party reader is a prop, so the demo stubs the mockup's six at level 58; it is read again on `game.records()` and every 15 s.
+  - Nits: the kept walk is let go after the fade, held arrows stop when any form opens, the result's finds are paged, the unused lines are gone, verb-first names.
+  - Pausing chunk-view under a floor is not done: chunk-view (`src/canvas/overworld/chunk-view/index.ts`) is outside this node's paths and has no pause prop, and adding one touches its 4000-line loop. It keeps drawing under the opaque layer.
+- Review round 2 (the maintainer: walls look flat, and wall meets floor with no blend). The floor is now drawn by the board's own chunk view through the cave terrain path. `compose.ts` and the hand-drawn loop are gone.
+  - The seam: `readFloorBoard` reads a walk into `ChunkCanvas` props, and `FloorCanvas` mounts a second `ChunkCanvas` with them.
+  - chunk-view gained two optional props (`facings`, `quietPeople`), 14 lines. `board.ts` gained `setBoardFraming`.
+  - The first shots mixed two floors' rock: the scene keeps built ground by board coordinates, and every floor sat at the same small coordinates. Each floor id now gets a place of its own far from the world.
+  - The overlay for painters and the callout reads the chunk view's `spotOf`, so it follows the slide and framing without a second projection.
+  - The hideout's rainforest cobbles read green on the board, so it uses the volcano's grey cobbles.
+- Polish round (approved walls):
+  - Floors dim to 0.28 light past the lamp through a new `caveAmbient` prop; the cave layer still passes nothing and stays black.
+  - `plainBoard` hides the compass marks, the player's ring and the rim haze. The dotted patch in the corner of the laid-back shot was that haze (`hazeAt`, the scene's dithered rim from 14 cells out), which the closer framing put on screen.
+  - `board.tsx` unmounts the world's `ChunkCanvas` once the floor has faded in, and mounts it again when the run closes. That is about 30 lines plus re-indenting the block.
+- Review round 3 (4 should-fix, 5 nits):
+  - The global `setBoardFraming` leaked the floor's framing to the world during the fades. Framing is now a `ChunkCanvas` prop passed to `setBoardScreen` and `fitPicture` at every projection.
+  - Painter quads came from neighbours' middles and skewed beside raised rock. The view now hands up a `CellPlacer` with each cell's own ground quad, its light and its middle, measured once a frame.
+  - The overlay draws painters and the mark through the board's light, bent onto the page's curve as sprites are.
+  - `covered` starts true inside a run. The terrain pack is read once. A disposed `QuadBatch` gives its context back.
+  - The `overlayCanvas` lint warning stays. `chunk-canvas.tsx` raises the same warning for its refs, and the repo has no suppression pattern for it.

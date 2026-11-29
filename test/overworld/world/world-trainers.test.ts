@@ -51,7 +51,6 @@ import ChunkSnapshot, {
   NPC_INTERVAL,
   ROCKET_PARTY_SIZE,
   RocketRank,
-  WEATHER_INTERVAL,
 } from '../../../src/overworld/chunk-snapshot';
 import {
   LEGENDARY_RAID_GOLD,
@@ -75,8 +74,8 @@ import {
   GYM_OUTFIT,
   GYM_PARTY_LEVELS,
   type GoldBand,
+  LEGEND_GOLD,
   LEGEND_OUTFIT,
-  LEGEND_PARTY_LEVELS,
   PLAIN_OUTFIT,
   ROCKET_GRUNT_GOLD,
   ROCKET_PARTY_LEVELS,
@@ -92,17 +91,11 @@ import {
   stopPartyLevels,
 } from '../../../src/overworld/stop';
 import {
-  BIOME_ELITE_MEMBERS,
   BIOME_GYM_LEADERS,
-  CHAMPION_CHARSETS,
-  Champion,
-  ELITE_MEMBER_CHARSETS,
   EXPERT_PARTY_SIZE,
   GYM_LEADER_CHARSETS,
   GYM_LEADER_TYPES,
   type GymLeader,
-  LEGEND_CHARSETS,
-  getEliteMemberRoster,
 } from '../../../src/data/overworld/experts';
 import {
   ACE_PARTY_SIZE,
@@ -125,7 +118,6 @@ import {
 import Landmark from '../../../src/data/overworld/landmark';
 import { SYNDICATE_BOSS_CHARSETS } from '../../../src/data/overworld/syndicate';
 import { EXECUTIVE_CHARSETS, EXECUTIVE_NAMES } from '../../../src/data/overworld/npc';
-import { favorsEverything } from '../../../src/data/overworld/weather';
 import World from '../../../src/overworld/world';
 import findChunk from './helpers';
 
@@ -580,24 +572,20 @@ describe('world', () => {
     expect(stopOutfit(Landmark.Trainer, RocketRank.Grunt)).toEqual(PLAIN_OUTFIT);
     // An Ace Trainer catches what anybody catches and raises it the
     // way the Elite Four do
-    expect(stopOutfit(Landmark.Trainer, RocketRank.Grunt, false, TrainerClass.AceTrainer)).toEqual(
+    expect(stopOutfit(Landmark.Trainer, RocketRank.Grunt, TrainerClass.AceTrainer)).toEqual(
       ACE_OUTFIT,
     );
     expect(ACE_OUTFIT.training).toBe(ELITE_OUTFIT.training);
-    expect(
-      stopOutfit(Landmark.Trainer, RocketRank.Grunt, false, TrainerClass.JohtoAceTrainer),
-    ).toEqual(ACE_OUTFIT);
-    expect(stopOutfit(Landmark.Trainer, RocketRank.Grunt, false, TrainerClass.Swimmer)).toEqual(
+    expect(stopOutfit(Landmark.Trainer, RocketRank.Grunt, TrainerClass.JohtoAceTrainer)).toEqual(
+      ACE_OUTFIT,
+    );
+    expect(stopOutfit(Landmark.Trainer, RocketRank.Grunt, TrainerClass.Swimmer)).toEqual(
       PLAIN_OUTFIT,
     );
     expect(stopOutfit(Landmark.TeamRocket, RocketRank.Grunt)).toEqual(PLAIN_OUTFIT);
     expect(stopOutfit(Landmark.GymLeader, RocketRank.Grunt)).toEqual(GYM_OUTFIT);
-    expect(stopOutfit(Landmark.EliteFour, RocketRank.Grunt)).toEqual(ELITE_OUTFIT);
     expect(stopOutfit(Landmark.TeamRocket, RocketRank.Executive)).toEqual(EXECUTIVE_OUTFIT);
-    expect(stopOutfit(Landmark.Champion, RocketRank.Grunt)).toEqual(CHAMPION_OUTFIT);
     expect(stopOutfit(Landmark.TeamRocket, RocketRank.Boss)).toEqual(BOSS_OUTFIT);
-    // And the one rung above the league, which is three of everything
-    expect(stopOutfit(Landmark.Champion, RocketRank.Grunt, true)).toEqual(LEGEND_OUTFIT);
 
     const fielded = (outfit: typeof PLAIN_OUTFIT, shadow = false): CatchSnapshot[] =>
       createStopParty(snapshot, spawns, shadow, ELITE_PARTY_LEVELS, outfit);
@@ -897,10 +885,10 @@ describe('world', () => {
       ['a gym leader', stopGoldBand(Landmark.GymLeader, RocketRank.Grunt)],
       ['an Ace Trainer', stopGoldBand(Landmark.Trainer, RocketRank.Grunt, TrainerClass.AceTrainer)],
       ['an executive', stopGoldBand(Landmark.TeamRocket, RocketRank.Executive)],
-      ['the Elite Four', stopGoldBand(Landmark.EliteFour, RocketRank.Grunt)],
+      ['the Elite Four', ELITE_GOLD],
       ['Giovanni', stopGoldBand(Landmark.TeamRocket, RocketRank.Boss)],
-      ['the Champion', stopGoldBand(Landmark.Champion, RocketRank.Grunt)],
-      ['a legend', stopGoldBand(Landmark.Champion, RocketRank.Grunt, undefined, true)],
+      ['the Champion', CHAMPION_GOLD],
+      ['a legend', LEGEND_GOLD],
     ];
 
     for (const [at, [name, [floor, ceiling]]] of rungs.entries()) {
@@ -945,42 +933,11 @@ describe('world', () => {
 
   it('leaves a stash behind only on the rungs that have one', () => {
     const order: ItemBand[] = ['base', 'uncommon', 'scarce', 'rare', 'prized', 'special'];
-    /** The best band in each of `count` stashes, checking each stash's shape on the way */
-    const rolls = (
-      landmark: Landmark,
-      rank: RocketRank,
-      count: number,
-      legend = false,
-    ): { best: ItemBand[]; seen: Set<ItemBand> } => {
-      const rng = new AleaRNG(`loot-${landmark}-${rank}-${legend}`);
-      const best: ItemBand[] = [];
-      const seen = new Set<ItemBand>();
-
-      for (let at = 0; at < count; at++) {
-        const stash = rollStopLoot(landmark, rank, Biome.Grassland, () => rng.random(), legend);
-        let top = 0;
-
-        // One to three kinds, one to three of each, like a dug-up cache
-        expect(stash.length).toBeGreaterThan(0);
-        expect(stash.length).toBeLessThanOrEqual(MAX_KINDS);
-        for (const { item, amount } of stash) {
-          const band = getItemBand(item) ?? 'base';
-
-          seen.add(band);
-          top = Math.max(top, order.indexOf(band));
-          expect(amount).toBeGreaterThan(0);
-          expect(amount).toBeLessThanOrEqual(band === 'special' ? 1 : MAX_STACK);
-        }
-        best.push(order[top]);
-      }
-      return { best, seen };
-    };
-    const share = (best: ItemBand[], band: ItemBand): number =>
-      best.filter((one) => one === band).length / best.length;
+    const rng = new AleaRNG('loot-executive');
 
     // A duelling trainer keeps their party and their pockets, and so
-    // do the two lower Team Rocket ranks. The gym leader is not here
-    // either: theirs is a machine of their own type
+    // do the grunt and the boss. The gym leader is not here either:
+    // theirs is a machine of their own type
     expect(rollStopLoot(Landmark.Trainer, RocketRank.Grunt, Biome.Grassland, () => 0.5)).toEqual(
       [],
     );
@@ -991,82 +948,23 @@ describe('world', () => {
       [],
     );
 
-    const executive = rolls(Landmark.TeamRocket, RocketRank.Executive, 600);
-    const elite = rolls(Landmark.EliteFour, RocketRank.Grunt, 600);
-    const champion = rolls(Landmark.Champion, RocketRank.Grunt, 2000);
-    const legend = rolls(Landmark.Champion, RocketRank.Grunt, 2000, true);
+    // An executive's stash is one to three kinds, scarce to prized
+    for (let at = 0; at < 600; at++) {
+      const stash = rollStopLoot(Landmark.TeamRocket, RocketRank.Executive, Biome.Grassland, () =>
+        rng.random(),
+      );
 
-    // A thief and the Elite Four reach from scarce to prized, and a
-    // champion and a legend from rare to special
-    for (const band of [...executive.seen, ...elite.seen]) {
-      expect(['scarce', 'rare', 'prized']).toContain(band);
-    }
-    for (const band of [...champion.seen, ...legend.seen]) {
-      expect(['rare', 'prized', 'special']).toContain(band);
-    }
+      expect(stash.length).toBeGreaterThan(0);
+      expect(stash.length).toBeLessThanOrEqual(MAX_KINDS);
+      for (const { item, amount } of stash) {
+        const band = getItemBand(item) ?? 'base';
 
-    // Each rung reaches higher than the one below it, and a legend is
-    // the richest fight there is
-    expect(share(elite.best, 'prized')).toBeGreaterThan(share(executive.best, 'prized'));
-    expect(share(champion.best, 'prized')).toBeGreaterThan(share(elite.best, 'prized'));
-    expect(share(legend.best, 'special')).toBeGreaterThan(share(champion.best, 'special'));
-    // A seat fought every window hands out a special now and then
-    // rather than routinely; a legend, one window in sixty-four, does
-    expect(share(champion.best, 'special')).toBeLessThan(0.02);
-    expect(share(legend.best, 'special')).toBeGreaterThan(0.06);
-    expect(share(legend.best, 'special')).toBeLessThan(0.14);
-  });
-
-  it('puts a legend in the champion’s seat now and then, and always under the rarest sky', () => {
-    const world = new World('overworld');
-    const chunk = findChunk(
-      world,
-      (candidate) => new ChunkSnapshot(candidate, 0).getChampionStops().size > 0,
-    );
-
-    expect(chunk).not.toBeNull();
-    if (chunk == null) {
-      return;
-    }
-
-    const [cell] = [...new ChunkSnapshot(chunk, 0).getChampionStops().keys()];
-    let held = 0;
-
-    // The seat is the champion's most windows: the roll is the same
-    // one in sixty-four Giovanni turns up on
-    for (let window = 0; window < 640; window++) {
-      const snapshot = new ChunkSnapshot(chunk, window * NPC_INTERVAL);
-
-      // Under one of the four skies that favour everything the seat
-      // is theirs for certain: those are the rarest weather there is
-      if (favorsEverything(snapshot.npcWeather)) {
-        expect(snapshot.getLegend(cell)).not.toBeNull();
-        continue;
-      }
-      if (snapshot.getLegend(cell) != null) {
-        held++;
+        expect(order.indexOf(band)).toBeGreaterThanOrEqual(order.indexOf('scarce'));
+        expect(order.indexOf(band)).toBeLessThanOrEqual(order.indexOf('prized'));
+        expect(amount).toBeGreaterThan(0);
+        expect(amount).toBeLessThanOrEqual(MAX_STACK);
       }
     }
-    expect(held).toBeGreaterThan(0);
-    expect(held).toBeLessThan(64);
-
-    // The seat holds whoever it holds for the whole window, whatever
-    // the sky does in the middle of it: weather turns over every hour
-    // and the people every three, and a server rebuilding the window
-    // from its timestamp has to find the same person standing there
-    for (let window = 0; window < 32; window++) {
-      const opened = new ChunkSnapshot(chunk, window * NPC_INTERVAL);
-      const later = new ChunkSnapshot(chunk, window * NPC_INTERVAL + 2 * WEATHER_INTERVAL);
-
-      expect(later.getLegend(cell)).toBe(opened.getLegend(cell));
-    }
-
-    // A cell that is nobody's seat holds no legend either
-    const elsewhere = [...chunk.getLandmarkCells()].find(
-      ([, landmark]) => landmark !== Landmark.Champion,
-    );
-
-    expect(new ChunkSnapshot(chunk, 0).getLegend(elsewhere?.[0] ?? 0)).toBeNull();
   });
 
   it('keeps one leader to a gym and fields 6 of their type', () => {
@@ -1116,81 +1014,8 @@ describe('world', () => {
     }
   });
 
-  it('stages the elite and the champion with full parties of their own', () => {
-    const world = new World('overworld');
-    const eliteChunk = findChunk(
-      world,
-      (candidate) => new ChunkSnapshot(candidate, 0).getEliteStops().size > 0,
-    );
-
-    expect(eliteChunk).not.toBeNull();
-    if (eliteChunk != null) {
-      const snapshot = new ChunkSnapshot(eliteChunk, 0);
-
-      for (const [cell, party] of snapshot.getEliteStops()) {
-        const member = snapshot.getEliteMember(cell);
-
-        expect(party).toHaveLength(EXPERT_PARTY_SIZE);
-        expect(member).not.toBeNull();
-        if (member == null) {
-          continue;
-        }
-        expect(BIOME_ELITE_MEMBERS[eliteChunk.biome]).toContain(member);
-
-        // Their own pool rather than their type alone: an elite whose
-        // type runs to one fully-grown species is widened by kinship
-        // or by name, so the party is checked against the pool
-        const pool = new Set(getEliteMemberRoster(member));
-
-        for (const [species] of party) {
-          expect(pool.has(species), getSpeciesData(species).name).toBe(true);
-        }
-        expect(ELITE_MEMBER_CHARSETS[member]).toContain(snapshot.getWandererCoats().get(cell));
-      }
-    }
-
-    const champChunk = findChunk(
-      world,
-      (candidate) => new ChunkSnapshot(candidate, 0).getChampionStops().size > 0,
-    );
-
-    expect(champChunk).not.toBeNull();
-    if (champChunk != null) {
-      const snapshot = new ChunkSnapshot(champChunk, 0);
-      const legendaries = new Set(EVERY_LAIR.flatMap((lair) => getLairResidents(lair)));
-
-      for (const [cell, party] of snapshot.getChampionStops()) {
-        expect(party).toHaveLength(EXPERT_PARTY_SIZE);
-        // The Champion fields no legendary: those belong to raids
-        for (const [species] of party) {
-          expect(legendaries.has(species)).toBe(false);
-        }
-        // The seat is the champion's, but a legend may have it this
-        // window, and then the coat standing there is theirs
-        const legend = snapshot.getLegend(cell);
-
-        if (legend != null) {
-          expect(LEGEND_CHARSETS[legend]).toContain(snapshot.getWandererCoats().get(cell));
-          continue;
-        }
-
-        const champion = snapshot.getChampion(cell);
-
-        expect(champion).not.toBeNull();
-        expect(CHAMPION_CHARSETS[champion ?? Champion.Blue]).toContain(
-          snapshot.getWandererCoats().get(cell),
-        );
-      }
-    }
-  });
-
   it('prices every rank of stop by its landmark', () => {
     expect(stopPartyLevels(Landmark.GymLeader, RocketRank.Grunt)).toEqual(GYM_PARTY_LEVELS);
-    expect(stopPartyLevels(Landmark.EliteFour, RocketRank.Grunt)).toEqual(ELITE_PARTY_LEVELS);
-    expect(stopPartyLevels(Landmark.Champion, RocketRank.Grunt)).toEqual(CHAMPION_PARTY_LEVELS);
-    expect(stopPartyLevels(Landmark.Champion, RocketRank.Grunt, undefined, true)).toEqual(
-      LEGEND_PARTY_LEVELS,
-    );
     // Every rank fields six, so it is the rank rather than the party
     // that says what a Team Rocket cell is worth
     expect(stopPartyLevels(Landmark.TeamRocket, RocketRank.Boss)).toEqual(CHAMPION_PARTY_LEVELS);
@@ -1206,8 +1031,6 @@ describe('world', () => {
     // by who is standing on it rather than by what they brought
     expect(stopGoldBand(Landmark.TeamRocket, RocketRank.Boss)).toEqual(GIOVANNI_GOLD);
     expect(stopGoldBand(Landmark.TeamRocket, RocketRank.Grunt)).toEqual(ROCKET_GRUNT_GOLD);
-    expect(stopGoldBand(Landmark.Champion, RocketRank.Grunt)).toEqual(CHAMPION_GOLD);
-    expect(stopGoldBand(Landmark.EliteFour, RocketRank.Grunt)).toEqual(ELITE_GOLD);
     expect(stopGoldBand(Landmark.GymLeader, RocketRank.Grunt)).toEqual(GYM_GOLD);
   });
 

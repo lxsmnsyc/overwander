@@ -1,0 +1,8 @@
+# Log: dungeon-run-window
+
+- 2026-11-28: read the brief, contract v3 and the dungeon-runs outcome. `isRunPastWindow` was read by `isRunLive` and `canReopenRun` in the model, by `endIfStale`, `readDungeonRun` and `endStaleRuns` (through `isRunLive` or its own SQL) on the server, and by the fake. Nothing else used it, so it is removed.
+- The gate's answer now reads "the player's run at the entrance": the active run whatever its window, or else the last run of this window (`readLastRun`, and `readLast` in the fake). The partial unique index allows one active run per (generation, player, key), and no run can open at the key while it stands, so the active run is always the newest there.
+- `canReopenRun`: live is `'busy'`; cleared is `'cleared'` only when its window is the current one; anything else opens.
+- The sweep ends idle runs only. Found while writing it: the sweep forgets `dungeon_paid` markers from windows more than a day old. A run that outlives its window by more than a day (kept alive by writes under the idle limit) could then claim a stash twice. The marker delete now skips a window in which the same player still has an active run. Covered by a db test.
+- Proved on the base: with `src/model/dungeon-record.ts` and `src/server/dungeons.ts` reverted, 3 model and 3 db cases fail; with the change, all pass.
+- Left stale, outside the owned paths: the comment on `readRunOnServer` in `src/auth/dungeon.ts` ("this window") and the comment on `dungeon_runs_active` in `db/migrations/0013_dungeon_runs.sql` ("the sweep ends a run from a turned window"). The contract's interface still lists `isRunPastWindow`.

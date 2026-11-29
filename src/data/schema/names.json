@@ -3332,6 +3332,7 @@
         "TotemAlly",
         "Alpha",
         "Noble",
+        "Guardian",
         "VerdantField",
         "EmberField",
         "DelugeField",
@@ -6668,7 +6669,8 @@
         "Coral",
         "Ice",
         "Mushroom",
-        "Stump"
+        "Stump",
+        "LooseBoulder"
       ]
     },
     "landmark": {
@@ -6697,7 +6699,8 @@
         "Totem",
         "AlphaRaid",
         "NobleArena",
-        "TeraRaid"
+        "TeraRaid",
+        "DungeonGate"
       ]
     },
     "phenomenon": {

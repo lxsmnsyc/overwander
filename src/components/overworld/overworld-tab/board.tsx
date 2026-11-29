@@ -1,9 +1,14 @@
 import {
   type BoardView,
+  type GateMemory,
+  NO_GATE_MEMORY,
   type Placed,
   buildBoardView,
   findSpawnAt,
+  listGateQuestion,
   naming,
+  rememberGates,
+  standGates,
 } from '../../../game/overworld/board-view';
 import { describeItem } from '../../details';
 import { m } from '../../../i18n/paraglide/messages.js';
@@ -25,20 +30,14 @@ import settings from '../../app/settings';
 import { DEFAULT_CHARSET } from '../../../data/overworld/charsets';
 import { watchProfile } from '../../../auth/profile';
 import { getLocalOffset } from '../../../model/local-time';
-import { localNow } from '../../../auth/clock';
+import { localNow, serverNow } from '../../../auth/clock';
 import { type RaidView, isRaidLandmark } from '../../../auth/raids';
 import type { StopRecord } from '../../../model/stop-record';
 import { type BoardCell, boardIndexOf } from '../../../canvas/overworld/board';
 import { getSkybox, latitudeOf } from '../../../canvas/overworld/daylight';
 import { CAVERN } from '../../../canvas/sky';
 import { DECORATION_NAMES } from '../../../data/overworld/decoration';
-import {
-  CHAMPION_NAMES,
-  ELITE_MEMBER_NAMES,
-  FRONTIER_BRAIN_NAMES,
-  GYM_LEADER_NAMES,
-  LEGEND_NAMES,
-} from '../../../data/overworld/experts';
+import { FRONTIER_BRAIN_NAMES, GYM_LEADER_NAMES } from '../../../data/overworld/experts';
 import { type ItemStack, getItemBand } from '../../../data/overworld/item-pool';
 import Landmark, { LANDMARK_NAMES } from '../../../data/overworld/landmark';
 import Npc from '../../../data/overworld/npc';
@@ -96,6 +95,12 @@ import {
 } from '../../../game/overworld/board-metrics';
 import playEffect, { Effect } from '../../app/sound';
 import describeFailure from '../../../i18n/refusals';
+import { dungeonAt, heldDungeonAt } from '../../../overworld/dungeon/entrances';
+import { readDungeonGates } from '../../../auth/dungeon';
+import type { BoardGate } from '../../../canvas/gate/registry';
+import { DUNGEON_WINDOW } from '../../../model/dungeon-record';
+import DungeonLayer, { DUNGEON_FADE, openDungeonEntry } from '../dungeon';
+import { attachDungeonBoard, dungeonRun, dungeonTally, readCovered } from '../dungeon/run';
 
 /**
  * The overworld as the player walks it: the arrows or the bound keys
@@ -120,13 +125,8 @@ const ROCKET_AURAS: Record<RocketRank, CellAura> = {
   [RocketRank.Boss]: CellAura.Boss,
 };
 
-/** The four who keep a house of their own, each a standing fight */
-const EXPERT_LANDMARKS = new Set<Landmark>([
-  Landmark.GymLeader,
-  Landmark.EliteFour,
-  Landmark.Champion,
-  Landmark.FrontierBrain,
-]);
+/** How long the board waits before reading the gates again after a read failed */
+const GATE_RETRY_MS = 30_000;
 
 export default function OverworldBoard(props: {
   buddy: Accessor<Buddy | null | undefined>;
@@ -367,6 +367,9 @@ export default function OverworldBoard(props: {
 
   const acts = createBoardInteractions({
     user: () => untrack(auth.user),
+    // The clock fills the entrance's window for the browser's own use; the server sets its own
+    dungeonAt: (chunk, cell) => dungeonAt(chunk, cell, Date.now()),
+    heldDungeonAt: (chunk, cell) => heldDungeonAt(chunk, cell, Date.now()),
     walk,
     windows: boardWindows,
     setEncounter: game.setEncounter,
@@ -427,7 +430,62 @@ export default function OverworldBoard(props: {
   };
   const eggOpen = (): Extract<Opened, { kind: Opening.Egg }> | null =>
     getOpened(opened(), Opening.Egg);
-  const engaged = acts.engaged;
+  const dungeonEntry = (): Extract<Opened, { kind: Opening.Dungeon }> | null =>
+    getOpened(opened(), Opening.Dungeon);
+
+  // A dungeon's entrance is a run of forms (the gate, the party, a
+  // refusal and back) rather than one dialog, so it is opened from here
+  // and the opening closed once they are answered
+  createEffect(dungeonEntry, (open) => {
+    if (open == null) {
+      return;
+    }
+    openDungeonEntry(open.entry, dungeonRun)
+      .catch((caught: unknown) => {
+        remark(describeFailure(caught), 'ember');
+      })
+      .finally(() => {
+        if (acts.opened.get() === open) {
+          acts.close(Opening.Dungeon);
+        }
+      });
+  });
+  /**
+   * Whether the world walk is held: by a dialog or a claim on the world,
+   * or by a dungeon floor laid over it. The saved world position stays
+   * at the entrance for as long as a run is open
+   */
+  const engaged = (): boolean => acts.engaged() || dungeonRun.walk.get() != null;
+
+  /** Whether a dungeon run is open, which lays its floor over the world */
+  const dungeonOpen = createStoreSignal(dungeonRun.walk);
+  const inDungeon = createMemo(() => dungeonOpen() != null);
+  /**
+   * Whether the floor has finished fading in over the world. The world's
+   * board is put away then, so the two do not both draw, and is back the
+   * moment the run closes, under the floor fading out. Its walk, its
+   * position and its windows are the board's own and stay as they were
+   */
+  // Already covered when the board mounts inside a run (back from a
+  // fight), so the world is not built only to be put away again
+  const [covered, setCovered] = createSignal(readCovered(dungeonRun.walk.get()));
+
+  createEffect(inDungeon, (open) => {
+    if (!open) {
+      setCovered(false);
+      return undefined;
+    }
+
+    const under = setTimeout(() => {
+      setCovered(true);
+      // The world's board is put away, so nothing may hang a note off its cells
+      setSpotOf(null);
+    }, DUNGEON_FADE);
+
+    return () => {
+      clearTimeout(under);
+    };
+  });
   const showing = acts.showing;
   const holdsSomething = acts.holdsSomething;
   const withinReach = acts.withinReach;
@@ -477,6 +535,93 @@ export default function OverworldBoard(props: {
   );
 
   boardWindows.attach(() => untrack(view)?.chunks ?? null);
+
+  /** What the server has said about the gates this window, kept as the board moves */
+  const [gateMemory, setGateMemory] = createSignal<GateMemory>(NO_GATE_MEMORY);
+  /**
+   * The ask the gates are read in. A new round reads every gate on the
+   * board again: when the window turns, and after a clear
+   */
+  const [gateRound, setGateRound] = createSignal(0);
+  /** The retry after a gate read failed */
+  let gateRetry: ReturnType<typeof setTimeout> | undefined;
+  const askGatesAgain = (): void => {
+    setGateRound((round) => round + 1);
+  };
+
+  // A second past the turn of the window the server last answered in, on
+  // the server's clock, so a gate cleared last window opens again. Armed
+  // again on every answer, so a turn read a moment early still has a
+  // timer for the real one
+  createEffect(
+    () => ({ windowAt: gateMemory().windowAt, round: gateMemory().round }),
+    ({ windowAt }) => {
+      if (windowAt < 0) {
+        return undefined;
+      }
+
+      const turn = setTimeout(
+        askGatesAgain,
+        Math.max(1000, windowAt + DUNGEON_WINDOW - serverNow() + 1000),
+      );
+
+      return () => {
+        clearTimeout(turn);
+      };
+    },
+  );
+
+  /**
+   * The gates to ask after: one read per board whose unasked gates or
+   * round changed, never one per gate. Kept as a string, so an equal
+   * board built again asks nothing
+   */
+  const gateQuestion = createMemo((): string | null => {
+    const loaded = view();
+    const user = auth.user();
+
+    if (loaded == null || user == null || loaded.entrances.size === 0) {
+      return null;
+    }
+
+    const keys = listGateQuestion(loaded, gateMemory(), user.uid, gateRound());
+
+    return keys.length === 0 ? null : `${user.uid}|${gateRound()}|${keys.join('|')}`;
+  });
+
+  // The answers are merged into what is already known rather than
+  // replacing it, so this stays the longhand of a load
+  createEffect(gateQuestion, (question) => {
+    if (question == null) {
+      return;
+    }
+
+    const [uid, round, ...keys] = question.split('|');
+    const asked = { uid, round: Number(round), keys };
+
+    readDungeonGates(keys)
+      .then((read) => {
+        const current = untrack(auth.user)?.uid ?? null;
+
+        setGateMemory((memory) => rememberGates(memory, asked, read, current));
+      })
+      .catch(() => {
+        // The gates stay as they stood (open until told otherwise), and
+        // every gate is read again after a pause
+        clearTimeout(gateRetry);
+        gateRetry = setTimeout(askGatesAgain, GATE_RETRY_MS);
+      });
+  });
+
+  onCleanup(() => {
+    clearTimeout(gateRetry);
+  });
+
+  const gates = createMemo((): Map<number, BoardGate> => {
+    const loaded = view();
+
+    return loaded == null ? new Map<number, BoardGate>() : standGates(loaded, gateMemory().answers);
+  });
 
   const spent = createStoreSignal(boardWindows.spent);
   const picked = createStoreSignal(boardWindows.picked);
@@ -641,24 +786,20 @@ export default function OverworldBoard(props: {
         const staged =
           snapshot.getTrainerStops().has(inChunk) || snapshot.getRocketStops().has(inChunk);
 
-        if (staged && !read.beaten.has(inChunk)) {
-          // An executive or a boss glows in a colour of its own, so the
+        if (landmark === Landmark.TeamRocket && snapshot.isHideoutHere(inChunk)) {
+          // A hideout stands open here this window, whoever the stop was
+          next.set(at, ROCKET_AURAS[RocketRank.Boss]);
+        } else if (staged && !read.beaten.has(inChunk)) {
+          // An executive glows in a colour of its own, so the
           // rank is seen from across the board rather than at the door
           next.set(at, ROCKET_AURAS[snapshot.getRocketRank(inChunk) ?? RocketRank.Grunt]);
         }
-      } else if (EXPERT_LANDMARKS.has(landmark)) {
-        // An expert's house is a fight waiting like any other. Whether
-        // they will take the challenge is theirs to say at the door
-        const staged =
-          landmark === Landmark.FrontierBrain
-            ? snapshot.getFrontierBrain(inChunk) != null
-            : snapshot.getGymStops().has(inChunk) ||
-              snapshot.getEliteStops().has(inChunk) ||
-              snapshot.getChampionStops().has(inChunk);
-
-        if (staged && !read.beaten.has(inChunk)) {
-          // A legend in the champion's seat is not the champion
-          next.set(at, snapshot.getLegend(inChunk) == null ? CellAura.Fight : CellAura.Legend);
+      } else if (landmark === Landmark.GymLeader) {
+        // A gym is a fight waiting like any other. The Elite Four, the
+        // Champion and the Frontier Brains are fought in dungeons, whose
+        // gates show their own state
+        if (snapshot.getGymStops().has(inChunk) && !read.beaten.has(inChunk)) {
+          next.set(at, CellAura.Fight);
         }
       } else if (landmark === Landmark.WanderingNpc) {
         const standing = snapshot.getStandingNpc(inChunk);
@@ -1021,7 +1162,8 @@ export default function OverworldBoard(props: {
     }
 
     const down = (event: KeyboardEvent): void => {
-      if (event.repeat || !forTheGame(event)) {
+      // A dungeon floor over the board takes the keys itself
+      if (event.repeat || !forTheGame(event) || dungeonRun.walk.get() != null) {
         return;
       }
 
@@ -1189,22 +1331,6 @@ export default function OverworldBoard(props: {
 
       return leader == null ? LANDMARK_NAMES[landmark] : GYM_LEADER_NAMES[leader];
     }
-    if (landmark === Landmark.EliteFour) {
-      const member = spot.snapshot.getEliteMember(spot.cell);
-
-      return member == null ? LANDMARK_NAMES[landmark] : ELITE_MEMBER_NAMES[member];
-    }
-    if (landmark === Landmark.Champion) {
-      const legend = spot.snapshot.getLegend(spot.cell);
-
-      if (legend != null) {
-        return LEGEND_NAMES[legend];
-      }
-
-      const champion = spot.snapshot.getChampion(spot.cell);
-
-      return champion == null ? LANDMARK_NAMES[landmark] : CHAMPION_NAMES[champion];
-    }
     if (landmark === Landmark.FrontierBrain) {
       const brain = spot.snapshot.getFrontierBrain(spot.cell);
 
@@ -1253,71 +1379,101 @@ export default function OverworldBoard(props: {
                   : getSkybox(localNow(), latitudeOf(loaded().chunkY)).horizon,
               }}
             >
-              <ChunkCanvas
-                biome={loaded().biome}
-                weather={loaded().weather}
-                lamp={loaded().lamp}
-                underground={loaded().underground}
-                charset={charset()}
-                strangers={sight()?.strangers ?? null}
-                mount={mount()}
-                // The camera belongs to the player rather than to the
-                // chunk: walking over a boundary swaps the board out
-                // and a camera living down there would face front
-                // again every time
-                yaw={yaw()}
-                // How far north or south this is, which is the one
-                // thing about the light that is the world's rather
-                // than the clock's
-                latitude={latitudeOf(loaded().chunkY)}
-                onTurn={(turned) => {
-                  setYaw(turned);
-                }}
-                caption={naming(loaded())}
-                at={[atX(), atY()]}
-                origin={[originX(), originY()]}
-                facing={facing()}
-                landmarks={loaded().landmarks}
-                phenomena={afoot()}
-                ground={loaded().ground}
-                wanderers={loaded().wanderers}
-                coats={loaded().coats}
-                // What is on each bush this window, which is what
-                // decides the plant drawn on the patch
-                berries={loaded().berries}
-                picked={pickedHere()}
-                dug={dugHere()}
-                auras={auras()}
-                beacons={loaded().beacons}
-                decorations={loaded().decorations}
-                spawns={standingHere()}
-                goal={walkGoal()}
-                label={titleOf}
-                // Said when one is actually drawn rather than when a
-                // window says one was rolled: the board straddles
-                // several chunks and reaches further than it draws, so
-                // the two are not the same shiny and were never the
-                // same moment
-                onShiny={() => {
-                  playEffect(Effect.ShinySparkle);
-                }}
-                onHerald={(rank) => {
-                  playEffect(
-                    rank === 'mythical' ? Effect.MythicalAppears : Effect.LegendaryAppears,
-                  );
-                }}
-                onPress={press}
-                onPlaced={(found) => {
-                  // Stored rather than called: a setter handed a
-                  // function would run it as an updater
-                  setSpotOf(() => found);
-                }}
-              />
+              <Show when={!covered()}>
+                <ChunkCanvas
+                  biome={loaded().biome}
+                  weather={loaded().weather}
+                  lamp={loaded().lamp}
+                  underground={loaded().underground}
+                  charset={charset()}
+                  strangers={sight()?.strangers ?? null}
+                  mount={mount()}
+                  // The camera belongs to the player rather than to the
+                  // chunk: walking over a boundary swaps the board out
+                  // and a camera living down there would face front
+                  // again every time
+                  yaw={yaw()}
+                  // How far north or south this is, which is the one
+                  // thing about the light that is the world's rather
+                  // than the clock's
+                  latitude={latitudeOf(loaded().chunkY)}
+                  onTurn={(turned) => {
+                    setYaw(turned);
+                  }}
+                  caption={naming(loaded())}
+                  at={[atX(), atY()]}
+                  origin={[originX(), originY()]}
+                  facing={facing()}
+                  landmarks={loaded().landmarks}
+                  phenomena={afoot()}
+                  ground={loaded().ground}
+                  wanderers={loaded().wanderers}
+                  coats={loaded().coats}
+                  // What is on each bush this window, which is what
+                  // decides the plant drawn on the patch
+                  berries={loaded().berries}
+                  picked={pickedHere()}
+                  dug={dugHere()}
+                  auras={auras()}
+                  beacons={loaded().beacons}
+                  gates={gates()}
+                  decorations={loaded().decorations}
+                  spawns={standingHere()}
+                  goal={walkGoal()}
+                  label={titleOf}
+                  // Said when one is actually drawn rather than when a
+                  // window says one was rolled: the board straddles
+                  // several chunks and reaches further than it draws, so
+                  // the two are not the same shiny and were never the
+                  // same moment
+                  onShiny={() => {
+                    playEffect(Effect.ShinySparkle);
+                  }}
+                  onHerald={(rank) => {
+                    playEffect(
+                      rank === 'mythical' ? Effect.MythicalAppears : Effect.LegendaryAppears,
+                    );
+                  }}
+                  onPress={press}
+                  onPlaced={(found) => {
+                    // Stored rather than called: a setter handed a
+                    // function would run it as an updater
+                    setSpotOf(() => found);
+                  }}
+                />
+              </Show>
               {notes.view()}
             </div>
           </>
         )}
       </Show>
+
+      {/* A dungeon floor, laid over the world while a run is open */}
+      <DungeonLayer
+        store={dungeonRun}
+        // A cleared run turns its gate, so the gates are read again
+        attach={(layer) =>
+          attachDungeonBoard({
+            ...layer,
+            closed: (run) => {
+              if (run.status === 'cleared') {
+                askGatesAgain();
+              }
+              layer.closed(run);
+            },
+          })
+        }
+        tally={dungeonTally}
+        charset={charset()}
+        onFight={(battle) => {
+          game.setBattle(battle);
+        }}
+        onClosed={recheck}
+        onCatch={(encounter) => {
+          game.setEncounter(encounter);
+        }}
+        refresh={game.records()}
+      />
 
       {/* The walk went to another screen, so this one is a picture of
           where the player used to be. It is drawn over the board

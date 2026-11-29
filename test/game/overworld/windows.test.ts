@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 /** The chunk keys a watch is open on, as the mock sees them */
 const open = new Set<string>();
@@ -23,11 +23,17 @@ vi.mock('../../../src/auth/snapshots', () => ({
   listLatheredHoneyTrees: vi.fn().mockResolvedValue([]),
 }));
 
+const { default: registerWorldData } = await import('../../../src/data/world');
 const { createStore } = await import('../../../src/game/store');
 const { default: createBoardWindows } = await import('../../../src/game/overworld/windows');
 const { boardChunks } = await import('../../../src/game/overworld/board-view');
 const { BOARD_CENTER } = await import('../../../src/game/overworld/board-metrics');
 const { CHUNK_CELLS } = await import('../../../src/overworld/chunk');
+
+// Placing a chunk's gates asks the species registry, which a bare test leaves empty
+beforeAll(() => {
+  registerWorldData();
+});
 
 function standing(): {
   walk: {

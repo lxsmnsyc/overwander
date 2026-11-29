@@ -42,8 +42,10 @@ function teraSites(world: World): [Chunk, number][] {
 }
 
 /**
- * Every landmark over the square, in a digest, with each Tera crystal
- * read as the cache it was carved from
+ * Every rolled landmark over the square, in a digest, with each Tera
+ * crystal read as the cache it was carved from. Dungeon gates are
+ * placed after the rolls on cells nothing else holds, so they are left
+ * out
  */
 function landmarkDigest(world: World): string {
   let value = 0x811c9dc5;
@@ -53,6 +55,10 @@ function landmarkDigest(world: World): string {
       const cells = [...world.getChunk(x, y).getLandmarkCells()].sort((a, b) => a[0] - b[0]);
 
       for (const [cell, landmark] of cells) {
+        if (landmark === Landmark.DungeonGate) {
+          continue;
+        }
+
         const was = landmark === Landmark.TeraRaid ? Landmark.ItemCache : landmark;
         const text = `${x},${y},${cell},${was};`;
 
@@ -84,17 +90,19 @@ describe('Tera crystals', () => {
 
   it('takes only rolls that were caches, so every other landmark stands where it did', () => {
     // Pinned before the crystal was carved out: with each crystal read
-    // back as its cache, every map is exactly what it was
+    // back as its cache, every map is exactly what it was. The surface
+    // digests moved on purpose when the Champion lot left the towns
     for (const [generation, surface, cave] of [
-      [Generation.First, '2ee5061e', '8edfc703'],
-      [Generation.Second, '3cb3eb9d', '770026f7'],
+      [Generation.First, '660a14a7', '8edfc703'],
+      [Generation.Second, '2a834e89', '770026f7'],
     ] as const) {
       const pinned = new World('overworld', Depth.Surface, generation);
 
       expect(landmarkDigest(pinned)).toBe(surface);
       expect(landmarkDigest(pinned.at(Depth.Cave))).toBe(cave);
     }
-  });
+    // Four whole-map digests: past the default 20 s on a loaded machine
+  }, 60_000);
 
   it('holds a species its own biome spawns there, at any stage, never a legend', () => {
     let staged = 0;

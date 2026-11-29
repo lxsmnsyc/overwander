@@ -1,3 +1,5 @@
+import { HIDEOUT_CHANCE, HIDEOUT_OPENS_AT, isHideoutOpen } from '../data/overworld/dungeon-hideout';
+import { getSharedWindow } from '../model/dungeon-record';
 import { toZoneKey } from '../model/local-time';
 import AleaRNG from '../core/alea';
 import {
@@ -7,7 +9,6 @@ import {
   getBiomeRoster,
   getSpawnPool,
   getTownPool,
-  hasSpawnPool,
   pickSpawn,
   spawnBand,
   spawnRanks,
@@ -24,7 +25,7 @@ import {
   getWingPattern,
   listTrueShadows,
 } from '../data/species';
-import { SpawnSurface, TimeOfDay, getSeason, getTimeOfDay } from '../data/ids/biome';
+import { type SpawnSurface, TimeOfDay, getSeason, getTimeOfDay } from '../data/ids/biome';
 import type Biome from '../data/ids/biome';
 import type { Items } from '../data/ids/items';
 import type { ItemStack } from '../data/overworld/item-pool';
@@ -35,9 +36,7 @@ import type Lairs from '../data/overworld/lair';
 import {
   getBiomeLairs,
   getCaveLairs,
-  getLairResidents,
   getSpeciesLairs,
-  lairStandsOn,
   pickLairSpecies,
 } from '../data/overworld/lair';
 import Npc, { EXECUTIVE_CHARSETS, type Executive } from '../data/overworld/npc';
@@ -50,33 +49,13 @@ import {
   getSyndicate,
 } from '../data/overworld/syndicate';
 import {
-  BIOME_ELITE_MEMBERS,
   BIOME_GYM_LEADERS,
-  CHAMPIONS,
-  CHAMPION_CHARSETS,
-  CHAMPION_PARTIES,
-  type Champion,
-  ELITE_MEMBER_CHARSETS,
-  ELITE_MEMBER_SIGNATURES,
   EXPERT_PARTY_SIZE,
-  type EliteMember,
-  FRONTIER_BRAINS,
-  FRONTIER_BRAIN_CHARSETS,
-  FRONTIER_BRAIN_RULES,
-  FRONTIER_TEAM_SIZE,
   type FrontierBrain,
-  FrontierRule,
   GYM_LEADER_CHARSETS,
   GYM_LEADER_SIGNATURES,
   type GymLeader,
-  LEGENDS,
-  LEGEND_CHARSETS,
-  LEGEND_PARTIES,
-  type Legend,
-  getFrontierParty as frontierParty,
-  getEliteMemberRoster,
   getGymLeaderRoster,
-  getRentalPool,
 } from '../data/overworld/experts';
 import {
   ACE_PARTY_SIZE,
@@ -88,6 +67,7 @@ import {
   getTrainerPool,
   isAceTrainer,
 } from '../data/overworld/trainers';
+import { rollCellBrain } from '../data/overworld/dungeon-frontier';
 import Phenomenon, { BIOME_PHENOMENA } from '../data/overworld/phenomenon';
 import { rollTraderOffer } from './trader';
 import {
@@ -97,14 +77,11 @@ import {
   rollGeologistStock,
   rollVendorStock,
 } from '../data/overworld/vendor';
-import Weather, {
-  WEATHER_SPAWN_BOOST,
-  favorsEverything,
-  spawnFavoredTypes,
-} from '../data/overworld/weather';
+import Weather, { WEATHER_SPAWN_BOOST, spawnFavoredTypes } from '../data/overworld/weather';
 import getWorld from './current';
 import type Chunk from './chunk';
 import { canStageBoss } from './raid';
+import { canHostOn, listLairsOn, listStageableLairs, readDrawnSurface } from './lair-hosts';
 import { getTotemsOf } from '../data/overworld/totems';
 import { isAlphaSpecies } from '../data/overworld/alphas';
 import { CANON_NOBLES, CANON_NOBLE_SHARE } from '../data/overworld/nobles';
@@ -144,38 +121,6 @@ function expertParty(pool: Species[], signature: Species, seed: string): Spawn[]
 }
 
 /**
- * A party out of the crate: the species are drawn as well as the
- * values, which is what makes a rented three a rented three. With
- * replacement, since the crate is what it is and two of a kind is a
- * hand the house can deal
- */
-function rentedParty(pool: Species[], size: number, seed: string): Spawn[] {
-  const rng = new AleaRNG(seed);
-
-  const party: Spawn[] = [];
-
-  for (let at = 0; at < size; at += 1) {
-    party.push([pool[Math.floor(rng.random() * pool.length)], rng.int32(), rng.int32()]);
-  }
-  return party;
-}
-
-/**
- * A named party rolled out: the species are the trainer's own, so
- * only the individual and trait values are drawn
- */
-function signatureParty(species: Species[], seed: string): Spawn[] {
-  const rng = new AleaRNG(seed);
-
-  const party: Spawn[] = [];
-
-  for (const one of species) {
-    party.push([one, rng.int32(), rng.int32()]);
-  }
-  return party;
-}
-
-/**
  * One spawn roll: the species, the 32-bit individual value that
  * drives its IVs, and the 32-bit trait value whose four 8-bit
  * slices drive its level, gender, ability and nature
@@ -197,7 +142,7 @@ export const SPAWN_COUNT = 8;
  * How often a Team Rocket stop is Giovanni himself rather than a
  * grunt: the rare band's own odds, so a walk remembers meeting him
  */
-export const GIOVANNI_CHANCE = 1 / 64;
+export const GIOVANNI_CHANCE = HIDEOUT_CHANCE;
 
 /**
  * How many a Team Rocket stop fields, whoever is standing there: a
@@ -219,17 +164,11 @@ const enum RocketRank {
 
 export { RocketRank };
 
+/** A minute in milliseconds, to take the zone off a local instant */
+const LOCAL_MINUTE = 60 * 1000;
+
 /** One window in eight puts an executive on the cell */
 export const EXECUTIVE_CHANCE = 1 / 8;
-
-/**
- * How often the seat at the top of a league holds a legend instead of
- * its champion: the same one window in sixty-four Giovanni turns up
- * on. Under a sky that favours everything it is every window, since
- * those four are the rarest weather in the game and a walk that finds
- * one should find what it is worth
- */
-export const LEGEND_CHANCE = 1 / 64;
 
 /** How many surfaces a pool key has to hold apart: land, water and ice */
 const SURFACES = 3;
@@ -499,11 +438,7 @@ export default class ChunkSnapshot {
 
   /** The cell's surface, with ice that has no pool of its own walked like the land around it */
   private drawnSurface(cell: number): SpawnSurface {
-    const surface = this.chunk.getCellSurface(cell);
-
-    return surface === SpawnSurface.Ice && !hasSpawnPool(this.biomeAt(cell), SpawnSurface.Ice)
-      ? SpawnSurface.Land
-      : surface;
+    return readDrawnSurface(this.biomeAt(cell), this.chunk.getCellSurface(cell));
   }
 
   /** What a town's streets may roll this window, crowded the same way */
@@ -835,25 +770,54 @@ export default class ChunkSnapshot {
         if (landmark !== Landmark.LegendaryLair) {
           continue;
         }
-        const lairs = this.stageableLairs(cell);
+        const roll = this.rollLair(cell, 'raid');
 
-        if (lairs.length === 0 || (dark && this.trueShadowsAt(cell).length > 0)) {
+        if (roll == null || (dark && this.trueShadowsAt(cell).length > 0)) {
           continue;
         }
-        const rng = new AleaRNG(`${this.key}${this.raidTimestamp}raid${cell}`);
-        // The draws land in order: the lair, then the trait value
-        // its resident's nature and ability derive from
-        const lair = lairs[Math.floor(rng.random() * lairs.length)];
-
-        raids.set(cell, {
-          lair,
-          species: pickLairSpecies(lair, this.hostsAt(cell), rng.int32()),
-          traitValue: rng.int32(),
-        });
+        raids.set(cell, roll);
       }
       this.raids = raids;
     }
     return this.raids;
+  }
+
+  /**
+   * A lair's roll under a name: the lair, who is at home in it and the
+   * trait value they derive from, drawn off the window and the cell. The
+   * name keeps one lair's rolls apart, so the raid's and the dungeon's
+   * are separate draws. Null where no lair of the tile can stage a resident
+   */
+  private rollLair(cell: number, name: string): RaidRoll | null {
+    const lairs = this.stageableLairs(cell);
+
+    if (lairs.length === 0) {
+      return null;
+    }
+
+    // The draws land in order: the lair, then the species, then the trait value
+    // its resident's nature and ability derive from
+    const rng = new AleaRNG(`${this.key}${this.raidTimestamp}${name}${cell}`);
+    const lair = lairs[Math.floor(rng.random() * lairs.length)];
+
+    return {
+      lair,
+      species: pickLairSpecies(lair, this.hostsAt(cell), rng.int32()),
+      traitValue: rng.int32(),
+    };
+  }
+
+  /**
+   * The legendary the dungeon under a lair holds this window. It is the
+   * dungeon's own roll, kept apart from the raid beside the gate (which
+   * may stage another), and it is the same under a dark day. Null for a
+   * cell that is no lair, or one no lair of the tile's biome can stage a
+   * resident on
+   */
+  getLairLegend(cell: number): RaidRoll | null {
+    return this.chunk.getLandmarkCells().get(cell) === Landmark.LegendaryLair
+      ? this.rollLair(cell, 'lair')
+      : null;
   }
 
   private fallenLairs: Set<number> | null = null;
@@ -1144,36 +1108,21 @@ export default class ChunkSnapshot {
   private hostsAt(cell: number): (species: Species) => boolean {
     const surface = this.drawnSurface(cell);
 
-    return (species) => canStageBoss(species) && fitsSurface(species, surface);
+    return (species) => canHostOn(species, surface);
   }
 
   /** The cell's own biome's lairs whose place may be on the cell, water or not */
   private lairsAt(cell: number): Lairs[] {
-    const wet = this.drawnSurface(cell) === SpawnSurface.Water;
-    const lairs: Lairs[] = [];
-
-    for (const lair of this.lairsHere(this.biomeAt(cell))) {
-      if (lairStandsOn(lair, wet)) {
-        lairs.push(lair);
-      }
-    }
-    return lairs;
+    return listLairsOn(this.biomeAt(cell), this.drawnSurface(cell), this.depth === Depth.Cave);
   }
 
   /** The lairs standing on this cell with at least one resident it can stage */
   private stageableLairs(cell: number): Lairs[] {
-    const hosts = this.hostsAt(cell);
-    const lairs: Lairs[] = [];
-
-    for (const lair of this.lairsAt(cell)) {
-      for (const resident of getLairResidents(lair)) {
-        if (hosts(resident)) {
-          lairs.push(lair);
-          break;
-        }
-      }
-    }
-    return lairs;
+    return listStageableLairs(
+      this.biomeAt(cell),
+      this.drawnSurface(cell),
+      this.depth === Depth.Cave,
+    );
   }
 
   private shadowRaids: Map<number, RaidRoll> | null = null;
@@ -1417,27 +1366,6 @@ export default class ChunkSnapshot {
           if (leader != null) {
             dress(cell, GYM_LEADER_CHARSETS[leader]);
           }
-        } else if (landmark === Landmark.EliteFour) {
-          const member = this.getEliteMember(cell);
-
-          if (member != null) {
-            dress(cell, ELITE_MEMBER_CHARSETS[member]);
-          }
-        } else if (landmark === Landmark.Champion) {
-          const legend = this.getLegend(cell);
-          const champion = legend == null ? this.getChampion(cell) : null;
-
-          if (legend != null) {
-            dress(cell, LEGEND_CHARSETS[legend]);
-          } else if (champion != null) {
-            dress(cell, CHAMPION_CHARSETS[champion]);
-          }
-        } else if (landmark === Landmark.FrontierBrain) {
-          const brain = this.getFrontierBrain(cell);
-
-          if (brain != null) {
-            dress(cell, FRONTIER_BRAIN_CHARSETS[brain]);
-          }
         } else if (landmark === Landmark.Market) {
           dress(cell, npcSheets(Npc.Vendor));
         } else if (landmark === Landmark.PokemonCenter) {
@@ -1450,12 +1378,14 @@ export default class ChunkSnapshot {
   }
 
   /**
-   * Who is barring this Team Rocket cell this window, or null where
-   * the cell is not one. One draw settles all three ranks, so they
-   * cannot overlap: the boss at one in sixty-four, an executive at
-   * one in eight, and a grunt the rest of the time
+   * Who is barring this Team Rocket cell as a stop this window, or null
+   * where the cell is not one. One draw settles all three ranks, so they
+   * cannot overlap: an executive at one in eight, a grunt the rest of
+   * the time. The boss's own band is a grunt's now that he keeps a
+   * hideout (`getRocketRank`); only a window before hideouts opened
+   * still rolls him as a stop, so a stop staged then reads back as it was
    */
-  getRocketRank(cell: number): RocketRank | null {
+  getStopRank(cell: number): RocketRank | null {
     if (this.chunk.getLandmarkCells().get(cell) !== Landmark.TeamRocket) {
       return null;
     }
@@ -1463,9 +1393,37 @@ export default class ChunkSnapshot {
     const rolled = new AleaRNG(`${this.key}${this.npcTimestamp}boss${cell}`).random();
 
     if (rolled < GIOVANNI_CHANCE) {
-      return RocketRank.Boss;
+      return this.npcTimestamp < HIDEOUT_OPENS_AT ? RocketRank.Boss : RocketRank.Grunt;
     }
     return rolled < GIOVANNI_CHANCE + EXECUTIVE_CHANCE ? RocketRank.Executive : RocketRank.Grunt;
+  }
+
+  /** Whether the cell holds a syndicate hideout in the dungeon window this snapshot's instant falls in */
+  isHideoutHere(cell: number): boolean {
+    if (this.chunk.getLandmarkCells().get(cell) !== Landmark.TeamRocket) {
+      return false;
+    }
+    // A biome with nothing to field a party from holds no hideout, as the entrance says
+    return (
+      this.fightBands(this.biomeAt(cell)) != null &&
+      isHideoutOpen(
+        this.chunk.seed,
+        cell,
+        getSharedWindow(this.timestamp - this.offset * LOCAL_MINUTE),
+      )
+    );
+  }
+
+  /**
+   * Who stands at this Team Rocket cell, as the board shows them: the
+   * boss where the cell holds a hideout in this dungeon window, and
+   * otherwise the stop's own rank. A stop never fields the boss
+   * (`getStopRank`), only the hideout does
+   */
+  getRocketRank(cell: number): RocketRank | null {
+    const rank = this.getStopRank(cell);
+
+    return rank != null && this.isHideoutHere(cell) ? RocketRank.Boss : rank;
   }
 
   /**
@@ -1483,7 +1441,7 @@ export default class ChunkSnapshot {
    * of them is no likelier to field one than a team with four
    */
   getRocketExecutive(cell: number): Executive | null {
-    if (this.getRocketRank(cell) !== RocketRank.Executive) {
+    if (this.getStopRank(cell) !== RocketRank.Executive) {
       return null;
     }
 
@@ -1557,6 +1515,75 @@ export default class ChunkSnapshot {
   private rocketStops: Map<number, Spawn[]> | null = null;
 
   /**
+   * The six a Team Rocket rank draws from this biome's bands, or null
+   * where the biome has no pool to fight from. Every draw comes off
+   * `rng`, so a stop and a hideout foe share the one recipe
+   */
+  private draftRocketParty(cell: number, rank: RocketRank, rng: AleaRNG): Spawn[] | null {
+    const fielded = this.fightBands(this.biomeAt(cell));
+
+    if (fielded == null) {
+      return null;
+    }
+
+    const draw = (band: SpawnRarityGroups['base']): Spawn => {
+      const entry = band[Math.floor(rng.random() * band.length)];
+
+      return [entry.species, rng.int32(), rng.int32()];
+    };
+    const drawMany = (band: SpawnRarityGroups['base'], size: number): Spawn[] => {
+      const party: Spawn[] = [];
+
+      for (let at = 0; at < size; at += 1) {
+        party.push(draw(band));
+      }
+      return party;
+    };
+    const [commons, uncommons, rares] = fielded;
+
+    if (rank === RocketRank.Boss) {
+      // The ground they are standing on, and nowhere else: a lair is a
+      // place, so a biome that hosts none has no legendary to have been
+      // taken from it and the boss fields a sixth rare
+      const homes = this.lairsHere(this.biomeAt(cell));
+      const party = drawMany(rares, ROCKET_PARTY_SIZE - 1);
+
+      if (homes.length > 0) {
+        const lair = homes[Math.floor(rng.random() * homes.length)];
+
+        party.push([pickLairSpecies(lair, () => true, rng.int32()), rng.int32(), rng.int32()]);
+      } else {
+        party.push(draw(rares));
+      }
+      return party;
+    }
+    if (rank === RocketRank.Executive) {
+      return drawMany(rares, ROCKET_PARTY_SIZE);
+    }
+    // Weakest first, and two out of each of the biome's three bands: a
+    // grunt is the one rank that reaches the whole pool rather than the
+    // top of it, which is what makes the commonest fight in the world
+    // the only way to meet some of what lives there
+    return [
+      draw(commons),
+      draw(commons),
+      draw(uncommons),
+      draw(uncommons),
+      draw(rares),
+      draw(rares),
+    ];
+  }
+
+  /**
+   * The party a hideout's foe fields at this Team Rocket cell: the
+   * stop's own recipe for the rank, drawn off the run's seed rather
+   * than the window's. Null where the biome has nothing to fight from
+   */
+  getHideoutParty(cell: number, rank: RocketRank, seed: string): Spawn[] | null {
+    return this.draftRocketParty(cell, rank, new AleaRNG(seed));
+  }
+
+  /**
    * The window's Team Rocket stops, keyed by their landmark cell.
    * Everybody fields six, weakest first, and the rank says out of
    * what: a grunt takes one commoner, two of the uncommon band and
@@ -1574,64 +1601,11 @@ export default class ChunkSnapshot {
           continue;
         }
 
-        const fielded = this.fightBands(this.biomeAt(cell));
+        const rng = new AleaRNG(`${this.key}${this.npcTimestamp}rocket${cell}`);
+        const party = this.draftRocketParty(cell, this.getStopRank(cell) ?? RocketRank.Grunt, rng);
 
-        if (fielded != null) {
-          const rng = new AleaRNG(`${this.key}${this.npcTimestamp}rocket${cell}`);
-          const draw = (band: SpawnRarityGroups['base']): Spawn => {
-            const entry = band[Math.floor(rng.random() * band.length)];
-
-            return [entry.species, rng.int32(), rng.int32()];
-          };
-          const drawMany = (band: SpawnRarityGroups['base'], size: number): Spawn[] => {
-            const party: Spawn[] = [];
-
-            for (let at = 0; at < size; at += 1) {
-              party.push(draw(band));
-            }
-            return party;
-          };
-
-          const [commons, uncommons, rares] = fielded;
-          const rank = this.getRocketRank(cell);
-
-          if (rank === RocketRank.Boss) {
-            // The ground they are standing on, and nowhere else: a
-            // lair is a place, so a biome that hosts none has no
-            // legendary to have been taken from it and the boss
-            // fields a sixth rare
-            const homes = this.lairsHere(this.biomeAt(cell));
-            const party = drawMany(rares, ROCKET_PARTY_SIZE - 1);
-
-            if (homes.length > 0) {
-              const lair = homes[Math.floor(rng.random() * homes.length)];
-
-              party.push([
-                pickLairSpecies(lair, () => true, rng.int32()),
-                rng.int32(),
-                rng.int32(),
-              ]);
-            } else {
-              party.push(draw(rares));
-            }
-            stops.set(cell, party);
-          } else if (rank === RocketRank.Executive) {
-            stops.set(cell, drawMany(rares, ROCKET_PARTY_SIZE));
-          } else {
-            // Weakest first, and two out of each of the biome's three
-            // bands: a grunt is the one rank that reaches the whole
-            // pool rather than the top of it, which is what makes the
-            // commonest fight in the world the only way to meet some
-            // of what lives there
-            stops.set(cell, [
-              draw(commons),
-              draw(commons),
-              draw(uncommons),
-              draw(uncommons),
-              draw(rares),
-              draw(rares),
-            ]);
-          }
+        if (party != null) {
+          stops.set(cell, party);
         }
       }
       this.rocketStops = stops;
@@ -1727,22 +1701,6 @@ export default class ChunkSnapshot {
     return seated[Math.floor(rng.random() * seated.length)] ?? null;
   }
 
-  /**
-   * Which of the Elite Four holds this cell this window, or null. The
-   * biome names the candidates the way it does for the gyms, and the
-   * seat turns over every window the same way
-   */
-  getEliteMember(cell: number): EliteMember | null {
-    if (this.chunk.getLandmarkCells().get(cell) !== Landmark.EliteFour) {
-      return null;
-    }
-
-    const seated = BIOME_ELITE_MEMBERS[this.chunk.biome];
-    const rng = new AleaRNG(`${this.key}${this.npcTimestamp}elite${cell}`);
-
-    return seated[Math.floor(rng.random() * seated.length)] ?? null;
-  }
-
   private gymStops: Map<number, Spawn[]> | null = null;
 
   /**
@@ -1784,61 +1742,6 @@ export default class ChunkSnapshot {
     return this.gymStops;
   }
 
-  private eliteStops: Map<number, Spawn[]> | null = null;
-
-  /**
-   * The window's Elite Four parties, keyed by their landmark cell:
-   * five of the resident member's own kind, and their signature last
-   */
-  getEliteStops(): Map<number, Spawn[]> {
-    if (this.eliteStops == null) {
-      const stops = new Map<number, Spawn[]>();
-
-      for (const [cell, landmark] of this.chunk.getLandmarkCells()) {
-        if (landmark !== Landmark.EliteFour) {
-          continue;
-        }
-
-        const member = this.getEliteMember(cell);
-
-        if (member == null) {
-          continue;
-        }
-
-        const pool = getEliteMemberRoster(member);
-
-        if (pool.length > 0) {
-          stops.set(
-            cell,
-            expertParty(
-              pool,
-              ELITE_MEMBER_SIGNATURES[member],
-              `${this.key}${this.npcTimestamp}elite${cell}`,
-            ),
-          );
-        }
-      }
-      this.eliteStops = stops;
-    }
-    return this.eliteStops;
-  }
-
-  /**
-   * Which champion holds the seat at this cell this window, or null
-   * when the cell holds none. A league rather than a country decides
-   * who a champion is, so this rolls over every champion, and turns
-   * over every window the way a gym's leader does
-   */
-  getChampion(cell: number): Champion | null {
-    if (this.chunk.getLandmarkCells().get(cell) !== Landmark.Champion) {
-      return null;
-    }
-
-    const rng = new AleaRNG(`${this.key}${this.npcTimestamp}champion${cell}`);
-
-    return CHAMPIONS[Math.floor(rng.random() * CHAMPIONS.length)] ?? null;
-  }
-
   /**
    * Which Brain keeps the facility at this cell, or null when the
    * cell holds none. A facility is a building rather than a country,
@@ -1850,123 +1753,7 @@ export default class ChunkSnapshot {
       return null;
     }
 
-    const rng = new AleaRNG(`${this.chunk.seed}frontier${cell}`);
-
-    return FRONTIER_BRAINS[Math.floor(rng.random() * FRONTIER_BRAINS.length)] ?? null;
-  }
-
-  private readonly frontierStops = new Map<string, Spawn[]>();
-
-  /**
-   * What the facility at this cell fields, or null where the cell
-   * keeps none.
-   *
-   * `gold` is whether the challenger already holds this house's
-   * silver symbol, which is what brings the Brain's second three out;
-   * it is the caller's question, since a chunk is the same for
-   * everybody and a badge case is not
-   */
-  getFrontierStop(cell: number, gold = false): Spawn[] | null {
-    const brain = this.getFrontierBrain(cell);
-
-    if (brain == null) {
-      return null;
-    }
-
-    const key = `${cell}:${gold ? 'gold' : 'silver'}`;
-    const held = this.frontierStops.get(key);
-
-    if (held != null) {
-      return held;
-    }
-
-    const seed = `${this.key}${this.npcTimestamp}frontier${key}`;
-    const named = frontierParty(brain, gold);
-    // The Dome names nobody in advance: its three are drawn against
-    // the challenger's once those are frozen, which is a question a
-    // chunk cannot answer
-    if (
-      FRONTIER_BRAIN_RULES[brain] === FrontierRule.Countered ||
-      FRONTIER_BRAIN_RULES[brain] === FrontierRule.Singled
-    ) {
-      this.frontierStops.set(key, []);
-      return [];
-    }
-
-    // A house with no party of its own rents like everybody else:
-    // the Factory's keeper draws three out of the crate
-    const party =
-      named.length > 0
-        ? signatureParty(named, seed)
-        : rentedParty(getRentalPool(), FRONTIER_TEAM_SIZE, seed);
-
-    this.frontierStops.set(key, party);
-    return party;
-  }
-
-  /**
-   * Which legend has taken the seat at this cell this window, or null
-   * for the windows the champion keeps it. A window roll rather than
-   * a fixture: the seat is the champion's, and a legend is only ever
-   * passing through
-   */
-  getLegend(cell: number): Legend | null {
-    if (this.chunk.getLandmarkCells().get(cell) !== Landmark.Champion) {
-      return null;
-    }
-
-    const rng = new AleaRNG(`${this.key}${this.npcTimestamp}legend${cell}`);
-    const rolled = rng.random();
-
-    if (!favorsEverything(this.npcWeather) && rolled >= LEGEND_CHANCE) {
-      return null;
-    }
-    return LEGENDS[Math.floor(rng.random() * LEGENDS.length)] ?? null;
-  }
-
-  private championStops: Map<number, Spawn[]> | null = null;
-
-  /**
-   * The window's Champion parties, keyed by their landmark cell: the
-   * champion's own named six, no shadows, the hardest fair fight there
-   * is, or the legend's own six on the windows one has the seat. Only
-   * what drives their rolls turns over with the window; the team
-   * itself does not
-   */
-  getChampionStops(): Map<number, Spawn[]> {
-    if (this.championStops == null) {
-      const stops = new Map<number, Spawn[]>();
-
-      for (const [cell, landmark] of this.chunk.getLandmarkCells()) {
-        if (landmark !== Landmark.Champion) {
-          continue;
-        }
-
-        const legend = this.getLegend(cell);
-
-        if (legend != null) {
-          stops.set(
-            cell,
-            signatureParty(LEGEND_PARTIES[legend], `${this.key}${this.npcTimestamp}legend${cell}`),
-          );
-          continue;
-        }
-
-        const champion = this.getChampion(cell);
-
-        if (champion != null) {
-          stops.set(
-            cell,
-            signatureParty(
-              CHAMPION_PARTIES[champion],
-              `${this.key}${this.npcTimestamp}champ${cell}`,
-            ),
-          );
-        }
-      }
-      this.championStops = stops;
-    }
-    return this.championStops;
+    return rollCellBrain(this.chunk.seed, cell);
   }
 
   /**

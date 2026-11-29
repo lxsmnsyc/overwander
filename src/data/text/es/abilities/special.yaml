@@ -12,5 +12,7 @@ Alpha:
   description: 80 veces sus PS y x1,5 en las demás estadísticas en lugar de las de un jefe. Con 3/4, 1/2 y 1/4 de PS repone su bando hasta 6 de su especie y cura a los que siguen en pie, y todos huyen cuando él cae.
 Noble:
   description: No puede debilitarse. Sus PS son su frenesí, y cuando se agota se calma y se va. Con 3/4, 1/2 y 1/4 queda aturdido 4 segundos, sin poder actuar y recibiendo x1,5 de los ataques, y cada 10 segundos entre medias estalla contra todos los rivales tras 1,8 segundos de preparación.
+Guardian:
+  description: '{health} veces sus PS, y ningún golpe le quita más del {hit}% de sus PS. No se le puede obligar a salir, atrapar ni cantar el Canto Mortal, nada le cambia la habilidad ni las estadísticas, y con {phase_1} y {phase_2} de PS se sacude los estados y las bajadas de estadísticas. Nada más puede debilitarlo mientras le queden PS.'
 Purified:
   description: La marca de un Pokémon Oscuro purificado, que no vale nada en combate. Como compañero, x1,5 de probabilidad de captura de un Pokémon Oscuro salvaje.

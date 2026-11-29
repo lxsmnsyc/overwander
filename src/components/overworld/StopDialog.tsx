@@ -6,20 +6,13 @@ import { startStopBattle } from '../../auth/stops';
 import Npc from '../../data/overworld/npc';
 import { getNpc, npcName, npcSheet } from '../../overworld/npcs';
 import { getSpeciesData } from '../../data/species';
-import {
-  FRONTIER_PARTY_LEVELS,
-  type LevelBand,
-  ROCKET_PARTY_LEVELS,
-  rentalOffer,
-} from '../../overworld/stop';
-import { FRONTIER_TEAM_SIZE } from '../../data/overworld/experts';
-import type { Spawn } from '../../overworld/chunk-snapshot';
+import { type LevelBand, ROCKET_PARTY_LEVELS } from '../../overworld/stop';
 import { levelInBand } from '../../overworld/encounter';
 import { openForm } from '../forms/stack';
 import { PickTeamForm } from '../forms/pick-team';
 import CatchBox, { type BoxEntry } from '../catches/CatchBox';
 import NpcSprite from './NpcSprite';
-import { Button, Dialog, DialogActions, HeroBand, Meta, useToast } from '../styled';
+import { Button, Dialog, DialogActions, HeroBand, useToast } from '../styled';
 import { CounterStep, CounterTerms, DockNote } from '../forms/terms';
 import { TEAM_SIZE } from '../../auth/teams';
 import { useGame } from '../app/game-context';
@@ -61,64 +54,6 @@ export default function StopDialog(props: StopDialogProps): JSX.Element {
   const toast = useToast();
 
   const stop = (): string | null => props.challenge?.[0] ?? null;
-
-  /**
-   * The six the Factory has on the table, and the places the player
-   * has taken off it. Both are read off the stop rather than stored,
-   * so walking away and back deals the same hand. A refusal belongs
-   * to the grunt that refused: reopened on another stop, the picks
-   * start over rather than greeting the player with the last one's
-   */
-  const [taken, setTaken] = createSignal<number[]>((was) =>
-    props.challenge == null ? (was ?? []) : [],
-  );
-  const rented = (): boolean => props.challenger?.rented === true;
-  const unseen = (): boolean => props.challenger?.unseen === true;
-  const offer = (): Spawn[] => {
-    const id = stop();
-
-    return id == null || !rented() ? [] : rentalOffer(id);
-  };
-  const crate = (): BoxEntry[] => {
-    const squares: BoxEntry[] = [];
-
-    for (const [at, [species, , traitValue]] of offer().entries()) {
-      squares.push({
-        id: `${at}`,
-        species,
-        shiny: false,
-        female: false,
-        egg: false,
-        progress: 0,
-        fainted: false,
-        mark: taken().includes(at) ? ('picked' as const) : undefined,
-        level: levelInBand(traitValue, FRONTIER_PARTY_LEVELS),
-        label: m.ow_lineup_square({
-          species: getSpeciesData(species).name,
-          level: levelInBand(traitValue, FRONTIER_PARTY_LEVELS),
-        }),
-      });
-    }
-    return squares;
-  };
-
-  const toggle = (id: string): void => {
-    const at = Number(id);
-
-    setTaken((held) => {
-      if (held.includes(at)) {
-        const kept: number[] = [];
-
-        for (const one of held) {
-          if (one !== at) {
-            kept.push(one);
-          }
-        }
-        return kept;
-      }
-      return held.length >= (props.challenger?.bring ?? FRONTIER_TEAM_SIZE) ? held : [...held, at];
-    });
-  };
 
   /**
    * The fielded party as squares. They are not catches and have no
@@ -218,10 +153,10 @@ export default function StopDialog(props: StopDialogProps): JSX.Element {
         onClose={props.onClose}
         title={props.challenger?.name ?? m.ow_team_rocket()}
         width="wide"
-        // The Factory's gold, or the Rocket ember, over the person
+        // The Rocket ember over the person
         hero={
           <HeroBand
-            tone={rented() ? 'gold' : 'ember'}
+            tone="ember"
             stage={<NpcSprite npc={props.npc} sheet={props.sheet} size={56} label="" />}
           >
             {greeting()}
@@ -241,78 +176,39 @@ export default function StopDialog(props: StopDialogProps): JSX.Element {
                   },
                   {
                     label: m.stop_bring(),
-                    value: m.stop_bring_value({ count: props.challenger?.bring ?? TEAM_SIZE }),
+                    value: m.stop_bring_value({ count: TEAM_SIZE }),
                   },
                   ...(props.challenger == null
                     ? []
                     : [{ label: m.ow_win(), value: props.challenger.wins }]),
                 ]}
               />
-              {/* A Frontier house rule changes the whole fight, so it is said in full */}
-              <Show when={props.challenger?.rule}>{(rule) => <Meta>{rule()}</Meta>}</Show>
               <CounterStep>{m.ow_their_lineup()}</CounterStep>
               {/* What they are fielding, in the same box of squares
                   the player reads their own pokemon in: a lineup laid
                   out the way a box is laid out is one they already
                   know how to read. Nothing here is theirs to press */}
-              {/* A house that answers what you bring has nothing to
-                  lay out yet, so the space says so rather than
-                  standing empty */}
-              <Show when={!unseen()} fallback={<Meta>{m.stop_unseen()}</Meta>}>
-                <CatchBox
-                  entries={lineup(record())}
-                  capacity={record().party.length}
-                  columns={3}
-                  tone="ember"
-                  cardOnly
-                />
-              </Show>
+              <CatchBox
+                entries={lineup(record())}
+                capacity={record().party.length}
+                columns={3}
+                tone="ember"
+                cardOnly
+              />
             </div>
           )}
         </Show>
 
-        {/* What the house has on the table, where it lends the
-            party: the six are laid out with the fight rather than
-            behind a second dialog, and the button waits for three */}
-        <Show when={rented()}>
-          <div class="flex flex-col gap-2">
-            <CounterStep>{m.stop_rent({ size: FRONTIER_TEAM_SIZE })}</CounterStep>
-            <CatchBox
-              entries={crate()}
-              capacity={crate().length}
-              columns={3}
-              tone="gold"
-              onOpen={toggle}
-            />
-          </div>
-        </Show>
-
         <DialogActions
           stack
-          note={
-            <DockNote>
-              {rented()
-                ? m.counter_note_picked({ count: taken().length, max: FRONTIER_TEAM_SIZE })
-                : m.counter_note_party()}
-            </DockNote>
-          }
+          note={<DockNote>{m.counter_note_party()}</DockNote>}
         >
           <Button
             tone="primary"
-            disabled={rented() && taken().length !== FRONTIER_TEAM_SIZE}
             onClick={() => {
-              if (rented()) {
-                const ids: string[] = [];
-
-                for (const at of taken()) {
-                  ids.push(String(at));
-                }
-                accept(ids);
-                return;
-              }
               // The challenge steps aside while the team is picked
               setPicking(true);
-              openForm(PickTeamForm, { player: props.user.uid, max: props.challenger?.bring })
+              openForm(PickTeamForm, { player: props.user.uid })
                 .then((team) => {
                   if (team == null) {
                     setPicking(false);

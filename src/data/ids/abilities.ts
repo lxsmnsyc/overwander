@@ -599,6 +599,12 @@ const enum Abilities {
    */
   Noble = 100007,
   /**
+   * What stands at the end of an explorable lair: a boss tuned for one
+   * player instead of a lobby, with a small multiple of the HP and a
+   * cap on every hit
+   */
+  Guardian = 100008,
+  /**
    * Signature (one per family, granted rather than rolled at birth).
    * They sit outside the pools walk, so a line's four ordinary
    * abilities stay four

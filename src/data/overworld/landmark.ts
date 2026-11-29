@@ -47,11 +47,22 @@ export const LANDMARK_NAMES = localeStringTable<Landmark>(
 /** What each is drawn as, where it is drawn as a thing at all */
 export const LANDMARK_ART: Record<number, LandmarkArt> = {};
 
+/**
+ * The landmarks placed after the roll rather than rolled: they have no
+ * record in `landmarks.yaml`, so no weight, no picture and no place in
+ * `LANDMARKS`. A weight of 0 in the pool would still move the roll's
+ * last-kind fallback, and with it the live world
+ */
+export const PLACED_LANDMARKS: ReadonlySet<Landmark> = new Set([Landmark.DungeonGate]);
+
 for (const [name, written] of Object.entries(
   v.parse(v.record(v.string(), LANDMARK), landmarksFile),
 )) {
   const landmark = idOf<Landmark>(LANDMARK_IDS, name, `landmarks.yaml: ${name}`);
 
+  if (PLACED_LANDMARKS.has(landmark)) {
+    throw new Error(`landmarks.yaml: ${name} is placed, not rolled, so it has no record`);
+  }
   LANDMARKS.push(landmark);
   LANDMARK_WEIGHTS[landmark] = written.weight;
   LANDMARK_ART[landmark] = {
@@ -62,9 +73,13 @@ for (const [name, written] of Object.entries(
 }
 LANDMARKS.sort((one, two) => one - two);
 
-// Every landmark the enum has is written down, so none is unrollable or nameless
+// Every landmark the enum has is written down, so none is unrollable or
+// nameless. A placed one needs its name only
 for (const [name, landmark] of Object.entries(LANDMARK_IDS)) {
-  if (!Object.hasOwn(LANDMARK_WEIGHTS, landmark) || !Object.hasOwn(LANDMARK_NAMES, landmark)) {
+  if (!Object.hasOwn(LANDMARK_NAMES, landmark)) {
+    throw new Error(`${name} needs a name in text/en`);
+  }
+  if (!PLACED_LANDMARKS.has(landmark) && !Object.hasOwn(LANDMARK_WEIGHTS, landmark)) {
     throw new Error(`${name} needs a record in landmarks.yaml and a name in text/en`);
   }
 }

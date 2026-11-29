@@ -19,25 +19,23 @@ import Landmark from '../../data/overworld/landmark';
 import Npc from '../../data/overworld/npc';
 import type Phenomenon from '../../data/overworld/phenomenon';
 import { PHENOMENON_NAMES } from '../../data/overworld/phenomenon';
+import type { DungeonRef } from '../../model/dungeon-record';
 import type { EncounterRecord } from '../../model/encounter-record';
 import type { GymSeatStanding } from '../../model/gym-seat-record';
 import { type StopRecord, stopIdOf } from '../../model/stop-record';
 import { throughMouth } from '../../overworld/cave';
+import type Chunk from '../../overworld/chunk';
 import { CHUNK_CELLS, worldCell } from '../../overworld/chunk';
 import getWorld from '../../overworld/current';
 import { Depth } from '../../overworld/depth';
 import type SafariSession from '../../overworld/safari';
+import readDungeonEntry, { type DungeonEntry } from '../dungeon/entry';
 import type { ActiveBattle } from '../session/types';
 import { GameDialog } from '../session/types';
 import { type Store, type WritableStore, createStore } from '../store';
 import { BOARD_CELLS, BOARD_CENTER, FIGHT_LANDMARKS, HARVEST_LANDMARKS } from './board-metrics';
 import { type BoardView, type Placed, findSpawnAt } from './board-view';
-import challengerOf, {
-  type StopChallenge,
-  championGate,
-  eliteGate,
-  frontierGate,
-} from './challengers';
+import challengerOf, { type StopChallenge } from './challengers';
 import { type EggSource, type EggState, stateOf } from './journey';
 import type { BoardWalk } from './walk';
 import type { BoardWindows } from './windows';
@@ -77,6 +75,8 @@ export const enum Opening {
   Lair = 6,
   /** An egg offered at a nest or a grotto */
   Egg = 7,
+  /** A dungeon's entrance: a run to resume, one to open, or a gate cleared this window */
+  Dungeon = 8,
 }
 
 /**
@@ -108,7 +108,8 @@ export type Opened =
       offer: EggOffer;
       /** The claim is with the server */
       taking: boolean;
-    };
+    }
+  | { kind: Opening.Dungeon; spot: Placed; entry: DungeonEntry };
 
 /** The open entry when it is of this kind, or null */
 export function getOpened<K extends Opening>(
@@ -135,6 +136,16 @@ export interface InteractDeps {
   announce: (at: number, empty: string, items: ItemStack[] | null) => void;
   /** An offered egg taken or missed */
   tookEgg: (taken: boolean) => void;
+  /**
+   * Which dungeon, if any, stands on a landmark cell (`dungeonAt` from
+   * the entrances). Left out, no landmark is an entrance
+   */
+  dungeonAt?: (chunk: Chunk, cell: number) => DungeonRef | null;
+  /**
+   * The dungeon a cell holds in any window, shut or open: a run left open
+   * there is gone back into even when the cell's window has turned
+   */
+  heldDungeonAt?: (chunk: Chunk, cell: number) => DungeonRef | null;
 }
 
 /** What the interactions read of the board, handed over once the board has it */
@@ -297,10 +308,8 @@ export default function createBoardInteractions(deps: InteractDeps): BoardIntera
 
   /** The fighting landmarks, which all go through the one challenge flow */
   const challengeAt = async (
-    loaded: BoardView,
     user: PlayerIdentity,
     spot: Placed,
-    at: number,
     landmark: Landmark,
   ): Promise<string | null> => {
     const grunt = landmark === Landmark.TeamRocket;
@@ -308,27 +317,6 @@ export default function createBoardInteractions(deps: InteractDeps): BoardIntera
     const who = staged?.name ?? m.ow_team_rocket();
     const stop = await enterStop(spot.snapshot, spot.cell);
 
-    if (stop === 'locked') {
-      // The ladder's three gates, each named by whoever stands there
-      const seated =
-        landmark === Landmark.EliteFour ? spot.snapshot.getEliteMember(spot.cell) : null;
-      const crowned =
-        landmark === Landmark.Champion && spot.snapshot.getLegend(spot.cell) == null
-          ? spot.snapshot.getChampion(spot.cell)
-          : null;
-      const housed =
-        landmark === Landmark.FrontierBrain ? loaded.snapshot.getFrontierBrain(at) : null;
-      if (seated != null) {
-        return eliteGate(seated, who);
-      }
-      if (crowned != null) {
-        return championGate(crowned, who);
-      }
-      if (housed != null) {
-        return frontierGate(housed, who);
-      }
-      return m.interact_not_taking({ who });
-    }
     if (stop === 'beaten') {
       // A beaten grunt may still owe the pokemon they left; everybody
       // else owed only the purse
@@ -463,7 +451,29 @@ export default function createBoardInteractions(deps: InteractDeps): BoardIntera
     }
 
     const landmark = loaded.landmarks.get(at);
+    // A landmark a dungeon kind has claimed is its entrance, whatever it was before
+    const dungeon =
+      landmark == null ? null : (deps.dungeonAt?.(spot.snapshot.chunk, spot.cell) ?? null);
 
+    if (dungeon != null) {
+      opened.set({ kind: Opening.Dungeon, spot, entry: await readDungeonEntry(dungeon) });
+      return null;
+    }
+
+    // A cell whose dungeon has shut (a hideout's window turned) is a stop
+    // again, unless the player left a run open in it: that is resumed
+    const held =
+      landmark == null ? null : (deps.heldDungeonAt?.(spot.snapshot.chunk, spot.cell) ?? null);
+
+    if (held != null) {
+      // A failed read leaves the cell its stop rather than barring the press
+      const entry = await readDungeonEntry(held).catch(() => null);
+
+      if (entry?.state === 'resume') {
+        opened.set({ kind: Opening.Dungeon, spot, entry });
+        return null;
+      }
+    }
     if (landmark === Landmark.ItemCache) {
       const stash = await claimItemCache(spot.snapshot, spot.cell);
 
@@ -487,7 +497,7 @@ export default function createBoardInteractions(deps: InteractDeps): BoardIntera
       return null;
     }
     if (landmark != null && FIGHT_LANDMARKS.has(landmark)) {
-      return challengeAt(loaded, user, spot, at, landmark);
+      return challengeAt(user, spot, landmark);
     }
     // What it shows is the region's whole market, so walking to one is the cost of trading
     if (landmark === Landmark.AuctionBoard) {

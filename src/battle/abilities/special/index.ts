@@ -1,5 +1,11 @@
 import { AttackPriority, EventPriority } from '../../../core/event-emitter';
 import { Stats } from '../../../data/constants/stats';
+import {
+  GUARDIAN_HEALTH_SCALE,
+  GUARDIAN_HIT_SHARE,
+  GUARDIAN_PHASES,
+} from '../../../data/constants/guardian';
+
 import Abilities from '../../../data/ids/abilities';
 import {
   DamageFlags,
@@ -31,6 +37,7 @@ import setupNobleAbility from './noble';
 import PROTECTED_ABILITIES from '../unsuppressible';
 
 export { default as PROTECTED_ABILITIES } from '../unsuppressible';
+export { GUARDIAN_HEALTH_SCALE, GUARDIAN_HIT_SHARE, GUARDIAN_PHASES };
 
 /**
  * A Boss' health is this many times what the species would otherwise have,
@@ -236,6 +243,52 @@ function refusesStatus(status: Statuses, cause: EffectCause, source: unknown): b
   );
 }
 
+/** What a guardian refuses, as a boss does: the moves that move abilities or stages about */
+const GUARDIAN_REFUSED_MOVES = BOSS_REFUSED_MOVES;
+
+/** What a guardian refuses to have done to it: trapping, and a Perish Song whoever sang it */
+const GUARDIAN_REFUSED_STATUSES = new Set<Statuses>([Statuses.Trapped, Statuses.Perishing]);
+
+/**
+ * Shed what the party hung on a unit, once for each of `thresholds` it
+ * crossed into since the last call: its statuses, its stat drops and
+ * the seeds, curses and confusion riding it. `crossed` holds how many
+ * each unit has crossed into
+ */
+function shedPhases(
+  unit: Unit,
+  health: number,
+  crossed: Map<Unit, number>,
+  thresholds: readonly number[],
+  ability: Abilities,
+): void {
+  const before = crossed.get(unit) ?? 0;
+  let reached = before;
+
+  while (
+    reached < thresholds.length &&
+    health <= unit.checkStat(Stats.HP, 0) * thresholds[reached]
+  ) {
+    reached++;
+  }
+  if (reached === before) {
+    return;
+  }
+  crossed.set(unit, reached);
+
+  const cause = { type: EffectType.Ability, ability, unit } as const;
+
+  unit.triggerAbility(ability);
+  for (const status of BOSS_SHED_STATUSES) {
+    const held = unit.status[status];
+
+    if (held != null) {
+      unit.removeStatus(status, held);
+    }
+  }
+  unit.resetStages(cause);
+}
+
 const setupAbilities = [
   /**
    * Boss: a raid-style stat wall, `BOSS_HEALTH_SCALE` times the HP and doubled
@@ -263,31 +316,7 @@ const setupAbilities = [
 
     /** Shed everything the party hung on it, once for each phase it crossed */
     function shed(unit: Unit, health: number): void {
-      const crossed = phases.get(unit) ?? 0;
-      let reached = crossed;
-
-      while (
-        reached < BOSS_PHASES.length &&
-        health <= unit.checkStat(Stats.HP, 0) * BOSS_PHASES[reached]
-      ) {
-        reached++;
-      }
-      if (reached === crossed) {
-        return;
-      }
-      phases.set(unit, reached);
-
-      const cause = { type: EffectType.Ability, ability: Abilities.Boss, unit } as const;
-
-      unit.triggerAbility(Abilities.Boss);
-      for (const status of BOSS_SHED_STATUSES) {
-        const held = unit.status[status];
-
-        if (held != null) {
-          unit.removeStatus(status, held);
-        }
-      }
-      unit.resetStages(cause);
+      shedPhases(unit, health, phases, BOSS_PHASES, Abilities.Boss);
     }
 
     /** Whether either end of this move is a raid boss */
@@ -562,6 +591,126 @@ const setupAbilities = [
           event.source.hasAbility(Abilities.Boss)
         ) {
           event.target = MoveTargets.None;
+        }
+      }),
+    ]);
+  }),
+
+  /**
+   * Guardian: what stands at the end of a lair, a boss tuned for one
+   * player. `GUARDIAN_HEALTH_SCALE` times the HP and no other stat
+   * scaled, no hit takes more than `GUARDIAN_HIT_SHARE` of its pool,
+   * and it sheds what the party hung on it at each of
+   * `GUARDIAN_PHASES`. Like a boss it cannot be forced out, trapped or
+   * sent a Perish Song, nothing moves its ability or stages about, and
+   * nothing fells it while its pool holds. Its casts, its moves and
+   * its heals are its own.
+   */
+  createAbility(Abilities.Guardian, (battle) => {
+    // How many of the phases each guardian has crossed into
+    const phases = new Map<Unit, number>();
+
+    /** Whether either end of this move is a guardian */
+    function touchesGuardian(event: { source: Unit; target: MoveTarget }): boolean {
+      return (
+        event.source.hasAbility(Abilities.Guardian) ||
+        (event.target.type === MoveTargetType.Unit &&
+          event.target.unit.hasAbility(Abilities.Guardian))
+      );
+    }
+
+    /** Whether the move is a forced switch-out aimed at a guardian that is not its caster */
+    function forcesGuardianOut(event: { move: Moves; target: MoveTarget; source: Unit }): boolean {
+      return (
+        FORCED_SWITCH_MOVES.has(event.move) &&
+        event.target.type === MoveTargetType.Unit &&
+        event.target.unit !== event.source &&
+        event.target.unit.hasAbility(Abilities.Guardian)
+      );
+    }
+
+    return new MergedLifecycle([
+      battle.on(BattleEvents.CheckUnitStat, EventPriority.Post, (event) => {
+        if (event.stat === Stats.HP && event.source.hasAbility(Abilities.Guardian)) {
+          event.value *= GUARDIAN_HEALTH_SCALE;
+        }
+      }),
+      // Whatever the hit, direct or not, it takes at most its share of the pool
+      battle.on(BattleEvents.UnitDamage, AttackPriority.Pre, (event) => {
+        if (
+          event.value > 0 &&
+          !(event.flags & DamageFlags.Cost) &&
+          event.target.hasAbility(Abilities.Guardian)
+        ) {
+          event.value = Math.min(
+            event.value,
+            Math.ceil(event.target.checkStat(Stats.HP, 0) * GUARDIAN_HIT_SHARE),
+          );
+        }
+      }),
+      battle.on(BattleEvents.UnitSetHealth, EventPriority.Post, (event) => {
+        if (event.source.alive && event.source.hasAbility(Abilities.Guardian)) {
+          shedPhases(event.source, event.value, phases, GUARDIAN_PHASES, Abilities.Guardian);
+        }
+      }),
+      // An effect that fells a pokemon outright, Destiny Bond among them,
+      // skips damage and so the cap: the pool decides, and no other way
+      battle.on(BattleEvents.UnitFaints, EventPriority.Pre, (event) => {
+        if (event.source.health > 0 && event.source.hasAbility(Abilities.Guardian)) {
+          event.disabled = true;
+
+          // For visual cues
+          event.source.triggerAbility(Abilities.Guardian);
+        }
+      }),
+      // The moves that move abilities or stages about find nothing to take hold of
+      battle.on(BattleEvents.CheckUnitTriggerMoveEffect, EventPriority.Post, (event) => {
+        if (event.success && GUARDIAN_REFUSED_MOVES.has(event.move) && touchesGuardian(event)) {
+          event.success = false;
+
+          event.source.triggerAbility(Abilities.Guardian);
+        }
+      }),
+      // Unfriendly switch-outs (Roar, Whirlwind) fail outright
+      battle.on(BattleEvents.UnitTriggerMoveEffect, AttackPriority.Pre, (event) => {
+        if (event.steps === 0 && forcesGuardianOut(event)) {
+          event.disabled = true;
+
+          // For visual cues
+          if (event.target.type === MoveTargetType.Unit) {
+            event.target.unit.triggerAbility(Abilities.Guardian);
+          }
+
+          event.source.triggerMoveEffectFailed(event.move, event.target, event.steps);
+        }
+      }),
+      // And the AI is told rather than left to spend a cast finding out
+      battle.on(BattleEvents.CheckUnitAIMoveUsable, AttackPriority.Post, (event) => {
+        if (
+          event.usable &&
+          ((GUARDIAN_REFUSED_MOVES.has(event.move) && touchesGuardian(event)) ||
+            forcesGuardianOut(event))
+        ) {
+          event.usable = false;
+        }
+      }),
+      // Pure query: trapping and a Perish Song cannot land
+      battle.on(BattleEvents.CheckUnitStatusImmunity, EventPriority.Post, (event) => {
+        if (
+          !event.immune &&
+          GUARDIAN_REFUSED_STATUSES.has(event.status) &&
+          event.source.hasAbility(Abilities.Guardian)
+        ) {
+          event.immune = true;
+        }
+      }),
+      // The cue only fires when a real application was blocked
+      battle.on(BattleEvents.UnitAddStatusFailed, EventPriority.Post, (event) => {
+        if (
+          GUARDIAN_REFUSED_STATUSES.has(event.status) &&
+          event.source.hasAbility(Abilities.Guardian)
+        ) {
+          event.source.triggerAbility(Abilities.Guardian);
         }
       }),
     ]);

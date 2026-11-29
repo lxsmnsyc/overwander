@@ -3418,6 +3418,7 @@ export const ABILITY_IDS = {
   TotemAlly: Abilities.TotemAlly,
   Alpha: Abilities.Alpha,
   Noble: Abilities.Noble,
+  Guardian: Abilities.Guardian,
   VerdantField: Abilities.VerdantField,
   EmberField: Abilities.EmberField,
   DelugeField: Abilities.DelugeField,
@@ -6688,6 +6689,7 @@ export const DECORATION_IDS = {
   Ice: Decoration.Ice,
   Mushroom: Decoration.Mushroom,
   Stump: Decoration.Stump,
+  LooseBoulder: Decoration.LooseBoulder,
 } as const satisfies Record<string, Decoration>;
 
 export const LANDMARK_IDS = {
@@ -6716,6 +6718,7 @@ export const LANDMARK_IDS = {
   AlphaRaid: Landmark.AlphaRaid,
   NobleArena: Landmark.NobleArena,
   TeraRaid: Landmark.TeraRaid,
+  DungeonGate: Landmark.DungeonGate,
 } as const satisfies Record<string, Landmark>;
 
 export const PHENOMENON_IDS = {

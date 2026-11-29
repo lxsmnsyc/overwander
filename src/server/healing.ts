@@ -11,7 +11,7 @@ import { bumpProgress } from './quest-progress';
 import { isEggRecord, isGuardedRecord } from './catch-fields';
 import { readCaughtIn, updateCaughtIn } from './caught-io';
 import { tx } from './db';
-import { isCatchLocked } from './locks';
+import { isCatchFighting } from './locks';
 
 /**
  * Healing between battles, written with admin credentials.
@@ -55,11 +55,13 @@ export default async function useHealingItem(
 
     // A pokemon in a live battle is fighting on a frozen snapshot;
     // healing the record under it would leave the two disagreeing.
-    // An egg has nothing to heal yet
+    // A dungeon run's lock is not one of those: between its fights the
+    // player's own medicine is how the party is kept standing. An egg
+    // has nothing to heal yet
     if (
       caught == null ||
       caught.owner !== uid ||
-      isCatchLocked(caught) ||
+      isCatchFighting(caught) ||
       isEggRecord(caught) ||
       isGuardedRecord(caught)
     ) {

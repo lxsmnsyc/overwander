@@ -10,10 +10,16 @@ import {
 } from '../../../../src/overworld/dungeon/puzzles/index';
 import {
   CONVEYORS_REGRET,
+  hasSpinners,
   isLaneRidden,
   readArrowDirection,
+  readSpinnerFacing,
+  readSpinnerTurns,
 } from '../../../../src/overworld/dungeon/puzzles/conveyors';
-import { readArrowPixel } from '../../../../src/canvas/dungeon/painters/conveyors';
+import {
+  readArrowPixel,
+  readSpinnerPixel,
+} from '../../../../src/canvas/dungeon/painters/conveyors';
 import { cellAt, puzzleFixture } from '../../../game/dungeon/floors';
 import expectPuzzleContract from './contract';
 import { drawTestRoom, enterFromExit, walkRoom } from './pads-walk';
@@ -49,6 +55,26 @@ function buildHandRoom(): BuiltRoom {
     start: { player: 2 * WIDTH + 1, extra: null },
     doors: [],
     extra: { arrows },
+  };
+}
+
+/** A 5x3 room, rows 1 to 3 and columns 1 to 5 of a 7-wide floor, with a spinner at (3, 2) that starts pointing north */
+function buildSpinnerRoom(): BuiltRoom {
+  const width = 7;
+  const tiles = new Uint8Array(width * 5);
+
+  for (let y = 1; y <= 3; y++) {
+    tiles.fill(FloorTile.Floor, y * width + 1, y * width + 6);
+  }
+  tiles[2 * width + 3] = FloorTile.Spinner;
+  return {
+    theme: PuzzleTheme.Conveyors,
+    room: { x: 1, y: 1, w: 5, h: 3, entry: 2 * width + 1, exit: 2 * width + 5 },
+    tiles,
+    width,
+    start: { player: 2 * width + 1, extra: { turns: 0 } },
+    doors: [],
+    extra: { arrows: [], spinners: [2 * width + 3, 3] },
   };
 }
 
@@ -96,8 +122,9 @@ describe('the conveyors puzzle theme', () => {
     expect(state.player).toBe(built.room.exit);
   });
 
-  it('draws every room with a decision: a lane to ride, one that costs steps, and no trap', () => {
+  it('draws every room with a decision: a lane to ride, one that costs steps, and no trap, and spinners in some', () => {
     const spec = getPuzzle(PuzzleTheme.Conveyors);
+    let spun = 0;
 
     for (let depth = 0; depth < 8; depth++) {
       const [min, max] = spec.band(depth);
@@ -121,9 +148,33 @@ describe('the conveyors puzzle theme', () => {
         // (c) No lane traps the walker without a way back to a doorway
         expect(walked.trapped, where).toBe(0);
         expect(back.trapped, where).toBe(0);
+        spun += hasSpinners(built) ? 1 : 0;
       }
     }
+    expect(spun).toBeGreaterThan(100);
   }, 240_000);
+
+  it('sends the walker two ways from one spinner on two visits', () => {
+    const spec = getPuzzle(PuzzleTheme.Conveyors);
+    const built = buildSpinnerRoom();
+    const spinner = 2 * 7 + 3;
+    const from = { player: 2 * 7 + 2, extra: { turns: 0 } };
+
+    // Pointing west, the first visit turns it to north and carries the walker up one cell
+    const first = spec.step(built, from, 1);
+
+    expect(readSpinnerFacing(built, spinner, 0)).toBe(3);
+    expect(first.state.player).toBe(7 + 3);
+    expect(first.changed).toEqual([spinner]);
+    expect(readSpinnerFacing(built, spinner, readSpinnerTurns(first.state))).toBe(0);
+
+    // Back to the cell before it: the second visit turns it east and carries the walker on to the exit side
+    const second = spec.step(built, { player: 2 * 7 + 2, extra: first.state.extra }, 1);
+
+    expect(second.state.player).toBe(2 * 7 + 4);
+    expect(second.state.player).not.toBe(first.state.player);
+    expect(hasSpinners(built)).toBe(true);
+  });
 
   it('hands a ride to the walk: the walker faces along the lane and a follower takes its last cell', () => {
     const floor = puzzleFixture();
@@ -175,6 +226,12 @@ describe('the conveyors puzzle theme', () => {
       }
     }
     expect(puzzled).toBeGreaterThan(15);
+  });
+
+  it('paints a spinner turned to its way', () => {
+    expect(readSpinnerPixel(0, 8, 4)[0]).toBe(244);
+    expect(readSpinnerPixel(1, 11, 8)[0]).toBe(244);
+    expect(readSpinnerPixel(0, 0, 0)[3]).toBe(0);
   });
 
   it('paints the arrow turned to its way, on a solid plate', () => {

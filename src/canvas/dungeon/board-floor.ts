@@ -19,13 +19,17 @@ import {
 } from '../../overworld/dungeon/puzzles/boulders';
 import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
 import { findBarrierMark, findToggleMark } from './painters/barriers';
-import { findArrowMark } from './painters/conveyors';
+import { findArrowMark, findSpinnerMark } from './painters/conveyors';
 import { findCrackedMark } from './painters/cracked';
 import { type DoorLook, findDoorMark, findKeyMark } from './painters/doors';
 import { findPadMark } from './painters/pads';
 import { findIceMark } from './painters/ice';
 import { readBarrierState } from '../../overworld/dungeon/puzzles/barriers';
-import { readArrowDirection } from '../../overworld/dungeon/puzzles/conveyors';
+import {
+  readArrowDirection,
+  readSpinnerFacing,
+  readSpinnerTurns,
+} from '../../overworld/dungeon/puzzles/conveyors';
 import { readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
 import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
 import { type FloorLook, getFoeSheet, isRock } from './look';
@@ -207,6 +211,30 @@ function readOpenBarriers(walk: DungeonWalk): { open: Map<number, 0 | 1>; name: 
 }
 
 /**
+ * The turn code of each conveyor room's spinners, by room index: the walker's room as they have
+ * turned them, every other room as it was built. Named as a whole, so the board repaints its
+ * floor when a spinner turns
+ */
+function readSpinnerRooms(walk: DungeonWalk): { turns: Map<number, number>; name: string } {
+  const turns = new Map<number, number>();
+  const names: string[] = [];
+
+  for (const [index, puzzle] of walk.floor.puzzles.entries()) {
+    if (puzzle.theme !== PuzzleTheme.Conveyors) {
+      continue;
+    }
+
+    const held = readSpinnerTurns(walk.puzzle?.index === index ? walk.puzzle.state : null);
+
+    turns.set(index, held);
+    if (held !== 0) {
+      names.push(`${index}:${held}`);
+    }
+  }
+  return { turns, name: names.length === 0 ? '' : `s${names.join(',')}` };
+}
+
+/**
  * The mark of a door or key at a cell, or null for a cell that holds neither: a lock shut or
  * open, a block the party has not cleared, a key not yet picked up. A cleared block draws nothing
  */
@@ -233,6 +261,7 @@ function findPuzzleMark(
   floor: Floor,
   cell: number,
   open: ReadonlyMap<number, 0 | 1>,
+  turns: ReadonlyMap<number, number>,
 ): CellMark | null {
   if (isTile(floor.tiles, cell, FloorTile.Pad)) {
     return findPadMark();
@@ -240,6 +269,14 @@ function findPuzzleMark(
   if (isTile(floor.tiles, cell, FloorTile.Toggle)) {
     return findToggleMark();
   }
+  if (isTile(floor.tiles, cell, FloorTile.Spinner)) {
+    const room = findPuzzleAt(floor, cell);
+    const way =
+      room < 0 ? null : readSpinnerFacing(floor.puzzles[room].built, cell, turns.get(room) ?? 0);
+
+    return way == null ? null : findSpinnerMark(way);
+  }
+
   const isArrow = isTile(floor.tiles, cell, FloorTile.Arrow);
   const isBarrierA = isTile(floor.tiles, cell, FloorTile.BarrierA);
 
@@ -286,6 +323,7 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
   const marks = readBoulderMarks(walk);
   const cracks = readBrokenTiles(walk);
   const barriers = readOpenBarriers(walk);
+  const spinners = readSpinnerRooms(walk);
   const doorAt = mapDoorCells(floor.doors);
   // What the keys picked up and the blocks cleared have opened, named so the floor repaints
   const opened = `d${[...walk.keys].sort().join(',')}:${[...walk.fieldMoves].sort().join(',')}`;
@@ -322,9 +360,12 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
       if (isTile(floor.tiles, cell, FloorTile.Cracked)) {
         return findCrackedMark(cracks.broken.has(cell) ? 'broken' : 'whole');
       }
-      return findDoorLook(walk, doorAt.get(cell)) ?? findPuzzleMark(floor, cell, barriers.open);
+      return (
+        findDoorLook(walk, doorAt.get(cell)) ??
+        findPuzzleMark(floor, cell, barriers.open, spinners.turns)
+      );
     },
-    marks: `${marks.name}${cracks.name}${barriers.name}${opened}`,
+    marks: `${marks.name}${cracks.name}${barriers.name}${spinners.name}${opened}`,
   };
   const place = findFloorPlace(floor.id);
   const board: FloorBoard = {

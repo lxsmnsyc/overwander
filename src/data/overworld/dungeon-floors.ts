@@ -29,6 +29,7 @@ export const enum FloorTile {
   BarrierA = 15,
   BarrierB = 16,
   Toggle = 17,
+  Spinner = 18,
 } // append-only; drawing and treading are registered per tile by the puzzle-room nodes
 
 /** 0 north, 1 east, 2 south, 3 west. */

@@ -47,7 +47,9 @@ export function drawTestRoom(
 function readKey(state: PuzzleState): string {
   const open = hasKeys(state.extra, ['open']) ? String(state.extra.open) : '';
 
-  return `${state.player}|${open}`;
+  const turns = hasKeys(state.extra, ['turns']) ? String(state.extra.turns) : '';
+
+  return `${state.player}|${open}|${turns}`;
 }
 
 export interface RoomWalk {

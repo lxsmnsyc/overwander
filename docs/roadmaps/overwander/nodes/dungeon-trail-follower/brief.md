@@ -1,7 +1,7 @@
 ---
 id: dungeon-trail-follower
 title: The trail partner walks behind the player
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

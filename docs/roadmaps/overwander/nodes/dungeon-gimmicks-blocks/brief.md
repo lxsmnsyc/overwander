@@ -1,7 +1,7 @@
 ---
 id: dungeon-gimmicks-blocks
 title: Hideout rooms, field-move blocks, keys and locked doors
-status: todo
+status: active
 priority: could
 type: feature
 outline: false
@@ -59,4 +59,6 @@ M: blast radius medium (`floor.ts` is the generator's, and the field-move list i
 ## Notes for the worker
 
 - Ask the maintainer's default if unsure: a block opens when a party member can learn the move, as the field moves do today, not only when it knows it.
+- Wire it into play: `src/components/overworld/dungeon/run.ts` passes `fieldMoves: () => NO_FIELD_MOVES`, a stub. Read the run's party (as `readPartySight` in `src/components/overworld/dungeon/party.ts` does) so a block really opens for a party that can learn the move (added 2026-11-29, after the floor puzzles shipped with a gap of this kind).
+- `test/canvas/dungeon/draw.test.ts` uses a raw tile value for its unpainted-tile case, so painting `Block` and `Door` does not break it.
 - `floor.ts` is dungeon-floors'. Add doors through its exported hooks; if none exist, write `contracts/dungeon-floor.change-request.md` and adapt locally.

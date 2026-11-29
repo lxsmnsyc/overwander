@@ -1,7 +1,8 @@
 ---
 id: dungeon-gimmicks-links
 title: Hideout rooms, warp pads, conveyors and barrier switches
-status: active
+status: done
+spent: 363506
 priority: could
 type: feature
 outline: false
@@ -46,15 +47,15 @@ The three hideout themes whose rooms are searched as links or toggles: warp pads
 
 ## Steps
 
-- [ ] Pads: build islands and a pad table, `solve` as shortest path over cells plus pad links, `step` that moves one cell and teleports on a pad, a painter.
-- [ ] Conveyors: build arrow lanes with trap lanes, `solve` over one-way links, `step` that carries the player along the lane until it ends, a painter (arrows in code).
-- [ ] Barriers: build two barrier sets and switch cells, `solve` over (cell, open set), `step` that flips the set on a switch, a painter.
-- [ ] Register all three and add them to the hideout theme list in `src/data/overworld/dungeon-floors.ts`.
+- [x] Pads: build islands and a pad table, `solve` as shortest path over cells plus pad links, `step` that moves one cell and teleports on a pad, a painter.
+- [x] Conveyors: build arrow lanes with trap lanes, `solve` over one-way links, `step` that carries the player along the lane until it ends, a painter (arrows in code).
+- [x] Barriers: build two barrier sets and switch cells, `solve` over (cell, open set), `step` that flips the set on a switch, a painter.
+- [x] Register all three and add them to the hideout theme list in `src/data/overworld/dungeon-floors.ts`.
 
 ## Acceptance
 
-- [ ] `pnpm exec vitest run test/overworld/dungeon/puzzles/pads test/overworld/dungeon/puzzles/conveyors` passes: all three specs pass `expectPuzzleContract`, every room is solvable at depth 0 to 7, no lane traps the player without a way back to the doorway, states stay under the search cap, and a player standing in a barrier cell when the set flips is moved, never stuck.
-- [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
+- [x] `pnpm exec vitest run test/overworld/dungeon/puzzles/pads test/overworld/dungeon/puzzles/conveyors` passes: all three specs pass `expectPuzzleContract`, every room is solvable at depth 0 to 7, no lane traps the player without a way back to the doorway, states stay under the search cap, and a player standing in a barrier cell when the set flips is moved, never stuck.
+- [x] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 
 ## Sizing
 

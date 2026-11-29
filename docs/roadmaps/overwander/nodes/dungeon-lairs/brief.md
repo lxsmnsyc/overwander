@@ -1,7 +1,8 @@
 ---
 id: dungeon-lairs
 title: Explorable legendary lairs
-status: active
+status: done
+spent: 898858
 priority: could
 type: feature
 outline: false
@@ -63,21 +64,21 @@ Beside each legendary lair stands a gate to a lair of 3 to 7 floors. Rooms hold 
 
 ## Steps
 
-- [ ] `registerDungeonKind(Lair, ...)` and `registerDungeonEntrance`: the gate's lair anchor, the horde rosters (species of the biome, level rising per floor, up to 6, not catchable).
-- [ ] The guardian ability (decided by the maintainer on 2026-11-27): the legendary carries a weaker Boss, tuned for one player rather than a raid lobby. A new special ability appended after `Shadow` in `src/data/ids/abilities.ts`, written beside `Boss` in `src/battle/abilities/special/index.ts`, with a registry description. Keep what makes it a boss: immune to forced switch-outs, trapping, Perish Song and the moves that swap abilities or stages, and it sheds statuses and stages at each phase. Drop what assumes a lobby: single-target moves stay single-target, no doubled stats, and the HP scale is a small multiple rather than `BOSS_HEALTH_SCALE` (110). Starting point: 3 times the HP and 2 phases. A plain 3 times is likely too little (one strong super-effective hit could take it from full), so tune it, with a damage cap per hit if the HP scale alone cannot do it, so a party at the lair's level, already worn by the floors, wins most first attempts. State the final numbers in the outcome.
-- [ ] The final fight: the lair's legendary at `RAID_BOSS_LEVEL` with perfect IVs and max EVs, carrying the guardian ability, flee disabled, then a catch with the 16 times boost and 3 perfect IVs, paid once per window.
-- [ ] Horde item drops through `grantItem`, once per floor and window.
-- [ ] Gold: hordes 10k to 25k in rooms, 25k to 60k on the stairs, 80k for the legendary.
-- [ ] Keep spawns off the gate shade (from dungeon-entrances' review): `ChunkSnapshot.getClosedCells` closes `getGateShade(cell)` for each placed `DungeonGate`, so nothing spawns under the emblem. This is the first node to call `registerDungeonGate`; if the Endless Stair or the Summit lands first, it takes this step.
-- [ ] Load kind registrations the shared way (dungeon-run v5): `entrances.ts` reads the kind files in `src/overworld/dungeon/kinds/` by the same eager glob as `run-floor.ts`, and each file's factory may return its gate plan and resolver beside its floor; `placeDungeonGates` runs the factories on its first call, then seals. A kind never registers from a lazily imported module. The first kind node to land builds this loader.
+- [x] `registerDungeonKind(Lair, ...)` and `registerDungeonEntrance`: the gate's lair anchor, the horde rosters (species of the biome, level rising per floor, up to 6, not catchable).
+- [x] The guardian ability (decided by the maintainer on 2026-11-27): the legendary carries a weaker Boss, tuned for one player rather than a raid lobby. A new special ability appended after `Shadow` in `src/data/ids/abilities.ts`, written beside `Boss` in `src/battle/abilities/special/index.ts`, with a registry description. Keep what makes it a boss: immune to forced switch-outs, trapping, Perish Song and the moves that swap abilities or stages, and it sheds statuses and stages at each phase. Drop what assumes a lobby: single-target moves stay single-target, no doubled stats, and the HP scale is a small multiple rather than `BOSS_HEALTH_SCALE` (110). Starting point: 3 times the HP and 2 phases. A plain 3 times is likely too little (one strong super-effective hit could take it from full), so tune it, with a damage cap per hit if the HP scale alone cannot do it, so a party at the lair's level, already worn by the floors, wins most first attempts. State the final numbers in the outcome.
+- [x] The final fight: the lair's legendary at `RAID_BOSS_LEVEL` with perfect IVs and max EVs, carrying the guardian ability, flee disabled, then a catch with the 16 times boost and 3 perfect IVs, paid once per window.
+- [x] Horde item drops through `grantItem`, once per floor and window.
+- [x] Gold: hordes 10k to 25k in rooms, 25k to 60k on the stairs, 80k for the legendary.
+- [x] Keep spawns off the gate shade (from dungeon-entrances' review): `ChunkSnapshot.getClosedCells` closes `getGateShade(cell)` for each placed `DungeonGate`, so nothing spawns under the emblem. This is the first node to call `registerDungeonGate`; if the Endless Stair or the Summit lands first, it takes this step.
+- [x] Load kind registrations the shared way (dungeon-run v5): `entrances.ts` reads the kind files in `src/overworld/dungeon/kinds/` by the same eager glob as `run-floor.ts`, and each file's factory may return its gate plan and resolver beside its floor; `placeDungeonGates` runs the factories on its first call, then seals. A kind never registers from a lazily imported module. The first kind node to land builds this loader.
 
 ## Acceptance
 
-- [ ] `pnpm exec vitest run test/overworld/dungeon/lair` covers 3 to 7 floors, horde size at most 6 and rising levels, the themes per floor, and the gate's cell being free and deterministic.
-- [ ] A battle test: no single hit from a party at the lair's level (the strongest super-effective STAB move, a critical hit, from max Attack or Special Attack) takes the guarded legendary from full HP to fainted, and a fair fight against it lasts several turns.
-- [ ] `pnpm test:db test/db/dungeon-lair` covers: the legendary cannot flee and carries the guardian ability, not `Boss`, the catch has 3 perfect IVs and the 16 times boost, hordes pay once per window, a raid on the lair beside the gate is unaffected.
-- [ ] `pnpm exec vitest run test/overworld/generation-fingerprint.test.ts` passes.
-- [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
+- [x] `pnpm exec vitest run test/overworld/dungeon/lair` covers 3 to 7 floors, horde size at most 6 and rising levels, the themes per floor, and the gate's cell being free and deterministic.
+- [x] A battle test: no single hit from a party at the lair's level (the strongest super-effective STAB move, a critical hit, from max Attack or Special Attack) takes the guarded legendary from full HP to fainted, and a fair fight against it lasts several turns.
+- [x] `pnpm test:db test/db/dungeon-lair` covers: the legendary cannot flee and carries the guardian ability, not `Boss`, the catch has 3 perfect IVs and the 16 times boost, hordes pay once per window, a raid on the lair beside the gate is unaffected.
+- [x] `pnpm exec vitest run test/overworld/generation-fingerprint.test.ts` passes.
+- [x] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 
 ## Sizing
 

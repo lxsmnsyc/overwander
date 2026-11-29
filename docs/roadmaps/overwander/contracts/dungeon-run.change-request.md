@@ -565,7 +565,7 @@ Only dungeon-gimmicks-floor calls it. The run store (`src/game/dungeon/store.ts`
 # Change request: dungeon-run v16 to v17
 
 - From node: dungeon-lairs
-- Status: proposed
+- Status: accepted, folded into v17
 
 ## Problem
 

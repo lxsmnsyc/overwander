@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 16
+version: 17
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -337,3 +337,4 @@ grantAwardIn(transaction, uid, award, now): Promise<boolean>  // true only for t
 - v14 (2026-11-29): awards on fight results, start answers and clear prizes, named only on the first grant. Built by dungeon-standings.
 - v15 (2026-11-29): the `levels` hook answers `DungeonLevels { levels: LevelBand; outfit?: StopOutfit }`, merged over the tier's staging. Built by dungeon-stair-growth.
 - v16 (2026-11-29): `dropDungeonRun`, one floor down for a cracked floor's fall. Built by dungeon-gimmicks-floor.
+- v17 (2026-11-29): `staged` foes, items on a win (`DungeonFoeWin.items`, fight start and beaten answers), `DungeonClearPrize.encounter`, `GateSite.reach`, `DungeonClearContext.buddy` and `afterCleared`, sight-0 stairs guards walked into. See the v16 to v17 change request for the shapes. Built by dungeon-lairs.

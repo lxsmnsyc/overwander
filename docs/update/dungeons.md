@@ -45,8 +45,9 @@ granted once per account, and each later win counts on the shelf.
 
 ## The Companion Trail
 
-A partner waits at each trail gate and fights beside you in every battle, all
-of them double battles against a pair of trainers. The partner heals your party
+A partner waits at each trail gate, walks one step behind you on every floor
+and fights beside you in every battle, all of them double battles against a
+pair of trainers. The partner heals your party
 after every second win. Each partner gives their gift once per account:
 
 - **Cheryl** in the forests: a Lucky Egg.
@@ -62,12 +63,36 @@ one ace trainer who follows your strongest pokemon's level. Each 8th floor
 heals the party once its ace is beaten. Your best floor is your score on the
 gate's leaderboard.
 
+Once the aces reach level 100 they stop rising and grow in kit instead: every
+8 floors past the cap they carry more held items and better training, from an
+Elite Four member's up to a legend's, and their trainers play sharper.
+
 ## The Battle Frontier
 
 Each Frontier house is now a run of seven floors: six Factory trainers, then the
 Brain. Every fight in the house is fought under its rule, three a side (one at
 the Hall). The first clear pays the silver symbol and a clear with the silver
 on the shelf pays the gold.
+
+## Puzzle floors
+
+Dungeon floors hold puzzle rooms, and the Summit draws its four from all of
+them:
+
+- **Boulders, ledges and rotating gates**, as on Victory Road.
+- **Ice**: you slide until a rock stops you.
+- **Cracked floor**: each tile holds once. Step on a broken one and you fall to
+  the floor below, never out of the run.
+- **Dark floor**: you see 2 cells, or 5 with a pokemon that has Illuminate, can
+  learn Flash, or holds the Explorer Kit.
+- **Warp pads**: islands joined by pads, some leading back.
+- **Conveyors**: arrow lanes carry you until they end.
+- **Barrier switches**: a switch flips which of two sets of barriers stands.
+
+Every room asks for a choice, and a wrong one costs steps, never the run. Side
+branches may hold a Cut, Rock Smash or Surf block, which opens when a pokemon in
+the party can learn the move, and a key for the floor's locked door. The way to
+the stairs never needs either.
 
 ## See also
 

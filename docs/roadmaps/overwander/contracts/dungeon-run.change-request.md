@@ -494,3 +494,39 @@ dungeon-elite-four, dungeon-summit and dungeon-frontier (their hooks resolve the
 - `test/components/dungeon/run.test.ts`: "says an award won on the battle screen once the board comes back".
 - `test/components/dungeon/flows.test.ts`: "words an award as the single fights did: its name over the line".
 - `test/game/dungeon/store.test.ts`: "says the award of a win a start settled, and marks the foe beaten".
+
+# Change request: dungeon-run v14 to v15
+
+- From node: dungeon-stair-growth
+- Status: proposed, built on `feat/dungeon-stair-growth`
+
+## Problem
+
+Past level 100 the Endless Stair's ace can no longer get harder through levels, so a level 100 party meets the same foe from floor 6 for ever. The `levels` hook (v12) answers a band only, so a kind cannot change the foe's outfit.
+
+## Change
+
+```ts
+// src/server/dungeon-registry.ts
+export interface DungeonLevels {
+  levels: LevelBand;
+  /** Left out, the tier's outfit stands */
+  outfit?: StopOutfit;
+}
+interface DungeonKindSpec {
+  // v12: levels?(run, foe, party): LevelBand
+  levels?(run: DungeonRunRecord, foe: DungeonFoe, party: readonly number[]): DungeonLevels;
+}
+```
+
+- `startDungeonFight` merges the answer over `stageDungeonFoe`'s staging, so a kind that gives an outfit replaces the tier's.
+- The Stair gives the outfit of `getStairRung(partyTop, floor)` (`src/data/overworld/dungeon-stair.ts`, pure; `src/server/dungeon-stair.ts` maps the rung to its outfit): the floor's uncapped level minus the cap, stepped every `STAIR_MILESTONE_EVERY` floors. Under 8 past the cap `ACE_OUTFIT`, then `ELITE_OUTFIT`, `CHAMPION_OUTFIT`, and `LEGEND_OUTFIT` from 24 past.
+- `getStairLevels` answers `[100, 100]` once the floor's level reaches the cap.
+
+## Affected nodes
+
+Only the Stair registers `levels`. Its old band-only answer is the one caller changed.
+
+## Contract tests
+
+- `test/overworld/dungeon/stair/plan.test.ts`: "steps a level 100 party up the outfit ladder every 8 floors past the cap" and "keeps a level 50 party on aces until its foes reach the cap".

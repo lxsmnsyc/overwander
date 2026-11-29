@@ -8,7 +8,7 @@ import type {
   DungeonRunRecord,
 } from '../model/dungeon-record';
 import type { Spawn } from '../overworld/chunk-snapshot';
-import type { DungeonFoe, FoeFace } from '../overworld/dungeon/fights';
+import type { DungeonFoe, FoeFace, FoeStaging } from '../overworld/dungeon/fights';
 import type { Floor } from '../overworld/dungeon/floor';
 import type { LevelBand } from '../overworld/stop/levels';
 import type { Sql, Tx } from './db';
@@ -19,6 +19,13 @@ import type { Sql, Tx } from './db';
  * the kind modules and by the fights, the gates and the runs, so a kind
  * module never imports the modules that load it.
  */
+
+/** What a `levels` hook gives: the foe's band, and the outfit when the kind steps it too */
+export interface DungeonLevels {
+  levels: LevelBand;
+  /** Left out, the tier's outfit stands */
+  outfit?: FoeStaging['outfit'];
+}
 
 /** What a kind tells the fights: who each foe fields, and what a win or a clear pays beyond gold */
 export interface DungeonKindSpec {
@@ -82,11 +89,12 @@ export interface DungeonKindSpec {
     // oxlint-disable-next-line typescript/no-invalid-void-type -- the kinds that pay nothing on a climb resolve nothing
   ) => Promise<DungeonClearPrize | void>;
   /**
-   * The level band a foe fields, read off the run party's own levels,
-   * for a kind whose foes follow the party (the Endless Stair). Left
-   * out, the band is the one `stageDungeonFoe` gives the foe's tier
+   * The level band, and optionally the outfit, a foe fields, read off
+   * the run party's own levels, for a kind whose foes follow the party
+   * (the Endless Stair). Left out, both are the ones `stageDungeonFoe`
+   * gives the foe's tier
    */
-  levels?: (run: DungeonRunRecord, foe: DungeonFoe, party: readonly number[]) => LevelBand;
+  levels?: (run: DungeonRunRecord, foe: DungeonFoe, party: readonly number[]) => DungeonLevels;
   /**
    * Who the foe is, in a name and a sheet, for the battle row: what a
    * fight read back later calls the opponent and shows them as. Left

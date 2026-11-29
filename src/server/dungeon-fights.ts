@@ -329,11 +329,12 @@ export async function startDungeonFight(
   // keeps pace with the strongest, and so do the foes
   const partyTop = spec.allies == null ? null : await readPartyTop(run.party);
   const tiered = stageDungeonFoe(run.ref.kind, foe.tier, run.floor, partyTop ?? undefined);
-  // A kind whose foes follow the party (the Endless Stair) reads its band off the party's levels
+  // A kind whose foes follow the party (the Endless Stair) reads its band
+  // and outfit off the party's levels
   const staging =
     spec.levels == null
       ? tiered
-      : { ...tiered, levels: spec.levels(run, foe, await readPartyLevels(run.party)) };
+      : { ...tiered, ...spec.levels(run, foe, await readPartyLevels(run.party)) };
   // The name and sheet the battle row keeps, so the fight reads back as who it was against
   const face = spec.describeFoe?.(run, foe, getRunFloor(run)) ?? null;
   // The house's rooms, drawn once per fight off its pay key, so a

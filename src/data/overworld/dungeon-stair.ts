@@ -85,15 +85,49 @@ export function isStairHealFloor(floor: number): boolean {
   return isStairMilestone(floor);
 }
 
+/** The floor's level before the cap holds it: what the party's strongest and the climb add up to */
+function getStairTop(partyTop: number, floor: number): number {
+  return Math.round(partyTop) - STAIR_START_UNDER + (floor - 1) * STAIR_LEVEL_STEP;
+}
+
 /**
  * The level band a floor's ace fields, from the run party's highest
- * level: the rule written once. Never under 1 or over the level cap
+ * level: the rule written once. Never under 1 or over the level cap,
+ * and at the cap the whole band stands on it
  */
 export function getStairLevels(partyTop: number, floor: number): LevelBand {
-  const top = Math.round(partyTop) - STAIR_START_UNDER + (floor - 1) * STAIR_LEVEL_STEP;
+  const top = getStairTop(partyTop, floor);
   const high = Math.min(MAX_LEVEL, Math.max(1, top));
 
+  if (top >= MAX_LEVEL) {
+    return [MAX_LEVEL, MAX_LEVEL];
+  }
   return [Math.max(1, high - STAIR_LEVEL_SPREAD), high];
+}
+
+/** The rungs of the outfit ladder a floor's ace climbs, in order: ace, elite, champion, legend */
+export const enum StairRung {
+  Ace = 0,
+  Elite = 1,
+  Champion = 2,
+  Legend = 3,
+}
+
+/**
+ * Which rung of the outfit ladder a floor's ace stands on. Under the
+ * cap the ace is an ace, and past it the floor's uncapped level steps
+ * up the ladder instead of the levels: one rung every
+ * `STAIR_MILESTONE_EVERY` floors past the cap, Elite, Champion, then a
+ * Legend from 24 past, the ceiling. The server maps a rung to its
+ * outfit, which this pure file cannot import
+ */
+export function getStairRung(partyTop: number, floor: number): StairRung {
+  const past = getStairTop(partyTop, floor) - MAX_LEVEL;
+
+  if (past <= 0) {
+    return StairRung.Ace;
+  }
+  return Math.min(StairRung.Legend, Math.floor(past / STAIR_MILESTONE_EVERY));
 }
 
 /**

@@ -9,9 +9,11 @@ import { Items } from '../../../../src/data/ids/items';
 import { getDungeonPurse } from '../../../../src/data/overworld/dungeon';
 import {
   STAIR_ACE_LABEL,
+  StairRung,
   countStairParty,
   getStairLevels,
   getStairMilestone,
+  getStairRung,
   holdsLegendMark,
   isStairHealFloor,
   isStairMilestone,
@@ -83,10 +85,35 @@ describe('the Endless Stair plan', () => {
     expect(getStairLevels(50, 48)).toEqual([89, 92]);
     // Held inside 1 and the level cap
     expect(getStairLevels(2, 1)).toEqual([1, 1]);
-    expect(getStairLevels(90, 60)).toEqual([MAX_LEVEL - 3, MAX_LEVEL]);
+    expect(getStairLevels(90, 15)).toEqual([MAX_LEVEL - 4, MAX_LEVEL - 1]);
+    // At the cap the whole band stands on it
+    expect(getStairLevels(90, 60)).toEqual([MAX_LEVEL, MAX_LEVEL]);
+    expect(getStairLevels(MAX_LEVEL, 6)).toEqual([MAX_LEVEL, MAX_LEVEL]);
     for (let floor = 1; floor < 40; floor++) {
       expect(getStairLevels(30, floor + 1)[1]).toBe(getStairLevels(30, floor)[1] + 1);
     }
+  });
+
+  it('steps a level 100 party up the outfit ladder every 8 floors past the cap', () => {
+    expect(getStairRung(MAX_LEVEL, 1)).toBe(StairRung.Ace);
+    expect(getStairRung(MAX_LEVEL, 6)).toBe(StairRung.Ace);
+    expect(getStairRung(MAX_LEVEL, 13)).toBe(StairRung.Ace);
+    expect(getStairRung(MAX_LEVEL, 14)).toBe(StairRung.Elite);
+    expect(getStairRung(MAX_LEVEL, 21)).toBe(StairRung.Elite);
+    expect(getStairRung(MAX_LEVEL, 22)).toBe(StairRung.Champion);
+    expect(getStairRung(MAX_LEVEL, 29)).toBe(StairRung.Champion);
+    expect(getStairRung(MAX_LEVEL, 30)).toBe(StairRung.Legend);
+    expect(getStairRung(MAX_LEVEL, 200)).toBe(StairRung.Legend);
+  });
+
+  it('keeps a level 50 party on aces until its foes reach the cap', () => {
+    // Floor 56 stands at level 100, so 8 past the cap is floor 64
+    expect(getStairRung(50, 1)).toBe(StairRung.Ace);
+    expect(getStairRung(50, 56)).toBe(StairRung.Ace);
+    expect(getStairRung(50, 63)).toBe(StairRung.Ace);
+    expect(getStairRung(50, 64)).toBe(StairRung.Elite);
+    expect(getStairLevels(50, 55)[1]).toBe(MAX_LEVEL - 1);
+    expect(getStairLevels(50, 56)).toEqual([MAX_LEVEL, MAX_LEVEL]);
   });
 
   it('fields as many as the party, one more every 16 floors, up to six', () => {

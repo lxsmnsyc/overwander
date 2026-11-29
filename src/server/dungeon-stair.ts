@@ -6,9 +6,11 @@ import {
   STAIR_BOARD_LIMIT,
   type StairBoard,
   type StairBoardEntry,
+  StairRung,
   countStairParty,
   getStairLevels,
   getStairMilestone,
+  getStairRung,
   holdsLegendMark,
   isStairHealFloor,
 } from '../data/overworld/dungeon-stair';
@@ -26,11 +28,18 @@ import type { Spawn } from '../overworld/chunk-snapshot';
 import { WORLD_GENERATION } from '../overworld/current';
 import type { DungeonFoe, FoeFace } from '../overworld/dungeon/fights';
 import type { Floor } from '../overworld/dungeon/floor';
-import type { LevelBand } from '../overworld/stop/levels';
+import {
+  ACE_OUTFIT,
+  CHAMPION_OUTFIT,
+  ELITE_OUTFIT,
+  LEGEND_OUTFIT,
+  type StopOutfit,
+} from '../overworld/stop/outfits';
 import { type Tx, getSql } from './db';
 import {
   type DungeonClearContext,
   type DungeonFoeWin,
+  type DungeonLevels,
   registerDungeonKind,
   registerDungeonLock,
 } from './dungeon-registry';
@@ -51,6 +60,14 @@ import { grantStacksIn } from './stacks';
  * `stair-milestone` reason. The best floor and the milestones are the
  * account's, whichever Stair gate they were climbed at.
  */
+
+/** The outfit of each rung of the Stair's ladder */
+const STAIR_OUTFITS: Record<StairRung, StopOutfit> = {
+  [StairRung.Ace]: ACE_OUTFIT,
+  [StairRung.Elite]: ELITE_OUTFIT,
+  [StairRung.Champion]: CHAMPION_OUTFIT,
+  [StairRung.Legend]: LEGEND_OUTFIT,
+};
 
 /** Each Ace's pool, worked out once */
 const ACE_POOLS = new Map<TrainerClass, Species[]>();
@@ -98,21 +115,23 @@ function describeStairFoe(run: DungeonRunRecord, foe: DungeonFoe, floor: Floor):
 }
 
 /**
- * The level band a floor's ace fields: the rule in `dungeon-stair.ts`,
- * off the party's strongest. Never the mean, which low fillers would
- * drag down while one strong pokemon carries the climb
+ * The level band and outfit a floor's ace fields: the rule in
+ * `dungeon-stair.ts`, off the party's strongest. Never the mean, which
+ * low fillers would drag down while one strong pokemon carries the climb
  */
 function readStairLevels(
   run: DungeonRunRecord,
   _foe: DungeonFoe,
   party: readonly number[],
-): LevelBand {
+): DungeonLevels {
   let top = 1;
 
   for (const level of party) {
     top = Math.max(top, level);
   }
-  return getStairLevels(top, run.floor + 1);
+  const floor = run.floor + 1;
+
+  return { levels: getStairLevels(top, floor), outfit: STAIR_OUTFITS[getStairRung(top, floor)] };
 }
 
 /**

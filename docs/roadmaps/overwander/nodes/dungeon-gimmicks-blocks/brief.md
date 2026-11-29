@@ -1,7 +1,8 @@
 ---
 id: dungeon-gimmicks-blocks
 title: Hideout rooms, field-move blocks, keys and locked doors
-status: active
+status: done
+spent: 235418
 priority: could
 type: feature
 outline: false
@@ -42,15 +43,15 @@ The doors that are not puzzle rooms: Cut, Rock Smash and Surf blocks on side bra
 
 ## Steps
 
-- [ ] `canClearBlock` and the block move list, with tests for a party that can and cannot.
-- [ ] Doors: a key lying on a floor branch and a locked door spending it for good, each as a pure rule the walker applies.
-- [ ] Painters for blocks and doors (in code).
-- [ ] The floor generator places block doors only on side branches and keys and doors on one floor (a check that fails a floor otherwise).
+- [x] `canClearBlock` and the block move list, with tests for a party that can and cannot.
+- [x] Doors: a key lying on a floor branch and a locked door spending it for good, each as a pure rule the walker applies.
+- [x] Painters for blocks and doors (in code).
+- [x] The floor generator places block doors only on side branches and keys and doors on one floor (a check that fails a floor otherwise).
 
 ## Acceptance
 
-- [ ] `pnpm exec vitest run test/overworld/dungeon/doors` passes: 500 seeds per depth never put a block or a locked door on the main path, every key is reachable before its door, a party with no Cut learner still finishes every floor.
-- [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
+- [x] `pnpm exec vitest run test/overworld/dungeon/doors` passes: 500 seeds per depth never put a block or a locked door on the main path, every key is reachable before its door, a party with no Cut learner still finishes every floor.
+- [x] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 
 ## Sizing
 

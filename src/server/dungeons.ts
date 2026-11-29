@@ -440,9 +440,11 @@ export async function advanceDungeonRun(
 ): Promise<DungeonClearAnswer | 'refused'> {
   // The buddy is a question of its own, asked before the climb's
   // transaction opens, so a climb that pays is boosted as a purse is
-  const overworld = createOverworld(uid, await resolveBuddy(uid));
+  const buddy = await resolveBuddy(uid);
+  const overworld = createOverworld(uid, buddy);
   const context: DungeonClearContext = {
     uid,
+    buddy,
     boostGold: (payKey, base) => overworld.checkGoldReward(payKey, base),
   };
   const climbed = await tx(async (transaction): Promise<DungeonClearAnswer | 'refused'> => {

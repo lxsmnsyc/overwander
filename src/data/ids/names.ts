@@ -3418,6 +3418,7 @@ export const ABILITY_IDS = {
   TotemAlly: Abilities.TotemAlly,
   Alpha: Abilities.Alpha,
   Noble: Abilities.Noble,
+  Guardian: Abilities.Guardian,
   VerdantField: Abilities.VerdantField,
   EmberField: Abilities.EmberField,
   DelugeField: Abilities.DelugeField,

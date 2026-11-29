@@ -33,6 +33,7 @@ entry_go_in: なかに もどる
 fame_title: でんどういり
 fame_empty: 'この じかんたいに タワーを せいはした ひとは まだ いない。'
 summit_seat: 'この じかんたいは {name}が いただきで まっている。'
+lair_legend: 'この じかんたいは {name}が ほらあなの おくで まっている。 にげられず、 たおせば つかまえられる。'
 stair_rules: 'てっぺんも じかんたいも ない。 どこまでも のぼろう。 8かいごとに パーティが ぜんかいふくする。'
 frontier_house: '7かいの うえで {name}が {house}を まもっている。'
 frontier_rented: 'たたかう たびに 3びきを かしてくれる。 きみの パーティは いりぐちで まっている。'
@@ -96,6 +97,7 @@ result_floor: '{floor}かいまで すすんだ。'
 result_gold: 'かせいだ おかね: {gold}'
 result_gift_item: '{name}から {item}を もらった!'
 result_gift_egg: '{name}から {species}の タマゴを もらった! タマゴは あずかりやで まっている。'
+result_catch: '{species}が つかまえられるのを まっている。'
 result_found: 'とちゅうで みつけた もの:'
 result_nothing: 'とちゅうで みつけた ものは ない。'
 result_done: せかいに もどる

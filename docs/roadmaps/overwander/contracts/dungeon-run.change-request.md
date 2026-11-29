@@ -561,3 +561,42 @@ Only dungeon-gimmicks-floor calls it. The run store (`src/game/dungeon/store.ts`
 ## Contract tests
 
 - `test/db/dungeon-drop.test.ts`: "drops one floor and keeps the run and its lock", "never goes below floor 0 and never ends the run", "puts the guards of the floor fallen to in beaten, as the stairs were climbed past them", "pays nothing, and a stash stays taken however often the walker falls to its floor" and "refuses another player's run and a run that has ended or gone idle".
+
+# Change request: dungeon-run v16 to v17
+
+- From node: dungeon-lairs
+- Status: proposed
+
+## Problem
+
+The explorable lairs need four things the run contract cannot say. A horde's win leaves items the player has to be told about, including on the start that finds a win nobody settled. A kind must field a foe it built itself (the lair's legendary, at the ceiling with perfect values and its own ability), which a roster of spawn rolls cannot describe. A clear leaves a pokemon to catch, which `DungeonClearPrize` has no field for. A kind that wants its gate nearer a landmark than the two-step ring needs to say how far it may reach.
+
+## Change
+
+```ts
+// src/server/dungeon-registry.ts
+interface DungeonKindSpec {
+  // Called before `roster`; a foe it answers for is staged from what it returns. Null leaves the foe to the roster
+  staged?: (run: DungeonRunRecord, foe: DungeonFoe) => CatchSnapshot[][] | null;
+}
+interface DungeonFoeWin { items?: ItemStack[] } // already in the bag when the hook returns
+// src/model/dungeon-record.ts
+interface DungeonFightStart { items?: ItemStack[] }
+interface DungeonFoeBeatenAward { award?: Awards; items?: ItemStack[] } // award was required
+interface DungeonClearPrize { encounter?: EncounterRecord } // named by every clear asked until it is caught or let go
+// src/overworld/dungeon/entrances.ts
+interface GateSite { reach?: number } // rings past the first tried in turn, 2 when left out
+```
+
+- `DungeonFightResult.prize` is now filled: `{ items }` when the win left any.
+- A stairs guard with `sight` 0 is walked into, as a horde is (`stepFloor`).
+- `DungeonClearContext.buddy` and `DungeonKindSpec.afterCleared` (run after the clear commits, for writes that cannot ride the transaction).
+- A lair's legendary is the dungeon's own roll in the UTC window (the key's), a separate roll from the raid beside the gate for every zone, and its catch is its own prize beside the raid's.
+
+## Affected nodes
+
+dungeon-lairs only. Existing kinds leave every new field out, and a site with no `reach` draws exactly as before.
+
+## Contract tests
+
+- `test/db/dungeon-lair.test.ts`: "leaves each floor’s items once: Heart Scales on the first floor, from the first horde beaten", "leaves a catch with three perfect stats, once per window, that never bolts" and "is not named again once it has been caught or has run".

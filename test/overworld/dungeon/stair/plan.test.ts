@@ -204,7 +204,7 @@ describe('the Endless Stair gate', () => {
     const placed = listGateKinds();
 
     expect(new Set(GATE_ORDER).size).toBe(GATE_ORDER.length);
-    expect(GATE_ORDER.at(-1)).toBe(DungeonKind.EndlessStair);
+    expect(GATE_ORDER.indexOf(DungeonKind.EndlessStair)).toBe(2);
     for (const kind of placed) {
       expect(GATE_ORDER).toContain(kind);
     }

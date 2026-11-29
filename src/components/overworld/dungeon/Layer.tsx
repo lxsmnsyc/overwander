@@ -2,6 +2,7 @@ import { Show, createEffect, createSignal, onSettled } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { Direction as FloorDirection } from '../../../data/overworld/dungeon-floors';
 import type { DungeonEntry } from '../../../game/dungeon/entry';
+import type { EncounterRecord } from '../../../model/encounter-record';
 import type { DungeonStore, DungeonWalk } from '../../../game/dungeon/store';
 import { STEP_PACE } from '../../../game/overworld/board-metrics';
 import type { ActiveBattle } from '../../../game/session/types';
@@ -17,14 +18,7 @@ import sayItems from '../../items/say-items';
 import { useToast } from '../../styled';
 import FloorCanvas from './FloorCanvas';
 import DungeonHud from './Hud';
-import {
-  askEngage,
-  askLeave,
-  describeNotice,
-  enterDungeon,
-  showResult,
-  showStairs,
-} from './flows';
+import { askEngage, askLeave, describeNotice, enterDungeon, showResult, showStairs } from './flows';
 import type { PartyMember } from './hud-text';
 import readLockedParty from './party';
 import type { DungeonBoard, DungeonTally } from './run';
@@ -54,6 +48,8 @@ export interface DungeonLayerProps {
   onFight: (battle: ActiveBattle) => void;
   /** The run closed and the player is back on the world */
   onClosed?: () => void;
+  /** A cleared lair left a pokemon to catch, once its result has been closed */
+  onCatch?: (encounter: EncounterRecord) => void;
   /** Read the locked party for the HUD; the box by default */
   readParty?: (ids: readonly string[]) => Promise<PartyMember[]>;
   /** Bumped when a record changed elsewhere, to read the party again */
@@ -137,7 +133,15 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
       closed: (run) => {
         stopKeys();
         props.onClosed?.();
-        showResult(openForm, run, props.tally.get()).catch(() => undefined);
+        const waiting = run.prize?.encounter;
+
+        showResult(openForm, run, props.tally.get())
+          .then(() => {
+            if (waiting != null) {
+              props.onCatch?.(waiting);
+            }
+          })
+          .catch(() => undefined);
       },
     }),
   );

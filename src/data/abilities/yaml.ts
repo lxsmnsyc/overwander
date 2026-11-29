@@ -4,6 +4,8 @@ import type Families from '../ids/families';
 import { ABILITY_IDS, FAMILY_IDS, SPECIES_IDS } from '../ids/names';
 import type { Species } from '../ids/species';
 import { idOf, idsOf, localize, readOverlays, splitLocales } from '../yaml';
+import { readGuardianFigures } from '../constants/guardian';
+import { isRecord } from '../../model/normalize';
 import type { AbilityData } from './__create';
 
 /**
@@ -38,6 +40,21 @@ function readEntries(files: Record<string, unknown>): Map<string, unknown> {
 }
 
 /**
+ * A description's `{figure}` marks, filled from the constants the
+ * ability reads, so the line cannot drift from the engine. Only the
+ * Guardian's has any
+ */
+function fillFigures(name: string, description: string): string {
+  if (name !== 'Guardian') {
+    return description;
+  }
+
+  const figures = readGuardianFigures();
+
+  return description.replace(/\{(\w+)\}/g, (mark, key: string) => figures[key] ?? mark);
+}
+
+/**
  * Every ability the files name, in id order. The files are every
  * locale's: English is the record, and any other locale is laid over it
  * (see `splitLocales`)
@@ -56,6 +73,15 @@ export function readAbilities(files: Record<string, unknown>): [Abilities, Abili
 
       if (read.has(ability)) {
         throw new Error(`${path}: ${name} is written twice`);
+      }
+      // Filled in every language before the field becomes a per-locale accessor
+      data.description = fillFigures(name, data.description);
+      for (const entries of translated.values()) {
+        const written = entries.get(name);
+
+        if (isRecord(written) && typeof written.description === 'string') {
+          written.description = fillFigures(name, written.description);
+        }
       }
       localize(data, name, translated, ['name', 'description']);
       read.set(ability, data);

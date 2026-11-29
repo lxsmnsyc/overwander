@@ -1465,6 +1465,9 @@ export default function OverworldBoard(props: {
           game.setBattle(battle);
         }}
         onClosed={recheck}
+        onCatch={(encounter) => {
+          game.setEncounter(encounter);
+        }}
         refresh={game.records()}
       />
 

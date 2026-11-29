@@ -2,7 +2,7 @@ import 'server-only';
 import type { Items } from '../data/ids/items';
 import type { EncounterRecord } from '../model/encounter-record';
 import { WORLD_GENERATION } from '../overworld/current';
-import { type Tx, getSql } from './db';
+import { type Sql, type Tx, getSql } from './db';
 import { asNumber } from './read';
 import { isOwedEncounter } from '../overworld/encounter/kinds';
 import { spawnKey } from '../overworld/safari';
@@ -21,14 +21,16 @@ import { spawnKey } from '../overworld/safari';
 export async function readEncounter(
   spawnId: string,
   player: string,
+  connection: Sql | Tx = getSql(),
 ): Promise<Record<string, unknown> | null> {
-  return (await readEncounters([spawnId], player)).get(spawnId) ?? null;
+  return (await readEncounters([spawnId], player, connection)).get(spawnId) ?? null;
 }
 
 /** Several of one player's staged encounters in the record shape, by spawn id */
 export async function readEncounters(
   spawnIds: string[],
   player: string,
+  connection: Sql | Tx = getSql(),
 ): Promise<Map<string, Record<string, unknown>>> {
   const found = new Map<string, Record<string, unknown>>();
 
@@ -36,7 +38,7 @@ export async function readEncounters(
     return found;
   }
 
-  const sql = getSql();
+  const sql = connection;
   const [rows, moves, items, abilities] = await Promise.all([
     sql`select * from encounters
         where generation = ${WORLD_GENERATION} and spawn_id = any(${spawnIds}) and player = ${player}`,
@@ -228,8 +230,11 @@ export async function writeEncounter(transaction: Tx, record: EncounterRecord): 
 }
 
 /** The keys of every encounter that has run from this player, in the live generation */
-export async function readRetiredKeys(uid: string): Promise<string[]> {
-  const rows = await getSql()`
+export async function readRetiredKeys(
+  uid: string,
+  connection: Sql | Tx = getSql(),
+): Promise<string[]> {
+  const rows = await connection`
     select key from fled_encounters
     where player = ${uid} and generation = ${WORLD_GENERATION}
   `;

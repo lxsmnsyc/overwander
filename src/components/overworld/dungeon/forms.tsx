@@ -13,6 +13,7 @@ import {
 import {
   type DungeonEntry,
   type FrontierHouse,
+  findLairSeat,
   findSummitSeat,
   isSummitEntry,
 } from '../../../game/dungeon/entry';
@@ -111,6 +112,13 @@ export function nameSummitSeat(entry: DungeonEntry, now: number): string | null 
   return legend == null ? null : LEGEND_NAMES[legend];
 }
 
+/** Who waits at the end of a lair, by name, or null at any other gate */
+export function nameLairSeat(entry: DungeonEntry, now: number): string | null {
+  const legend = findLairSeat(entry, now);
+
+  return legend == null ? null : getSpeciesData(legend).name;
+}
+
 /**
  * What the partner at a Companion Trail gate says, with their name, or
  * null at any other gate. A partner who has given their gift greets an
@@ -207,6 +215,9 @@ export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
       <For each={describeHouse(props.input.entry.frontier)}>{(line) => <Note>{line}</Note>}</For>
       <Show when={nameSummitSeat(props.input.entry, props.input.now)}>
         {(legend) => <Note>{sayDungeon('summit_seat', { name: legend() })}</Note>}
+      </Show>
+      <Show when={nameLairSeat(props.input.entry, props.input.now)}>
+        {(legend) => <Note>{sayDungeon('lair_legend', { name: legend() })}</Note>}
       </Show>
       <Show when={describePartner(props.input.entry)}>
         {(partner) => (
@@ -412,6 +423,11 @@ export const DungeonResultForm = defineForm<ResultInput, never>({
           }
         />
         <Show when={describeGift(tally())}>{(line) => <Note>{line()}</Note>}</Show>
+        <Show when={tally().waiting}>
+          {(species) => (
+            <Note>{sayDungeon('result_catch', { species: getSpeciesData(species()).name })}</Note>
+          )}
+        </Show>
         <Show
           when={tally().items.length > 0}
           fallback={<Note>{sayDungeon('result_nothing')}</Note>}

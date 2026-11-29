@@ -9,6 +9,7 @@ import type { StairBoard } from '../../data/overworld/dungeon-stair';
 import type { HallOfFameEntry } from '../../data/overworld/dungeon-elite-four';
 import { rollSummitLegend } from '../../data/overworld/dungeon-summit';
 import type { TrailPartner } from '../../data/overworld/dungeon-trail';
+import type { Species } from '../../data/ids/species';
 import { getFrontierPartyLimit, getFrontierRule } from '../../data/overworld/dungeon-frontier';
 import {
   FRONTIER_TEAM_SIZE,
@@ -17,6 +18,7 @@ import {
   type Legend,
 } from '../../data/overworld/experts';
 import findKeyBrain from '../../overworld/dungeon/brains';
+import { findLairLegend } from '../../overworld/dungeon/lair';
 import type { Spawn } from '../../overworld/chunk-snapshot';
 import { getFightPayKey } from '../../overworld/dungeon/fights';
 import type { FloorFoe } from '../../overworld/dungeon/floor';
@@ -115,6 +117,21 @@ export function findSummitSeat(entry: DungeonEntry, now: number): Legend | null 
       : getSeedKey({ ...entry.ref, windowAt: getSharedWindow(now) });
 
   return rollSummitLegend(seedKey);
+}
+
+/**
+ * Who waits at the end of a lair: the legendary of the open run's
+ * window, or of the window open now for a fresh run. Null at any other
+ * gate, or a lair with none
+ */
+export function findLairSeat(entry: DungeonEntry, now: number): Species | null {
+  if (entry.ref.kind !== DungeonKind.Lair) {
+    return null;
+  }
+
+  const windowAt = entry.run?.status === 'active' ? entry.run.ref.windowAt : getSharedWindow(now);
+
+  return findLairLegend(entry.ref.key, windowAt);
 }
 
 /** The Hall of Fame at a League gate. A failed read lists nobody rather than barring the door */

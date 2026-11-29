@@ -12,7 +12,14 @@ import type { Direction } from '../../../src/data/overworld/dungeon-floors';
 import type { Floor } from '../../../src/overworld/dungeon/floor';
 import { registerPuzzle } from '../../../src/overworld/dungeon/puzzles/index';
 import { corridorFixture, ladderFixture } from '../../dungeon/fixture-floors';
-import { cellAt, createCountingPuzzle, hordeFixture, puzzleFixture, walledFixture } from './floors';
+import {
+  cellAt,
+  createCountingPuzzle,
+  guardedFixture,
+  hordeFixture,
+  puzzleFixture,
+  walledFixture,
+} from './floors';
 
 const NOTHING_OPEN: FloorOpenings = { beaten: new Set(), fieldMoves: new Set() };
 
@@ -70,6 +77,30 @@ describe('stepFloor', () => {
 
     expect(step.contact?.id).toBe('0:1:0');
     expect(step.moved).toBe(false);
+  });
+
+  it('walks into a stairs guard that sees nobody as contact, and past one that sees', () => {
+    const floor = guardedFixture();
+    const from = walkFrom(floor, cellAt(13, 3));
+    const step = stepFloor(from, 0, NOTHING_OPEN);
+
+    expect(step.contact?.id).toBe('0:1:1');
+    expect(step.moved).toBe(false);
+
+    // A beaten guard is stood past
+    const beaten = stepFloor(from, 0, { ...NOTHING_OPEN, beaten: new Set(['0:1:1']) });
+
+    expect(beaten.contact).toBeNull();
+    expect(beaten.moved).toBe(true);
+
+    // A guard with a line of sight spots the walker instead, and is not walked into
+    const sighted: Floor = { ...floor, foes: [] };
+
+    for (const foe of floor.foes) {
+      sighted.foes.push(foe.tier === 'guard' ? { ...foe, sight: 3 } : foe);
+    }
+
+    expect(stepFloor(walkFrom(sighted, cellAt(13, 3)), 0, NOTHING_OPEN).contact).toBeNull();
   });
 
   it('walks a ledge as floor, as the solver does', () => {

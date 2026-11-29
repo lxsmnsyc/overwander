@@ -221,11 +221,10 @@ export function stageDungeonFoe(
   if (kind === DungeonKind.Frontier) {
     return FRONTIER;
   }
+  // A lair's hordes are wild: what they were rolled with, in the floor's band the kind
+  // sets. Its legendary is built by the kind, at the ceiling
   if (kind === DungeonKind.Lair) {
-    if (tier === 'boss') {
-      return CHAMPION;
-    }
-    return tier === 'guard' ? ACE : PLAIN;
+    return tier === 'boss' ? LEGEND : PLAIN;
   }
   if (kind === DungeonKind.EndlessStair) {
     return ACE;

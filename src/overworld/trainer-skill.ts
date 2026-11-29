@@ -9,6 +9,7 @@ const MARKS = new Set<Abilities>([
   Abilities.TotemAlly,
   Abilities.Alpha,
   Abilities.Noble,
+  Abilities.Guardian,
 ]);
 
 /**

@@ -35,6 +35,7 @@ entry_go_in: Go back in
 fame_title: Hall of Fame
 fame_empty: 'Nobody has cleared this tower yet this window.'
 summit_seat: '{name} waits at the top this window.'
+lair_legend: '{name} waits at the end of the lair this window. It cannot flee, and beating it earns a catch.'
 stair_rules: 'No top and no window: climb as high as you can. Your party is healed in full after every 8th floor.'
 frontier_house: '{name} keeps the {house} at the top of seven floors.'
 frontier_rented: 'The house lends you three for every fight. Your own party waits at the door.'
@@ -98,6 +99,7 @@ result_floor: 'Reached floor {floor}.'
 result_gold: 'Gold won: {gold}'
 result_gift_item: '{name} gave you a {item}.'
 result_gift_egg: '{name} gave you a {species} egg. It is waiting in the nursery.'
+result_catch: '{species} is waiting to be caught.'
 result_found: 'Found on the way:'
 result_nothing: 'Nothing found on the way.'
 result_done: Back to the world

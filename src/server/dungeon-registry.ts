@@ -1,5 +1,6 @@
 import 'server-only';
 import type Awards from '../data/ids/awards';
+import type { ItemStack } from '../data/overworld/item-pool';
 import type { FrontierRule } from '../data/overworld/experts';
 import type {
   DungeonClearPrize,
@@ -7,7 +8,9 @@ import type {
   DungeonKind,
   DungeonRunRecord,
 } from '../model/dungeon-record';
+import type { CatchSnapshot } from '../model/catch-snapshot';
 import type { Spawn } from '../overworld/chunk-snapshot';
+import type { Buddy } from '../overworld/core';
 import type { DungeonFoe, FoeFace, FoeStaging } from '../overworld/dungeon/fights';
 import type { Floor } from '../overworld/dungeon/floor';
 import type { LevelBand } from '../overworld/stop/levels';
@@ -48,6 +51,14 @@ export interface DungeonKindSpec {
    * open. Left out, the run limit of six
    */
   partyLimit?: (key: string) => number;
+  /**
+   * The foe's parties as the kind built them, one per trainer, for a
+   * foe a roster of spawn rolls cannot field (a lair's legendary, at
+   * the ceiling with perfect values). Called first: a foe it answers
+   * for is staged from what it returns and the roster is not asked.
+   * Answers null for a foe it leaves to the roster
+   */
+  staged?: (run: DungeonRunRecord, foe: DungeonFoe) => CatchSnapshot[][] | null;
   /** The AI partner's side, Companion Trail only */
   allies?: (run: DungeonRunRecord) => Spawn[];
   /**
@@ -75,6 +86,14 @@ export interface DungeonKindSpec {
     context: DungeonClearContext,
     // oxlint-disable-next-line typescript/no-invalid-void-type -- the kinds that name no prize resolve nothing
   ) => Promise<DungeonClearPrize | void>;
+  /**
+   * Called after the clear's transaction has committed, for what must
+   * not ride it (the dex, which writes over a connection of its own).
+   * Runs for every clear asked of the run, so it must be idempotent on
+   * stored state. A failure is logged and never undoes the clear or
+   * fails its answer
+   */
+  afterCleared?: (run: DungeonRunRecord) => Promise<void>;
   /**
    * Called by the climb that moved the run up one floor, inside its
    * transaction, with the run already on its new floor. A throw undoes
@@ -109,12 +128,16 @@ export interface DungeonFoeWin {
   healed?: boolean;
   /** The award the win hung, as a League member's mark */
   award?: Awards;
+  /** What the win left, as a lair's hordes do: already in the bag */
+  items?: ItemStack[];
 }
 
 /** What a clear hook is handed beside the transaction, read before it opens */
 export interface DungeonClearContext {
   /** The player whose run it is */
   uid: string;
+  /** The player's buddy, read before the transaction opens */
+  buddy: Buddy | null;
   /** A purse as the player's buddy and Luck Incense make it, keyed like every purse */
   boostGold: (payKey: string, base: number) => number;
 }

@@ -1,4 +1,5 @@
 import { settleDungeonFight } from '../../../auth/dungeon';
+import type { Species } from '../../../data/ids/species';
 import type { ItemStack } from '../../../data/overworld/item-pool';
 import createDungeonStore, {
   type DungeonDeps,
@@ -43,6 +44,8 @@ export interface DungeonTally {
   floor: number;
   /** What a Companion Trail partner handed over at the exit, on the first clear */
   gift?: { partner: TrailPartner; gift: TrailGift };
+  /** What a lair's clear left to catch, on the clear that left it */
+  waiting?: Species;
 }
 
 const EMPTY_TALLY: DungeonTally = { run: null, gold: 0, items: [], floor: 0 };
@@ -167,6 +170,12 @@ export const dungeonRun: DungeonStore = createDungeonStore({
 
     if (gift != null && partner != null) {
       dungeonTally.set({ ...dungeonTally.get(), gift: { partner, gift } });
+    }
+    // A lair's legendary, waiting to be caught once the result is closed
+    const waiting = run.prize?.encounter?.species;
+
+    if (waiting != null) {
+      dungeonTally.set({ ...dungeonTally.get(), waiting });
     }
     // A title, a legend's mark or a symbol the clear hung, said before the result
     const award = run.prize?.award;

@@ -8,6 +8,7 @@ import type { Species } from '../data/ids/species';
 import type { ItemStack } from '../data/overworld/item-pool';
 import { Depth } from '../overworld/depth';
 import type { Generation } from '../overworld/world';
+import type { EncounterRecord } from './encounter-record';
 import { asNumber, asRecord, asString, asStringArray } from './normalize';
 
 /**
@@ -109,6 +110,8 @@ export interface DungeonFightStart {
   healed?: boolean;
   /** A win nobody settled was settled by this start, and it hung this award */
   award?: Awards;
+  /** A win nobody settled was settled by this start, and it left these items */
+  items?: ItemStack[];
 }
 
 /**
@@ -118,10 +121,14 @@ export interface DungeonFightStart {
  */
 export type DungeonFoeBeaten = 'beaten-healed' | DungeonFoeBeatenAward;
 
-/** A start's `'beaten'` or `'beaten-healed'` when the win it settled also hung an award */
+/**
+ * A start's `'beaten'` or `'beaten-healed'` when the win it settled also hung an
+ * award or left items
+ */
 export interface DungeonFoeBeatenAward {
   beaten: 'beaten' | 'beaten-healed';
-  award: Awards;
+  award?: Awards;
+  items?: ItemStack[];
 }
 
 /** What a fight start answers, every shape */
@@ -147,6 +154,12 @@ export interface DungeonClearPrize {
   gift?: { item: Items } | { egg: Species };
   /** Named only by the clear that hung it; a clear asked again names none */
   award?: Awards;
+  /**
+   * A pokemon the clear left to catch, owed to the player until they
+   * catch it or let it go: a lair's legendary. Named by every clear
+   * asked of the run until it is caught or let go
+   */
+  encounter?: EncounterRecord;
 }
 
 /** A cleared run as the clear answers it, with what this clear paid when it paid anything */

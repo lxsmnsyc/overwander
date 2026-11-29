@@ -349,10 +349,15 @@ function stepWalker(walk: FloorWalk, direction: Direction, openings: FloorOpenin
     };
   }
 
-  // A horde is walked into rather than spotted: the step is held and it engages
+  // A horde is walked into rather than spotted: the step is held and it engages.
+  // So is a stairs guard that sees nobody, a lair's wild horde before the stairs
   const foe = findFoeAt(floor, to);
 
-  if (foe?.tier === 'horde' && !openings.beaten.has(foe.id)) {
+  if (
+    foe != null &&
+    (foe.tier === 'horde' || (foe.tier === 'guard' && foe.sight === 0)) &&
+    !openings.beaten.has(foe.id)
+  ) {
     return { ...held, contact: foe };
   }
 

@@ -75,6 +75,7 @@ const ABILITY_CUES: Partial<Record<Abilities, CueKind>> = {
   [Abilities.Boss]: 'Menace',
   [Abilities.Alpha]: 'Menace',
   [Abilities.Noble]: 'Notice',
+  [Abilities.Guardian]: 'Menace',
 };
 
 export default function abilityCueFor(ability: Abilities): PaintedVisual {

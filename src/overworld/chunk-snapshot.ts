@@ -7,7 +7,6 @@ import {
   getBiomeRoster,
   getSpawnPool,
   getTownPool,
-  hasSpawnPool,
   pickSpawn,
   spawnBand,
   spawnRanks,
@@ -24,7 +23,7 @@ import {
   getWingPattern,
   listTrueShadows,
 } from '../data/species';
-import { SpawnSurface, TimeOfDay, getSeason, getTimeOfDay } from '../data/ids/biome';
+import { type SpawnSurface, TimeOfDay, getSeason, getTimeOfDay } from '../data/ids/biome';
 import type Biome from '../data/ids/biome';
 import type { Items } from '../data/ids/items';
 import type { ItemStack } from '../data/overworld/item-pool';
@@ -35,9 +34,7 @@ import type Lairs from '../data/overworld/lair';
 import {
   getBiomeLairs,
   getCaveLairs,
-  getLairResidents,
   getSpeciesLairs,
-  lairStandsOn,
   pickLairSpecies,
 } from '../data/overworld/lair';
 import Npc, { EXECUTIVE_CHARSETS, type Executive } from '../data/overworld/npc';
@@ -82,6 +79,7 @@ import Weather, { WEATHER_SPAWN_BOOST, spawnFavoredTypes } from '../data/overwor
 import getWorld from './current';
 import type Chunk from './chunk';
 import { canStageBoss } from './raid';
+import { canHostOn, listLairsOn, listStageableLairs, readDrawnSurface } from './lair-hosts';
 import { getTotemsOf } from '../data/overworld/totems';
 import { isAlphaSpecies } from '../data/overworld/alphas';
 import { CANON_NOBLES, CANON_NOBLE_SHARE } from '../data/overworld/nobles';
@@ -435,11 +433,7 @@ export default class ChunkSnapshot {
 
   /** The cell's surface, with ice that has no pool of its own walked like the land around it */
   private drawnSurface(cell: number): SpawnSurface {
-    const surface = this.chunk.getCellSurface(cell);
-
-    return surface === SpawnSurface.Ice && !hasSpawnPool(this.biomeAt(cell), SpawnSurface.Ice)
-      ? SpawnSurface.Land
-      : surface;
+    return readDrawnSurface(this.biomeAt(cell), this.chunk.getCellSurface(cell));
   }
 
   /** What a town's streets may roll this window, crowded the same way */
@@ -771,25 +765,54 @@ export default class ChunkSnapshot {
         if (landmark !== Landmark.LegendaryLair) {
           continue;
         }
-        const lairs = this.stageableLairs(cell);
+        const roll = this.rollLair(cell, 'raid');
 
-        if (lairs.length === 0 || (dark && this.trueShadowsAt(cell).length > 0)) {
+        if (roll == null || (dark && this.trueShadowsAt(cell).length > 0)) {
           continue;
         }
-        const rng = new AleaRNG(`${this.key}${this.raidTimestamp}raid${cell}`);
-        // The draws land in order: the lair, then the trait value
-        // its resident's nature and ability derive from
-        const lair = lairs[Math.floor(rng.random() * lairs.length)];
-
-        raids.set(cell, {
-          lair,
-          species: pickLairSpecies(lair, this.hostsAt(cell), rng.int32()),
-          traitValue: rng.int32(),
-        });
+        raids.set(cell, roll);
       }
       this.raids = raids;
     }
     return this.raids;
+  }
+
+  /**
+   * A lair's roll under a name: the lair, who is at home in it and the
+   * trait value they derive from, drawn off the window and the cell. The
+   * name keeps one lair's rolls apart, so the raid's and the dungeon's
+   * are separate draws. Null where no lair of the tile can stage a resident
+   */
+  private rollLair(cell: number, name: string): RaidRoll | null {
+    const lairs = this.stageableLairs(cell);
+
+    if (lairs.length === 0) {
+      return null;
+    }
+
+    // The draws land in order: the lair, then the species, then the trait value
+    // its resident's nature and ability derive from
+    const rng = new AleaRNG(`${this.key}${this.raidTimestamp}${name}${cell}`);
+    const lair = lairs[Math.floor(rng.random() * lairs.length)];
+
+    return {
+      lair,
+      species: pickLairSpecies(lair, this.hostsAt(cell), rng.int32()),
+      traitValue: rng.int32(),
+    };
+  }
+
+  /**
+   * The legendary the dungeon under a lair holds this window. It is the
+   * dungeon's own roll, kept apart from the raid beside the gate (which
+   * may stage another), and it is the same under a dark day. Null for a
+   * cell that is no lair, or one no lair of the tile's biome can stage a
+   * resident on
+   */
+  getLairLegend(cell: number): RaidRoll | null {
+    return this.chunk.getLandmarkCells().get(cell) === Landmark.LegendaryLair
+      ? this.rollLair(cell, 'lair')
+      : null;
   }
 
   private fallenLairs: Set<number> | null = null;
@@ -1080,36 +1103,21 @@ export default class ChunkSnapshot {
   private hostsAt(cell: number): (species: Species) => boolean {
     const surface = this.drawnSurface(cell);
 
-    return (species) => canStageBoss(species) && fitsSurface(species, surface);
+    return (species) => canHostOn(species, surface);
   }
 
   /** The cell's own biome's lairs whose place may be on the cell, water or not */
   private lairsAt(cell: number): Lairs[] {
-    const wet = this.drawnSurface(cell) === SpawnSurface.Water;
-    const lairs: Lairs[] = [];
-
-    for (const lair of this.lairsHere(this.biomeAt(cell))) {
-      if (lairStandsOn(lair, wet)) {
-        lairs.push(lair);
-      }
-    }
-    return lairs;
+    return listLairsOn(this.biomeAt(cell), this.drawnSurface(cell), this.depth === Depth.Cave);
   }
 
   /** The lairs standing on this cell with at least one resident it can stage */
   private stageableLairs(cell: number): Lairs[] {
-    const hosts = this.hostsAt(cell);
-    const lairs: Lairs[] = [];
-
-    for (const lair of this.lairsAt(cell)) {
-      for (const resident of getLairResidents(lair)) {
-        if (hosts(resident)) {
-          lairs.push(lair);
-          break;
-        }
-      }
-    }
-    return lairs;
+    return listStageableLairs(
+      this.biomeAt(cell),
+      this.drawnSurface(cell),
+      this.depth === Depth.Cave,
+    );
   }
 
   private shadowRaids: Map<number, RaidRoll> | null = null;

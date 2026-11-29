@@ -42,6 +42,12 @@ export interface GateSite {
   anchor?: number;
   /** The share of the chunks asked that hold the gate, 1 when left out */
   chance?: number;
+  /**
+   * How far from the anchor the gate may stand, in cells, 2 when left
+   * out: the cells two steps away are tried first, then each ring
+   * beyond them up to this one. Only meaningful with an `anchor`
+   */
+  reach?: number;
 }
 
 /**
@@ -106,6 +112,7 @@ export const GATE_ORDER: readonly DungeonKind[] = [
   DungeonKind.Summit,
   DungeonKind.CompanionTrail,
   DungeonKind.EndlessStair,
+  DungeonKind.Lair,
 ];
 
 /** The kinds with both a plan and a resolver, in `GATE_ORDER`, then any other by number */
@@ -284,22 +291,23 @@ const ALL_CELLS = ((): number[] => {
 })();
 
 /**
- * The cells two steps from the anchor, diagonals included, clipped to the
- * chunk: just outside the ring the anchor keeps clear, so the gate's own
- * ring meets the anchor's and neither stands on the other's
+ * The cells `distance` steps from the anchor, diagonals included, clipped
+ * to the chunk. Two steps is just outside the ring the anchor keeps clear,
+ * so the gate's own ring meets the anchor's and neither stands on the
+ * other's
  */
-function getOuterRing(anchor: number): number[] {
+function getOuterRing(anchor: number, distance = 2): number[] {
   const x = anchor % CHUNK_CELLS;
   const y = Math.floor(anchor / CHUNK_CELLS);
   const cells: number[] = [];
 
-  for (let dy = -2; dy <= 2; dy++) {
-    for (let dx = -2; dx <= 2; dx++) {
+  for (let dy = -distance; dy <= distance; dy++) {
+    for (let dx = -distance; dx <= distance; dx++) {
       const nx = x + dx;
       const ny = y + dy;
 
       if (
-        (Math.abs(dx) === 2 || Math.abs(dy) === 2) &&
+        (Math.abs(dx) === distance || Math.abs(dy) === distance) &&
         nx >= 0 &&
         nx < CHUNK_CELLS &&
         ny >= 0 &&
@@ -419,6 +427,23 @@ function placeGate(
   for (const cell of order) {
     if (canStandAt(chunk, ground, laying, cell)) {
       return cell;
+    }
+  }
+
+  // A site that may reach further tries each ring beyond the first, nearest
+  // first, each in a seeded order of its own; a site that may not stops here
+  if (site.anchor != null) {
+    for (let distance = 3; distance <= (site.reach ?? 2); distance++) {
+      const ring = shuffleCells(
+        sourceOf(draws, `gate-cell-${distance}`),
+        getOuterRing(site.anchor, distance),
+      );
+
+      for (const cell of ring) {
+        if (canStandAt(chunk, ground, laying, cell)) {
+          return cell;
+        }
+      }
     }
   }
   return null;

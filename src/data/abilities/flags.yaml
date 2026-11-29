@@ -31,6 +31,7 @@ protected:
   - TotemAlly
   - Alpha
   - Noble
+  - Guardian
 
 # The ones Mold Breaker and the moves that pierce like it cannot see past,
 # though Neutralizing Gas still quiets them
@@ -40,9 +41,10 @@ mold-proof:
   - PrismArmor
 
 # The ones the AI knows about without seeing them cue: a raid boss, an Alpha,
-# a Noble, or the ally a Totem calls, is plainly one
+# a Noble, a lair's Guardian, or the ally a Totem calls, is plainly one
 always-known:
   - Boss
   - TotemAlly
   - Alpha
   - Noble
+  - Guardian

@@ -118,9 +118,13 @@ function bench(
 
   // A boss is never sent away by the other side: the refusal Roar
   // meets, met here by the card — and the card is not spent on it
-  if (switched.hasAbility(Abilities.Boss) && switched.team.alliance !== holder.team.alliance) {
-    switched.triggerAbility(Abilities.Boss);
-    return false;
+  if (switched.team.alliance !== holder.team.alliance) {
+    for (const mark of [Abilities.Boss, Abilities.Guardian]) {
+      if (switched.hasAbility(mark)) {
+        switched.triggerAbility(mark);
+        return false;
+      }
+    }
   }
 
   const replacement = replacementFor(battle, switched, priority, forced);

@@ -152,11 +152,20 @@ function listNoAwards(): Awards[] {
 const TRAIL_PRIZES = listTrailGifts();
 
 /**
- * One row per built kind. The lairs' row is added by dungeon-lairs,
- * with the horde items the maintainer picks. Hideouts have no roster
- * yet, so no row
+ * One row per built kind. A lair's hordes leave the items of
+ * `LAIR_DROPS`, and the legendary at its end is a catch, which is no
+ * item, egg or award. Hideouts have no roster yet, so no row
  */
 export const DUNGEON_PRIZES: ReadonlyMap<DungeonKind, DungeonPrizeRow> = new Map([
+  [
+    DungeonKind.Lair,
+    {
+      gold: ['dungeon-reward'],
+      items: [Items.HeartScale, Items.PPMax, Items.MaxRevive],
+      eggs: [],
+      awards: listNoAwards,
+    },
+  ],
   [
     DungeonKind.EliteFour,
     { gold: ['dungeon-reward'], items: [], eggs: [], awards: listLeagueAwards },

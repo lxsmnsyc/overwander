@@ -33,8 +33,8 @@ async function logSpecies(
   spec: DexSpec,
   species: Species,
   shiny: boolean,
+  sql: Sql | Tx = getSql(),
 ): Promise<void> {
-  const sql = getSql();
   const base = spec === DEX_SEEN ? 'seen' : 'caught';
   const column = shiny ? `${base}_shiny` : base;
 
@@ -103,13 +103,14 @@ export async function recordSeenSpecies(
   uid: string,
   species: Species,
   shiny: boolean,
+  sql: Sql | Tx = getSql(),
 ): Promise<void> {
-  await logSpecies(uid, DEX_SEEN, species, shiny);
+  await logSpecies(uid, DEX_SEEN, species, shiny, sql);
 
   // A worn shape is never met on its own, so meeting the pokemon is
   // the only chance the dex gets to fill it in
   for (const worn of getWornForms(species)) {
-    await logSpecies(uid, DEX_SEEN, worn, shiny);
+    await logSpecies(uid, DEX_SEEN, worn, shiny, sql);
   }
 }
 

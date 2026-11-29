@@ -39,7 +39,7 @@ The spec the earlier design settled stays, unless a batch's questions change it:
   | Kind | Replaces | Floors | Who fights | At the end |
   | --- | --- | --- | --- | --- |
   | Hideout | The syndicate boss's rare roll on its stop, which keeps only its grunts | Several, each with a puzzle theme | Grunts in the rooms, an executive at the stairs | The syndicate boss |
-  | Legendary lair | Nothing: it stands beside today's single-fight lair, which stays | Several, each with a puzzle theme | Wild guardian hordes of up to 6 of the biome's species, not catchable, stronger each floor | The same legendary as the lair beside it, which cannot flee |
+  | Legendary lair | Nothing: it stands beside today's single-fight lair, which stays | Several, each with a puzzle theme | Wild guardian hordes of up to 6 of the biome's species, not catchable, stronger each floor | A legendary of the lair beside it, its own roll, which cannot flee |
   | League | The single fights against each Elite Four member and the Champion, at the `EliteFour` and `Champion` lots | 8 in one tower: Victory Road (floors 1 to 3, each with a puzzle theme), a landing, then the ladder (floors 4 to 8) | Victory Road: ace trainers in the rooms and on each staircase. Tower: each member's own team with their trainers on the floor | The Champion at the top of the tower |
   | Summit | The legend who could take the Champion's seat | 5: four puzzle floors, each a different theme, then the legend's floor | Ace trainers in the rooms and on each staircase | That window's legend, with their own six |
   | Battle Frontier | The `FrontierBrain` landmark | Seven, in a straight ladder | Trainers with three from the Factory's rental crate, under the Brain's house rule | The Brain |
@@ -133,7 +133,7 @@ For now, until play shows they need moving. Everything here is paid in what the 
 | Kind | Prize |
 | --- | --- |
 | Hideout | Gold for each grunt and executive. The boss pays what a syndicate stop pays today, plus the boss's mark on the first clear |
-| Legendary lair | The same legendary as the lair beside it, which cannot flee, with a 16× shiny boost instead of a raid's 8× and 3 perfect IVs. Each floor's hordes leave items |
+| Legendary lair | A legendary of that lair, which cannot flee, with a 16× shiny boost instead of a raid's 8× and 3 perfect IVs. It is the dungeon's own roll in the UTC window, a separate roll from the raid beside the gate (which may stage another), and its catch is its own prize: a player may take both in one window. Each floor's hordes leave items |
 | League | Victory Road: only what its trainers pay, ace-trainer gold for each room fight once per window. Its floors hold no stashes, and its side branches end in trainers. The road's reward is reaching the Elite Four: on the first clear every later climb starts at the landing. Tower: today's badges, marks and Champion titles, moved from the single fights, plus each member's gold and the Champion's purse at the top of a full climb |
 | Summit | Ace-trainer gold for each room fight and staircase once per window; at the top, the legend's mark (once per account) and the legend purse |
 | Battle Frontier | Today's silver and gold symbols, plus gold for each floor |

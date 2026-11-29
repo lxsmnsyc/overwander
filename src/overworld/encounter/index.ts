@@ -137,6 +137,11 @@ export interface EncounterOptions {
   /** How much wider its hidden ability band is, on top of the day's and the sky's */
   hiddenBoost?: number;
   /**
+   * Whether three of its stats are perfect, which three drawn off its
+   * own values as an Alpha's are. A lair's legendary comes this way
+   */
+  perfect?: boolean;
+  /**
    * Whether the sky's gifts reach this meeting: the second hidden
    * ability and the family signature a fata morgana hands over. A
    * wild meeting, a raid prize and a revived fossil are all asked
@@ -240,7 +245,7 @@ export default function deriveEncounter(
   // An Alpha's three are any three, drawn off the prize's own values,
   // which the raid's seed and the player decide
   const alpha =
-    type === EncounterType.AlphaRaid
+    type === EncounterType.AlphaRaid || options.perfect === true
       ? pickAlphaPerfectStats(seededRandom(`${individualValue}:${traitValue}:alpha`))
       : null;
   const isPerfect = (index: number): boolean =>

@@ -124,7 +124,7 @@ export default function FloorCanvas(props: {
         auras={NOTHING}
         decorations={board().decorations}
         follower={board().follower}
-        spawns={NOTHING}
+        spawns={board().spawns}
         goal={null}
         label={label}
         onPress={(cell) => {

@@ -4,6 +4,7 @@ import BattleOutcome from '../model/battle-outcome';
 import type { CatchSnapshot } from '../model/catch-snapshot';
 import { NPC_BATTLE_LIMITS } from '../data/constants/battle-limits';
 import type Awards from '../data/ids/awards';
+import type { ItemStack } from '../data/overworld/item-pool';
 import AleaRNG from '../core/alea';
 import { isCounterRule } from '../data/overworld/dungeon-frontier';
 import {
@@ -20,6 +21,7 @@ import {
   type DungeonFightResult,
   type DungeonFightStart,
   type DungeonFoeBeaten,
+  type DungeonFoeBeatenAward,
   type DungeonKind,
   type DungeonRunRecord,
   isRunLive,
@@ -191,6 +193,7 @@ async function readRunFights(uid: string, runId: string): Promise<RunFight[]> {
 interface WinsSaid {
   healed: boolean;
   award?: Awards;
+  items?: ItemStack[];
 }
 
 /** A start's answer with what the wins it settled did */
@@ -202,6 +205,9 @@ function addWinsSaid(start: DungeonFightStart, said: WinsSaid): DungeonFightStar
   }
   if (said.award != null) {
     answer.award = said.award;
+  }
+  if (said.items != null) {
+    answer.items = said.items;
   }
   return answer;
 }
@@ -241,6 +247,9 @@ async function answerUnsettledFights(
         // A heal it brought is answered with the start, so the browser still says it
         said.healed ||= settled.healed;
         said.award ??= settled.award;
+        if (settled.items != null) {
+          said.items = [...(said.items ?? []), ...settled.items];
+        }
       }
       continue;
     }
@@ -295,8 +304,20 @@ export async function startDungeonFight(
   if (unsettled === 'beaten') {
     const beaten = said.healed ? 'beaten-healed' : 'beaten';
 
-    // An award the win hung rides along, so the browser still toasts it
-    return said.award == null ? beaten : { beaten, award: said.award };
+    // An award the win hung, or the items it left, ride along, so the browser still says them
+    if (said.award == null && said.items == null) {
+      return beaten;
+    }
+
+    const answer: DungeonFoeBeatenAward = { beaten };
+
+    if (said.award != null) {
+      answer.award = said.award;
+    }
+    if (said.items != null) {
+      answer.items = said.items;
+    }
+    return answer;
   }
   if (unsettled != null) {
     return addWinsSaid(unsettled, said);
@@ -357,10 +378,17 @@ export async function startDungeonFight(
   const foeParties: CatchSnapshot[][] = [];
 
   if (!countered) {
-    for (const roster of listFoeParties(await spec.roster(run, foe))) {
-      foeParties.push(
-        createStopParty(snapshot, roster, staging.shadow, staging.levels, staging.outfit),
-      );
+    // A foe the kind built itself is fielded as built
+    const built = spec.staged?.(run, foe) ?? null;
+
+    if (built == null) {
+      for (const roster of listFoeParties(await spec.roster(run, foe))) {
+        foeParties.push(
+          createStopParty(snapshot, roster, staging.shadow, staging.levels, staging.outfit),
+        );
+      }
+    } else {
+      foeParties.push(...built);
     }
     if (foeParties.length === 0) {
       return 'refused';
@@ -550,6 +578,9 @@ export async function settleDungeonFight(
   if (settled.award != null) {
     result.award = settled.award;
   }
+  if (settled.items != null && settled.items.length > 0) {
+    result.prize = { items: settled.items };
+  }
   return result;
 }
 
@@ -571,6 +602,7 @@ async function settleWin(
   paid: number;
   healed: boolean;
   award?: Awards;
+  items?: ItemStack[];
 }> {
   // Rolled before the transaction, which holds the run row: the buddy
   // read is a question of its own
@@ -607,7 +639,13 @@ async function settleWin(
     // undoes the win with it
     const answered = await hook?.(marked.run, foe, transaction);
 
-    return { marked, paid, healed: answered?.healed === true, award: answered?.award };
+    return {
+      marked,
+      paid,
+      healed: answered?.healed === true,
+      award: answered?.award,
+      items: answered?.items,
+    };
   });
 
   if (settled.paid > 0) {
@@ -647,13 +685,21 @@ export async function clearDungeonRunAndReward(
 
   // The buddy is a question of its own, asked before the hook's
   // transaction opens, as a fight's purse is
-  const overworld = createOverworld(uid, await resolveBuddy(uid));
+  const buddy = await resolveBuddy(uid);
+  const overworld = createOverworld(uid, buddy);
   const context: DungeonClearContext = {
     uid,
+    buddy,
     boostGold: (payKey, base) => overworld.checkGoldReward(payKey, base),
   };
   const prize = await tx(async (transaction) => hook(done, transaction, context));
 
+  // What the clear leaves for after its commit never undoes it
+  try {
+    await getKindSpec(done.ref.kind)?.afterCleared?.(done);
+  } catch (error) {
+    console.error("A clear's follow-up failed", error);
+  }
   if (prize != null && prize.gold > 0) {
     await bumpProgress(uid, [[Metric.GoldEarned, 0, prize.gold]]);
   }

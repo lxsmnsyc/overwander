@@ -300,6 +300,13 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     if (award != null) {
       deps.notify({ kind: 'award', award });
     }
+
+    // Whatever the settled win left in the bag is said as items found
+    const left = typeof answer === 'string' ? undefined : answer.items;
+
+    if (left != null && left.length > 0) {
+      deps.found(left);
+    }
     if (started == null) {
       update(runId, (value) => ({ ...value, beaten: new Set(value.beaten).add(foe.id) }));
       // The boss was beaten by a settle whose answer never arrived: the

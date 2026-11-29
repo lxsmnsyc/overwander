@@ -1,16 +1,19 @@
 import { BOARD_CELLS, BOARD_CENTER } from '../overworld/board';
+import type { SpawnCoat } from '../overworld/scenery';
 import { SPRITE_DIRECTIONS } from '../sprites/sheet';
 import Biome from '../../data/ids/biome';
 import Decoration from '../../data/overworld/decoration';
 import Landmark from '../../data/overworld/landmark';
 import { type Direction, FloorTile, isTile } from '../../data/overworld/dungeon-floors';
 import { DungeonKind } from '../../model/dungeon-record';
+import type { Species } from '../../data/ids/species';
+import { findKeyBiome, findLairLegend, rollLairHorde } from '../../overworld/dungeon/lair';
 import { findKeyPartner, getPartnerNpc } from '../../overworld/npcs/partners';
 import type { DungeonWalk } from '../../game/dungeon/store';
 import { findPuzzleAt } from '../../game/dungeon/rules';
 import type { BoardGround, CellMark } from '../../overworld/board/ground';
 import { isBlockKind, mapDoorCells } from '../../overworld/dungeon/doors/index';
-import type { Floor, FloorDoor } from '../../overworld/dungeon/floor';
+import type { Floor, FloorDoor, FloorFoe } from '../../overworld/dungeon/floor';
 import { PuzzleTheme } from '../../overworld/dungeon/puzzles/index';
 import {
   isBarrierShut,
@@ -95,6 +98,38 @@ function findFloorPlace(id: string): number {
   return place;
 }
 
+/** Who leads each lair foe, kept for the run, since the board is read at every step */
+const LAIR_LEADS = new Map<string, Species | null>();
+
+/**
+ * Who stands in a lair foe's cell: the lair's legendary for the one at
+ * the end, the species that leads the horde for the rest. Null at any
+ * other kind of dungeon, where foes are trainers
+ */
+function readLairLead(walk: DungeonWalk, foe: FloorFoe): Species | null {
+  const { run } = walk;
+
+  if (run.ref.kind !== DungeonKind.Lair) {
+    return null;
+  }
+
+  const id = `${run.seedKey}:${foe.id}`;
+
+  if (!LAIR_LEADS.has(id)) {
+    const biome = findKeyBiome(run.ref.key, run.ref.windowAt);
+    let lead: Species | null = null;
+
+    if (foe.tier === 'boss') {
+      lead = findLairLegend(run.ref.key, run.ref.windowAt);
+    } else if (biome != null) {
+      lead = rollLairHorde(biome, run.seedKey, foe, run.floor)[0]?.[0] ?? null;
+    }
+
+    LAIR_LEADS.set(id, lead);
+  }
+  return LAIR_LEADS.get(id) ?? null;
+}
+
 export interface FloorBoard {
   /** The player's cell as the board places it, which it chases at walking pace */
   at: [number, number];
@@ -106,6 +141,8 @@ export interface FloorBoard {
   landmarks: Map<number, Landmark>;
   /** A foe's coat by board cell */
   coats: Map<number, string>;
+  /** The wild pokemon standing in a lair foe's place, by board cell */
+  spawns: Map<number, SpawnCoat>;
   /** Which way each foe faces, as an index of `SPRITE_DIRECTIONS` in the world */
   facings: Map<number, number>;
   /** Stashes already had, which draw as an emptied cache */
@@ -375,6 +412,7 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
     ground,
     landmarks: new Map(),
     coats: new Map(),
+    spawns: new Map(),
     facings: new Map(),
     dug: new Set(),
     foes: new Map(),
@@ -420,6 +458,21 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
     const seat = seatOf(foe.cell);
 
     if (seat != null && !walk.beaten.has(foe.id)) {
+      const lead = readLairLead(walk, foe);
+
+      // A lair's foes are wild: the horde's lead, or the legendary, stands in the foe's cell
+      if (lead != null) {
+        board.spawns.set(seat, {
+          id: foe.id,
+          species: lead,
+          shiny: false,
+          female: false,
+          featured: false,
+          rank: foe.tier === 'boss' ? 'legendary' : null,
+        });
+        board.foes.set(foe.id, seat);
+        continue;
+      }
       board.landmarks.set(seat, Landmark.Trainer);
       board.coats.set(seat, getFoeSheet(walk.run.ref.kind, floor, foe));
       board.facings.set(seat, WORLD_FACING[foe.facing]);

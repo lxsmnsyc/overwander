@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import registerGameData from '../../../src/data/index';
 import { AWARD_NAMES } from '../../../src/data/awards';
+import type { Items } from '../../../src/data/ids/items';
 import { getItemData } from '../../../src/data/items/__create';
 import { getSpeciesData } from '../../../src/data/species/__create';
 import {
@@ -10,6 +11,7 @@ import {
   STAIR_GOLDEN_CAP,
   TRAIL_GIFTS,
 } from '../../../src/data/overworld/dungeon-prizes';
+import { LAIR_DROPS } from '../../../src/data/overworld/dungeon-lair';
 import { getStairMilestone } from '../../../src/data/overworld/dungeon-stair';
 import { PARTNERS, TRAIL_PARTNERS } from '../../../src/data/overworld/dungeon-trail';
 import { DungeonKind } from '../../../src/model/dungeon-record';
@@ -42,8 +44,13 @@ describe('the dungeon prize table', () => {
     for (const kind of KINDS) {
       expect(DUNGEON_PRIZES.has(kind), `kind ${kind}`).toBe(hasDungeonEntrance(kind));
     }
-    // The lairs' row comes with dungeon-lairs and the maintainer's horde items
-    expect(DUNGEON_PRIZES.has(DungeonKind.Lair)).toBe(false);
+    // The lairs' row is what their hordes leave
+    const dropped: Items[] = [];
+
+    for (const drop of LAIR_DROPS) {
+      dropped.push(drop.item);
+    }
+    expect(DUNGEON_PRIZES.get(DungeonKind.Lair)?.items).toEqual(dropped);
   });
 
   it('names only items, species and awards that exist', () => {

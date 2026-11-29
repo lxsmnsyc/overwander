@@ -171,12 +171,12 @@ describe('generation fingerprint', () => {
     registerGameData();
 
     // Moved on 2026-11-29 on purpose: the Summit's, the Companion
-    // Trail's and the Endless Stair's gates, placed in the order the kinds
+    // Trail's, the Endless Stair's and the legendary lairs' gates, placed in the order the kinds
     // were added (`GATE_ORDER`). A gate cell closes spawns, so wild spawns and phenomena in a gate's chunk may
     // shift; every rolled landmark, scenery cell, town and start stays
     for (const [generation, surface, cave] of [
-      [Generation.First, 'be4d671d', '811c9dc5'],
-      [Generation.Second, 'bb0ff337', '811c9dc5'],
+      [Generation.First, '72c42aa2', '811c9dc5'],
+      [Generation.Second, '3997d20d', '811c9dc5'],
     ] as const) {
       const world = new World('fingerprint-seed', Depth.Surface, generation);
 

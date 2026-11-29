@@ -26,6 +26,9 @@ export const enum FloorTile {
   Gate = 12,
   Door = 13,
   Block = 14,
+  BarrierA = 15,
+  BarrierB = 16,
+  Toggle = 17,
 } // append-only; drawing and treading are registered per tile by the puzzle-room nodes
 
 /** 0 north, 1 east, 2 south, 3 west. */
@@ -89,6 +92,13 @@ export const VICTORY_ROAD_THEMES: readonly PuzzleTheme[] = [2, 9, 3];
  * `VICTORY_ROAD_THEMES` is. A test pins each to its name
  */
 export const LAIR_THEMES: readonly PuzzleTheme[] = [1, 7, 8];
+
+/**
+ * A hideout's puzzle themes, Pads, Conveyors and Barriers, which each
+ * hideout floor draws from. Written as the enum's numbers for the reason
+ * `VICTORY_ROAD_THEMES` is. A test pins each to its name
+ */
+export const HIDEOUT_THEMES: readonly PuzzleTheme[] = [4, 5, 6];
 
 /** The smallest leaf the binary partition leaves, in blocks: a 3-block room and a block of rock each side. */
 export const LEAF_MIN = 5;

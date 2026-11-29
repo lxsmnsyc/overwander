@@ -5,6 +5,7 @@ import {
   moveCell,
   turnBack,
 } from '../../data/overworld/dungeon-floors';
+import { readArrival } from '../../overworld/dungeon/grid-search';
 import type {
   Floor,
   FloorDoor,
@@ -257,9 +258,13 @@ function stepInPuzzle(
 
   // The theme moved the walker or the room: the room keeps the new state
   if (step.state.player !== inside.state.player || step.changed.length > 0) {
+    // A jump (a pad, a belt) says which way the walker faces on landing
+    const arrival = readArrival(step.state.extra);
+
     return {
       walk: {
         ...turned,
+        facing: arrival?.facing ?? direction,
         cell: step.state.player,
         puzzle: { index: inside.index, state: step.state },
       },
@@ -299,8 +304,15 @@ export function stepFloor(
 ): FloorStep {
   const step = stepWalker(walk, direction, openings);
 
-  // The cell left is where a follower goes, and only a step that moved leaves one
-  return step.moved ? { ...step, walk: { ...step.walk, behind: walk.cell } } : step;
+  // The cell left is where a follower goes, and only a step that moved leaves one.
+  // A jump (a pad, a belt) names the cell beside the landing instead
+  if (!step.moved) {
+    return step;
+  }
+
+  const arrival = walk.puzzle == null ? null : readArrival(step.walk.puzzle?.state.extra);
+
+  return { ...step, walk: { ...step.walk, behind: arrival?.behind ?? walk.cell } };
 }
 
 function stepWalker(walk: FloorWalk, direction: Direction, openings: FloorOpenings): FloorStep {

@@ -37,6 +37,10 @@ import { corridorFixture, ladderFixture } from '../../dungeon/fixture-floors';
  * writes down what it was asked to draw
  */
 
+/** A tile value no theme has, so no painter ever claims it */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+const UNPAINTED = 255 as FloorTile;
+
 const WIDTH = 960;
 const HEIGHT = 560;
 
@@ -357,7 +361,7 @@ describe('the canvas over the floor', () => {
       }
       expect(quads[0]).toEqual(own);
       // Laid back, the rock beside it really is lifted, so a quad read off neighbours would skew
-      expect(board.ground.level(seat % BOARD_CELLS - 1, Math.floor(seat / BOARD_CELLS))).toBe(1);
+      expect(board.ground.level((seat % BOARD_CELLS) - 1, Math.floor(seat / BOARD_CELLS))).toBe(1);
     });
   }
 
@@ -365,7 +369,7 @@ describe('the canvas over the floor', () => {
     const floor = corridorFixture();
     const tiles = new Uint8Array(floor.tiles);
 
-    tiles[4 * 20 + 4] = FloorTile.Arrow;
+    tiles[4 * 20 + 4] = UNPAINTED;
 
     const lit = paint(createWalk({ ...floor, tiles }), floor.foes[0].id, 1);
     const dim = paint(createWalk({ ...floor, tiles }), floor.foes[0].id, 0.28);
@@ -375,12 +379,12 @@ describe('the canvas over the floor', () => {
   });
 
   it('draws a tile nobody paints as the crossed magenta square', () => {
-    expect(getPainter(FloorTile.Arrow)).toBe(paintUnknownTile);
+    expect(getPainter(UNPAINTED)).toBe(paintUnknownTile);
 
     const floor = corridorFixture();
     const tiles = new Uint8Array(floor.tiles);
 
-    tiles[4 * 20 + 4] = FloorTile.Arrow;
+    tiles[4 * 20 + 4] = UNPAINTED;
 
     const plain = paint(createWalk(floor));
     const marked = paint(createWalk({ ...floor, tiles }));

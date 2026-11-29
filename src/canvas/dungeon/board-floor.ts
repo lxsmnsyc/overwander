@@ -7,7 +7,9 @@ import { type Direction, FloorTile, isTile } from '../../data/overworld/dungeon-
 import { DungeonKind } from '../../model/dungeon-record';
 import { findKeyPartner, getPartnerNpc } from '../../overworld/npcs/partners';
 import type { DungeonWalk } from '../../game/dungeon/store';
-import type { BoardGround } from '../../overworld/board/ground';
+import { findPuzzleAt } from '../../game/dungeon/rules';
+import type { BoardGround, CellMark } from '../../overworld/board/ground';
+import type { Floor } from '../../overworld/dungeon/floor';
 import { PuzzleTheme } from '../../overworld/dungeon/puzzles/index';
 import {
   isBarrierShut,
@@ -15,8 +17,13 @@ import {
   readBoulderState,
 } from '../../overworld/dungeon/puzzles/boulders';
 import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
+import { findBarrierMark, findToggleMark } from './painters/barriers';
+import { findArrowMark } from './painters/conveyors';
 import { findCrackedMark } from './painters/cracked';
+import { findPadMark } from './painters/pads';
 import { findIceMark } from './painters/ice';
+import { readBarrierState } from '../../overworld/dungeon/puzzles/barriers';
+import { readArrowDirection } from '../../overworld/dungeon/puzzles/conveyors';
 import { readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
 import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
 import { type FloorLook, getFoeSheet, isRock } from './look';
@@ -175,6 +182,63 @@ function readBrokenTiles(walk: DungeonWalk): { broken: Set<number>; name: string
   return { broken, name: `c${walk.puzzle.index}:${[...broken].join(',')}` };
 }
 
+/**
+ * Which barrier set stands open in each barrier room, by room index: the
+ * walker's room as they have left it, every other room as it was built.
+ * Named as a whole, so the board repaints its floor when a switch flips
+ */
+function readOpenBarriers(walk: DungeonWalk): { open: Map<number, 0 | 1>; name: string } {
+  const open = new Map<number, 0 | 1>();
+  const names: string[] = [];
+
+  for (const [index, puzzle] of walk.floor.puzzles.entries()) {
+    if (puzzle.theme !== PuzzleTheme.Barriers) {
+      continue;
+    }
+
+    const held = readBarrierState(walk.puzzle?.index === index ? walk.puzzle.state : null).open;
+
+    open.set(index, held);
+    names.push(`${index}:${held}`);
+  }
+  return { open, name: names.length === 0 ? '' : `b${names.join(',')}` };
+}
+
+/** The mark of a hideout room's tile at a cell, or null for any other cell */
+function findPuzzleMark(
+  floor: Floor,
+  cell: number,
+  open: ReadonlyMap<number, 0 | 1>,
+): CellMark | null {
+  if (isTile(floor.tiles, cell, FloorTile.Pad)) {
+    return findPadMark();
+  }
+  if (isTile(floor.tiles, cell, FloorTile.Toggle)) {
+    return findToggleMark();
+  }
+  const isArrow = isTile(floor.tiles, cell, FloorTile.Arrow);
+  const isBarrierA = isTile(floor.tiles, cell, FloorTile.BarrierA);
+
+  if (!isArrow && !isBarrierA && !isTile(floor.tiles, cell, FloorTile.BarrierB)) {
+    return null;
+  }
+
+  const index = findPuzzleAt(floor, cell);
+
+  if (index < 0) {
+    return null;
+  }
+  if (isArrow) {
+    const way = readArrowDirection(floor.puzzles[index].built, cell);
+
+    return way == null ? null : findArrowMark(way);
+  }
+
+  const set = isBarrierA ? 0 : 1;
+
+  return findBarrierMark(set === 0 ? 'a' : 'b', open.get(index) === set ? 'open' : 'shut');
+}
+
 /** Read a walk into what the board draws */
 export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
   const { floor } = walk;
@@ -197,6 +261,7 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
   const trench = look.ground === Biome.Volcano ? Biome.Mountain : Biome.Volcano;
   const marks = readBoulderMarks(walk);
   const cracks = readBrokenTiles(walk);
+  const barriers = readOpenBarriers(walk);
   const ground: BoardGround = {
     margin: FLOOR_BOARD_MARGIN,
     role: (x, y) => (rock(x, y) ? 'wall' : 'ground'),
@@ -230,9 +295,9 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
       if (isTile(floor.tiles, cell, FloorTile.Cracked)) {
         return findCrackedMark(cracks.broken.has(cell) ? 'broken' : 'whole');
       }
-      return null;
+      return findPuzzleMark(floor, cell, barriers.open);
     },
-    marks: `${marks.name}${cracks.name}`,
+    marks: `${marks.name}${cracks.name}${barriers.name}`,
   };
   const place = findFloorPlace(floor.id);
   const board: FloorBoard = {

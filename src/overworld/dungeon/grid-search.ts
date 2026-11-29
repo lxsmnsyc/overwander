@@ -371,3 +371,172 @@ export function findRoomNeighbours(
   }
   return found;
 }
+
+/** Where a step that moved the walker more than one cell left them, for the walk's facing and a follower */
+export interface Arrival {
+  facing: Direction;
+  /** The cell a following partner steps to */
+  behind: number;
+}
+
+/** The arrival a theme keeps on a state's `extra` after a teleport or a carry, or null */
+export function readArrival(extra: unknown): Arrival | null {
+  if (!hasKeys(extra, ['arrival'])) {
+    return null;
+  }
+
+  const { arrival } = extra;
+
+  if (hasKeys(arrival, ['facing', 'behind']) && typeof arrival.behind === 'number') {
+    return { facing: turnDirection(Number(arrival.facing), 0), behind: arrival.behind };
+  }
+  return null;
+}
+
+export interface RegretSearch {
+  /** The shortest way to a goal from the start, or null when none is reached */
+  length: number | null;
+  /**
+   * The most steps one move adds to the way still to go, over every state
+   * that can still reach a goal: the cost of the worst wrong choice. A
+   * plain step changes the way to go by 1 at most, so a pad that leads
+   * back or a lane that carries away shows as more
+   */
+  regret: number;
+  states: number;
+}
+
+/**
+ * Every state the start reaches, walked breadth first to a cap, then the
+ * way still to go from each one. Answers null past the cap
+ */
+export function searchRegret(
+  rules: Pick<GridSearchRules, 'start' | 'expand' | 'isGoal' | 'cap'>,
+): RegretSearch | null {
+  const cap = rules.cap ?? SEARCH_CAP;
+  const index = new Map<number, number>([[rules.start, 0]]);
+  const states: number[] = [rules.start];
+  const edges: [from: number, to: number][] = [];
+
+  for (let at = 0; at < states.length; at++) {
+    for (const next of rules.expand(states[at])) {
+      let found = index.get(next);
+
+      if (found == null) {
+        found = states.length;
+        if (found >= cap) {
+          return null;
+        }
+        index.set(next, found);
+        states.push(next);
+      }
+      edges.push([at, found]);
+    }
+  }
+
+  // The way to go from each state, by walking the moves backwards from every goal
+  const before: number[][] = [];
+  const togo = new Int32Array(states.length).fill(-1);
+  const queue: number[] = [];
+
+  for (const [at, state] of states.entries()) {
+    before.push([]);
+    if (rules.isGoal(state)) {
+      togo[at] = 0;
+      queue.push(at);
+    }
+  }
+  for (const [from, to] of edges) {
+    before[to].push(from);
+  }
+  for (let head = 0; head < queue.length; head++) {
+    for (const from of before[queue[head]]) {
+      if (togo[from] < 0) {
+        togo[from] = togo[queue[head]] + 1;
+        queue.push(from);
+      }
+    }
+  }
+
+  let regret = 0;
+
+  for (const [from, to] of edges) {
+    if (togo[from] >= 0 && togo[to] >= 0) {
+      regret = Math.max(regret, togo[to] - togo[from]);
+    }
+  }
+  return { length: togo[0] >= 0 ? togo[0] : null, regret, states: states.length };
+}
+
+/**
+ * Lay a wall of 2x2 rock cut across part of the room: a band 2 cells
+ * thick and `length` long, anchored on a rim of the room so it can
+ * close off a corner or a side. Answers whether it was laid (every cell
+ * open floor and none kept)
+ */
+export function layWallBand(
+  rng: AleaRNG,
+  room: PuzzleRoom,
+  tiles: Uint8Array,
+  width: number,
+  kept: ReadonlySet<number>,
+): boolean {
+  const across = rng.random() < 0.5;
+  // The band's size: thickness 2, and a length that runs most of the way across
+  const long = across ? room.w : room.h;
+  const length = 3 + rollBelow(rng, long - 2);
+  const w = across ? length : 2;
+  const h = across ? 2 : length;
+  const reach = (span: number, size: number): number => rollBelow(rng, span - size + 1);
+  // Anchored on the near or far rim along its length, free across it
+  let x = room.x + reach(room.w, w);
+  let y = room.y + reach(room.h, h);
+
+  if (across) {
+    x = rng.random() < 0.5 ? room.x : room.x + room.w - w;
+  } else {
+    y = rng.random() < 0.5 ? room.y : room.y + room.h - h;
+  }
+
+  const cells: number[] = [];
+
+  for (let row = y; row < y + h; row++) {
+    for (let col = x; col < x + w; col++) {
+      const cell = row * width + col;
+
+      if (kept.has(cell) || !isTile(tiles, cell, FloorTile.Floor)) {
+        return false;
+      }
+      cells.push(cell);
+    }
+  }
+  for (const cell of cells) {
+    tiles[cell] = FloorTile.Wall;
+  }
+  return true;
+}
+
+/** Whether open cells of the room join one cell to another, walking the four directions */
+export function isRoomJoined(
+  room: PuzzleRoom,
+  tiles: Uint8Array,
+  width: number,
+  from: number,
+  to: number,
+): boolean {
+  const seen = new Set<number>([from]);
+  const queue = [from];
+
+  for (let head = 0; head < queue.length; head++) {
+    if (queue[head] === to) {
+      return true;
+    }
+    for (const [next] of findRoomNeighbours(room, tiles, width, queue[head])) {
+      if (!seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return false;
+}

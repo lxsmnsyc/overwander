@@ -604,7 +604,7 @@ dungeon-lairs only. Existing kinds leave every new field out, and a site with no
 # Change request: dungeon-run v17 to v18
 
 - From node: dungeon-hideouts
-- Status: open
+- Status: accepted, folded into v18
 
 ## Problem
 

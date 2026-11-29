@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 17
+version: 18
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -338,3 +338,4 @@ grantAwardIn(transaction, uid, award, now): Promise<boolean>  // true only for t
 - v15 (2026-11-29): the `levels` hook answers `DungeonLevels { levels: LevelBand; outfit?: StopOutfit }`, merged over the tier's staging. Built by dungeon-stair-growth.
 - v16 (2026-11-29): `dropDungeonRun`, one floor down for a cracked floor's fall. Built by dungeon-gimmicks-floor.
 - v17 (2026-11-29): `staged` foes, items on a win (`DungeonFoeWin.items`, fight start and beaten answers), `DungeonClearPrize.encounter`, `GateSite.reach`, `DungeonClearContext.buddy` and `afterCleared`, sight-0 stairs guards walked into. See the v16 to v17 change request for the shapes. Built by dungeon-lairs.
+- v18 (2026-11-29): `KindEntrance.isOpen` per window, `dungeonAt`/`findDungeonEntrance` take `now`, `heldDungeonAt` to resume a run, `HIDEOUT_OPENS_AT`; an open for a shut window is refused `invalid` (`hideout-closed`). See the v17 to v18 change request. Built by dungeon-hideouts.

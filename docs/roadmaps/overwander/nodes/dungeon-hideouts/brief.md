@@ -1,7 +1,8 @@
 ---
 id: dungeon-hideouts
 title: Syndicate hideouts
-status: active
+status: done
+spent: 460724
 priority: could
 type: feature
 outline: false
@@ -63,16 +64,16 @@ The syndicate boss's rare roll on its stop becomes a hideout: 3 to 5 floors, eac
 
 ## Steps
 
-- [ ] `registerDungeonKind(Hideout, ...)` and `registerDungeonEntrance` on the boss cell, with the syndicate's rosters per tier and the theme list (conveyors, spinners, pads, barriers, locked doors).
-- [ ] The stop at the boss cell keeps only its grunts: what `enterStop` stages there changes, and stored `rocket_stops` rows for the old boss stay readable.
-- [ ] `onCleared` pays the boss gold and the boss's mark once.
-- [ ] Wire the recoloured slate art.
+- [x] `registerDungeonKind(Hideout, ...)` and `registerDungeonEntrance` on the boss cell, with the syndicate's rosters per tier and the theme list (conveyors, spinners, pads, barriers, locked doors).
+- [x] The stop at the boss cell keeps only its grunts: what `enterStop` stages there changes, and stored `rocket_stops` rows for the old boss stay readable.
+- [x] `onCleared` pays the boss gold and the boss's mark once.
+- [x] Wire the recoloured slate art.
 
 ## Acceptance
 
-- [ ] `pnpm exec vitest run test/overworld/dungeon/hideout` covers the floors-per-run range, the three syndicates' rosters, the theme per floor, and `pnpm exec vitest run test/overworld/generation-fingerprint.test.ts` passes.
-- [ ] `pnpm test:db test/db/dungeon-hideout` covers: gold per grunt and executive once, the boss mark once, a lost fight failing the run, a second clear refused in the window.
-- [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
+- [x] `pnpm exec vitest run test/overworld/dungeon/hideout` covers the floors-per-run range, the three syndicates' rosters, the theme per floor, and `pnpm exec vitest run test/overworld/generation-fingerprint.test.ts` passes.
+- [x] `pnpm test:db test/db/dungeon-hideout` covers: gold per grunt and executive once, the boss mark once, a lost fight failing the run, a second clear refused in the window.
+- [x] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 
 ## Sizing
 

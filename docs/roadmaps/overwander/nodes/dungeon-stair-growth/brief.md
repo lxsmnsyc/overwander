@@ -1,7 +1,7 @@
 ---
 id: dungeon-stair-growth
 title: The Endless Stair grows past level 100
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

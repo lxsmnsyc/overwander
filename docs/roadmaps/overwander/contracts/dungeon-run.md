@@ -1,6 +1,6 @@
 ---
 name: dungeon-run
-version: 15
+version: 16
 status: frozen
 defined_by: dungeon-runs
 ---
@@ -278,6 +278,7 @@ interface DungeonKindSpec {
   onClimbed?(run, transaction, context: DungeonClearContext): Promise<DungeonClearPrize | void>;
 }
 advanceDungeonRun(uid, runId, now): Promise<DungeonClearAnswer | 'refused'> // browser: advanceDungeonRun(runId)
+dropDungeonRun(uid, runId, now): Promise<DungeonRunRecord | 'refused'> // v16, browser: dropDungeonRun(runId). One floor down, never below 0, never ends the run, pays nothing, only adds to beaten
 // src/overworld/dungeon/entrances.ts
 GATE_ORDER: DungeonKind[]   // append-only, a new kind at the end
 listGateKinds(): DungeonKind[]
@@ -335,3 +336,4 @@ grantAwardIn(transaction, uid, award, now): Promise<boolean>  // true only for t
 - v13 (2026-11-29): rosters may be async; `rules(run)` per run; `partyLimit`; house rules staged in `startDungeonFight` by pay key. Built by dungeon-frontier.
 - v14 (2026-11-29): awards on fight results, start answers and clear prizes, named only on the first grant. Built by dungeon-standings.
 - v15 (2026-11-29): the `levels` hook answers `DungeonLevels { levels: LevelBand; outfit?: StopOutfit }`, merged over the tier's staging. Built by dungeon-stair-growth.
+- v16 (2026-11-29): `dropDungeonRun`, one floor down for a cracked floor's fall. Built by dungeon-gimmicks-floor.

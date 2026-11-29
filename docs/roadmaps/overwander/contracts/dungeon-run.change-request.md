@@ -534,7 +534,7 @@ Only the Stair registers `levels`. Its old band-only answer is the one caller ch
 # Change request: dungeon-run v15 to v16
 
 - From node: dungeon-gimmicks-floor
-- Status: proposed
+- Status: accepted, folded into v16
 
 ## Problem
 

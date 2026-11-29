@@ -1,7 +1,8 @@
 ---
 id: dungeon-gimmicks-floor
 title: Lair rooms, ice, cracked floor and dark floor
-status: active
+status: done
+spent: 481082
 priority: could
 type: feature
 outline: false
@@ -43,7 +44,7 @@ depends_on:
 
 ## Goal
 
-The three themes of the legendary lairs (decided 2026-11-23: puzzle nodes are grouped by the dungeon that uses them). Ice rooms (rocks scattered, a search of where each slide stops, kept when the shortest solution is long enough), cracked floor (a tile holds once; falling drops the player to the floor above, never out of the run) and dark floor (pitch black past 2 cells; Illuminate, Flash or the Explorer Kit sees 5). Cracked and dark change something outside the room: the first adds a server function, the second reads the party and draws light. Used by lairs only.
+The three themes of the legendary lairs (decided 2026-11-23: puzzle nodes are grouped by the dungeon that uses them). Ice rooms (rocks scattered, a search of where each slide stops, kept when the shortest solution is long enough), cracked floor (a tile holds once; falling drops the player to the floor below, never out of the run) and dark floor (pitch black past 2 cells; Illuminate, Flash or the Explorer Kit sees 5). Cracked and dark change something outside the room: the first adds a server function, the second reads the party and draws light. Used by lairs only.
 
 ## Context
 
@@ -55,17 +56,17 @@ The three themes of the legendary lairs (decided 2026-11-23: puzzle nodes are gr
 
 ## Steps
 
-- [ ] Ice: build (rocks on a room, doorway to exit), `solve` through where each slide stops using `grid-search.ts`, a band per depth, `step` that slides until a rock or wall, a painter.
-- [ ] Cracked: build with cracked tiles on the only direct route and a safe loop around, `step` that breaks a tile after one crossing and drops on a second, `solve` over the set of broken tiles, a painter.
-- [ ] `dropDungeonRun` and its db test (floor above, stays in the run, lock kept, no pay twice).
-- [ ] Dark: the sight radius function (2, or 5 with a source), the mask in the painter, `step` unchanged in rules, `build` placing stairs beyond line of sight.
-- [ ] Register the three and add them to the lair theme list in `src/data/overworld/dungeon-floors.ts`.
+- [x] Ice: build (rocks on a room, doorway to exit), `solve` through where each slide stops using `grid-search.ts`, a band per depth, `step` that slides until a rock or wall, a painter.
+- [x] Cracked: build with cracked tiles on the only direct route and a safe loop around, `step` that breaks a tile after one crossing and drops on a second, `solve` over the set of broken tiles, a painter.
+- [x] `dropDungeonRun` and its db test (floor below, stays in the run, lock kept, no pay twice).
+- [x] Dark: the sight radius function (2, or 5 with a source), the mask in the painter, `step` unchanged in rules, `build` placing stairs beyond line of sight.
+- [x] Register the three and add them to the lair theme list in `src/data/overworld/dungeon-floors.ts`.
 
 ## Acceptance
 
-- [ ] `pnpm exec vitest run test/overworld/dungeon/puzzles/ice test/overworld/dungeon/puzzles/cracked test/overworld/dungeon/puzzles/dark` passes: all three pass `expectPuzzleContract`, 200 seeds per depth 0 to 7 keep ice rooms in their band, a cracked tile holds once, the radius is 2 and then 5 with each of the three sources.
-- [ ] `pnpm test:db test/db/dungeon-drop` covers the drop staying inside the run and refusing another player's run.
-- [ ] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
+- [x] `pnpm exec vitest run test/overworld/dungeon/puzzles/ice test/overworld/dungeon/puzzles/cracked test/overworld/dungeon/puzzles/dark` passes: all three pass `expectPuzzleContract`, 200 seeds per depth 0 to 7 keep ice rooms in their band, a cracked tile holds once, the radius is 2 and then 5 with each of the three sources.
+- [x] `pnpm test:db test/db/dungeon-drop` covers the drop staying inside the run and refusing another player's run.
+- [x] Fast check passes: `pnpm typecheck && rtk proxy pnpm exec oxlint src test` (read the exit code).
 
 ## Sizing
 

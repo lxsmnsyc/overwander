@@ -200,7 +200,7 @@ export function stageStopFight(
   if (spawns == null || spawns.length === 0) {
     return stageStopFight(kinds, skip + 1, now, offset);
   }
-  const rank = snapshot.getRocketRank(found.cell) ?? RocketRank.Grunt;
+  const rank = snapshot.getStopRank(found.cell) ?? RocketRank.Grunt;
   const duellist = snapshot.getTrainerClass(found.cell) ?? undefined;
   const levels = stopPartyLevels(
     found.landmark,

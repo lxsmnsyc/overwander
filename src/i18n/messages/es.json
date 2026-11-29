@@ -447,6 +447,7 @@
   "refusal_not_yours": "Esa cuenta no es tuya.",
   "refusal_new_version": "Hay una versión nueva del juego. Recargando.",
   "refusal_safari_ended": "La sesión de safari ha terminado",
+  "refusal_hideout_closed": "El escondite se ha vaciado. Prueba en otro turno.",
   "gift_reason_starter": "Un primer compañero, para un Entrenador que no tiene ninguno.",
   "gift_reason_starter_balls": "Algo que lanzarle al próximo.",
   "gift_reason_quest": "Misión: {name}.",

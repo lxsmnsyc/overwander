@@ -8,6 +8,7 @@ import {
   type DungeonRef,
   type DungeonRunRecord,
   type DungeonStashPrize,
+  HIDEOUT_CLOSED,
   RUN_IDLE_LIMIT,
   RUN_PARTY_LIMIT,
   asDungeonRunRecord,
@@ -271,9 +272,14 @@ export async function openDungeonRun(
     throw refuse('invalid');
   }
 
-  // A kind that resolves its entrances opens only where one stands
-  if (hasDungeonEntrance(ref.kind) && findDungeonEntrance(getWorld(), ref) == null) {
-    throw refuse('invalid');
+  // A kind that resolves its entrances opens only where one stands, and
+  // where it stands open in this window: a hideout whose cell rolled none
+  // is told apart, since the player's board was right a moment ago
+  if (hasDungeonEntrance(ref.kind) && findDungeonEntrance(getWorld(), ref, now) == null) {
+    throw refuse(
+      'invalid',
+      findDungeonEntrance(getWorld(), ref) == null ? {} : { detail: HIDEOUT_CLOSED },
+    );
   }
   // A trail opens only with the partner who stands at its gate
   if (ref.kind === DungeonKind.CompanionTrail && findKeyPartner(ref.key) !== partner) {

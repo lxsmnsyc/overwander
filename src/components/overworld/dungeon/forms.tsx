@@ -25,6 +25,7 @@ import { m } from '../../../i18n/paraglide/messages.js';
 import CatchBox, { type BoxEntry } from '../../catches/CatchBox';
 import { getPartnerNpc } from '../../../overworld/npcs/partners';
 import { getSpeciesData } from '../../../data/species';
+import { bossName } from '../../../data/overworld/syndicate';
 import {
   DUNGEON_WINDOW,
   DungeonKind,
@@ -218,6 +219,9 @@ export const DungeonEntryForm = defineForm<EntryInput, EntryAnswer>({
       </Show>
       <Show when={nameLairSeat(props.input.entry, props.input.now)}>
         {(legend) => <Note>{sayDungeon('lair_legend', { name: legend() })}</Note>}
+      </Show>
+      <Show when={props.input.entry.syndicate}>
+        {(syndicate) => <Note>{sayDungeon('hideout_boss', { name: bossName(syndicate()) })}</Note>}
       </Show>
       <Show when={describePartner(props.input.entry)}>
         {(partner) => (

@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import loadDungeonKinds from '../../src/server/dungeon-kinds';
+import { dropDungeonEntrance } from '../../src/overworld/dungeon/entrances';
 import { type Actor, actor, caughtRow, clearAll, sql } from './clients';
 import Awards from '../../src/data/ids/awards';
 import {
@@ -94,6 +96,11 @@ async function readGates(who: Actor, keys: string[], now = NOW): Promise<Record<
 }
 
 beforeAll(async () => {
+  // These fixtures open Hideout runs at made-up keys, which no Team Rocket cell stands at,
+  // and stand in for the kind's server side, which has to be loaded before they are
+  dropDungeonEntrance(DungeonKind.Hideout);
+  dropDungeonEntrance(DungeonKind.Lair);
+  loadDungeonKinds();
   registerRunFloor(DungeonKind.Hideout, drawFloor);
   registerRunFloor(DungeonKind.Lair, drawFloor);
   registerRunFloor(DungeonKind.EndlessStair, drawFloor);

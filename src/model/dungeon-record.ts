@@ -181,6 +181,9 @@ export interface DungeonFightResult {
  * is counted on the server's UTC clock, so it never needs the
  * caller's zone and two players at one gate share it
  */
+/** The detail of the `invalid` refusal for opening a hideout the cell no longer holds, which the client words */
+export const HIDEOUT_CLOSED = 'hideout-closed';
+
 export const DUNGEON_WINDOW = 3 * 60 * 60 * 1000;
 
 /**

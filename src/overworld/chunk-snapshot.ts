@@ -1,3 +1,5 @@
+import { HIDEOUT_CHANCE, HIDEOUT_OPENS_AT, isHideoutOpen } from '../data/overworld/dungeon-hideout';
+import { getSharedWindow } from '../model/dungeon-record';
 import { toZoneKey } from '../model/local-time';
 import AleaRNG from '../core/alea';
 import {
@@ -140,7 +142,7 @@ export const SPAWN_COUNT = 8;
  * How often a Team Rocket stop is Giovanni himself rather than a
  * grunt: the rare band's own odds, so a walk remembers meeting him
  */
-export const GIOVANNI_CHANCE = 1 / 64;
+export const GIOVANNI_CHANCE = HIDEOUT_CHANCE;
 
 /**
  * How many a Team Rocket stop fields, whoever is standing there: a
@@ -161,6 +163,9 @@ const enum RocketRank {
 }
 
 export { RocketRank };
+
+/** A minute in milliseconds, to take the zone off a local instant */
+const LOCAL_MINUTE = 60 * 1000;
 
 /** One window in eight puts an executive on the cell */
 export const EXECUTIVE_CHANCE = 1 / 8;
@@ -1373,12 +1378,14 @@ export default class ChunkSnapshot {
   }
 
   /**
-   * Who is barring this Team Rocket cell this window, or null where
-   * the cell is not one. One draw settles all three ranks, so they
-   * cannot overlap: the boss at one in sixty-four, an executive at
-   * one in eight, and a grunt the rest of the time
+   * Who is barring this Team Rocket cell as a stop this window, or null
+   * where the cell is not one. One draw settles all three ranks, so they
+   * cannot overlap: an executive at one in eight, a grunt the rest of
+   * the time. The boss's own band is a grunt's now that he keeps a
+   * hideout (`getRocketRank`); only a window before hideouts opened
+   * still rolls him as a stop, so a stop staged then reads back as it was
    */
-  getRocketRank(cell: number): RocketRank | null {
+  getStopRank(cell: number): RocketRank | null {
     if (this.chunk.getLandmarkCells().get(cell) !== Landmark.TeamRocket) {
       return null;
     }
@@ -1386,9 +1393,37 @@ export default class ChunkSnapshot {
     const rolled = new AleaRNG(`${this.key}${this.npcTimestamp}boss${cell}`).random();
 
     if (rolled < GIOVANNI_CHANCE) {
-      return RocketRank.Boss;
+      return this.npcTimestamp < HIDEOUT_OPENS_AT ? RocketRank.Boss : RocketRank.Grunt;
     }
     return rolled < GIOVANNI_CHANCE + EXECUTIVE_CHANCE ? RocketRank.Executive : RocketRank.Grunt;
+  }
+
+  /** Whether the cell holds a syndicate hideout in the dungeon window this snapshot's instant falls in */
+  isHideoutHere(cell: number): boolean {
+    if (this.chunk.getLandmarkCells().get(cell) !== Landmark.TeamRocket) {
+      return false;
+    }
+    // A biome with nothing to field a party from holds no hideout, as the entrance says
+    return (
+      this.fightBands(this.biomeAt(cell)) != null &&
+      isHideoutOpen(
+        this.chunk.seed,
+        cell,
+        getSharedWindow(this.timestamp - this.offset * LOCAL_MINUTE),
+      )
+    );
+  }
+
+  /**
+   * Who stands at this Team Rocket cell, as the board shows them: the
+   * boss where the cell holds a hideout in this dungeon window, and
+   * otherwise the stop's own rank. A stop never fields the boss
+   * (`getStopRank`), only the hideout does
+   */
+  getRocketRank(cell: number): RocketRank | null {
+    const rank = this.getStopRank(cell);
+
+    return rank != null && this.isHideoutHere(cell) ? RocketRank.Boss : rank;
   }
 
   /**
@@ -1406,7 +1441,7 @@ export default class ChunkSnapshot {
    * of them is no likelier to field one than a team with four
    */
   getRocketExecutive(cell: number): Executive | null {
-    if (this.getRocketRank(cell) !== RocketRank.Executive) {
+    if (this.getStopRank(cell) !== RocketRank.Executive) {
       return null;
     }
 
@@ -1480,6 +1515,75 @@ export default class ChunkSnapshot {
   private rocketStops: Map<number, Spawn[]> | null = null;
 
   /**
+   * The six a Team Rocket rank draws from this biome's bands, or null
+   * where the biome has no pool to fight from. Every draw comes off
+   * `rng`, so a stop and a hideout foe share the one recipe
+   */
+  private draftRocketParty(cell: number, rank: RocketRank, rng: AleaRNG): Spawn[] | null {
+    const fielded = this.fightBands(this.biomeAt(cell));
+
+    if (fielded == null) {
+      return null;
+    }
+
+    const draw = (band: SpawnRarityGroups['base']): Spawn => {
+      const entry = band[Math.floor(rng.random() * band.length)];
+
+      return [entry.species, rng.int32(), rng.int32()];
+    };
+    const drawMany = (band: SpawnRarityGroups['base'], size: number): Spawn[] => {
+      const party: Spawn[] = [];
+
+      for (let at = 0; at < size; at += 1) {
+        party.push(draw(band));
+      }
+      return party;
+    };
+    const [commons, uncommons, rares] = fielded;
+
+    if (rank === RocketRank.Boss) {
+      // The ground they are standing on, and nowhere else: a lair is a
+      // place, so a biome that hosts none has no legendary to have been
+      // taken from it and the boss fields a sixth rare
+      const homes = this.lairsHere(this.biomeAt(cell));
+      const party = drawMany(rares, ROCKET_PARTY_SIZE - 1);
+
+      if (homes.length > 0) {
+        const lair = homes[Math.floor(rng.random() * homes.length)];
+
+        party.push([pickLairSpecies(lair, () => true, rng.int32()), rng.int32(), rng.int32()]);
+      } else {
+        party.push(draw(rares));
+      }
+      return party;
+    }
+    if (rank === RocketRank.Executive) {
+      return drawMany(rares, ROCKET_PARTY_SIZE);
+    }
+    // Weakest first, and two out of each of the biome's three bands: a
+    // grunt is the one rank that reaches the whole pool rather than the
+    // top of it, which is what makes the commonest fight in the world
+    // the only way to meet some of what lives there
+    return [
+      draw(commons),
+      draw(commons),
+      draw(uncommons),
+      draw(uncommons),
+      draw(rares),
+      draw(rares),
+    ];
+  }
+
+  /**
+   * The party a hideout's foe fields at this Team Rocket cell: the
+   * stop's own recipe for the rank, drawn off the run's seed rather
+   * than the window's. Null where the biome has nothing to fight from
+   */
+  getHideoutParty(cell: number, rank: RocketRank, seed: string): Spawn[] | null {
+    return this.draftRocketParty(cell, rank, new AleaRNG(seed));
+  }
+
+  /**
    * The window's Team Rocket stops, keyed by their landmark cell.
    * Everybody fields six, weakest first, and the rank says out of
    * what: a grunt takes one commoner, two of the uncommon band and
@@ -1497,64 +1601,11 @@ export default class ChunkSnapshot {
           continue;
         }
 
-        const fielded = this.fightBands(this.biomeAt(cell));
+        const rng = new AleaRNG(`${this.key}${this.npcTimestamp}rocket${cell}`);
+        const party = this.draftRocketParty(cell, this.getStopRank(cell) ?? RocketRank.Grunt, rng);
 
-        if (fielded != null) {
-          const rng = new AleaRNG(`${this.key}${this.npcTimestamp}rocket${cell}`);
-          const draw = (band: SpawnRarityGroups['base']): Spawn => {
-            const entry = band[Math.floor(rng.random() * band.length)];
-
-            return [entry.species, rng.int32(), rng.int32()];
-          };
-          const drawMany = (band: SpawnRarityGroups['base'], size: number): Spawn[] => {
-            const party: Spawn[] = [];
-
-            for (let at = 0; at < size; at += 1) {
-              party.push(draw(band));
-            }
-            return party;
-          };
-
-          const [commons, uncommons, rares] = fielded;
-          const rank = this.getRocketRank(cell);
-
-          if (rank === RocketRank.Boss) {
-            // The ground they are standing on, and nowhere else: a
-            // lair is a place, so a biome that hosts none has no
-            // legendary to have been taken from it and the boss
-            // fields a sixth rare
-            const homes = this.lairsHere(this.biomeAt(cell));
-            const party = drawMany(rares, ROCKET_PARTY_SIZE - 1);
-
-            if (homes.length > 0) {
-              const lair = homes[Math.floor(rng.random() * homes.length)];
-
-              party.push([
-                pickLairSpecies(lair, () => true, rng.int32()),
-                rng.int32(),
-                rng.int32(),
-              ]);
-            } else {
-              party.push(draw(rares));
-            }
-            stops.set(cell, party);
-          } else if (rank === RocketRank.Executive) {
-            stops.set(cell, drawMany(rares, ROCKET_PARTY_SIZE));
-          } else {
-            // Weakest first, and two out of each of the biome's three
-            // bands: a grunt is the one rank that reaches the whole
-            // pool rather than the top of it, which is what makes the
-            // commonest fight in the world the only way to meet some
-            // of what lives there
-            stops.set(cell, [
-              draw(commons),
-              draw(commons),
-              draw(uncommons),
-              draw(uncommons),
-              draw(rares),
-              draw(rares),
-            ]);
-          }
+        if (party != null) {
+          stops.set(cell, party);
         }
       }
       this.rocketStops = stops;

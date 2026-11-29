@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import registerWorldData from '../../src/data/world';
 import World from '../../src/overworld/world';
 import { Depth } from '../../src/overworld/depth';
 import { CHUNK_CELLS, chunkOfCell } from '../../src/overworld/chunk';
@@ -27,6 +28,11 @@ import { readGround } from '../../src/overworld/terrain/ground';
  */
 
 const SPAN = TOWN_REGION * CHUNK_CELLS;
+
+// Placing a chunk's gates asks the species registry, which a bare test leaves empty
+beforeAll(() => {
+  registerWorldData();
+});
 
 /** How wide a town's own square of cells is, for anything walking one */
 const FOOTPRINT = TOWN_RADIUS * 2 + 1;

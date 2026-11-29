@@ -44,6 +44,7 @@ const KEYS = [
   'fame_empty',
   'summit_seat',
   'lair_legend',
+  'hideout_boss',
   'stair_rules',
   'stair_own',
   'stair_own_none',

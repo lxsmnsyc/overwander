@@ -80,7 +80,7 @@ export default function challengerOf(
   cell: number,
 ): StopChallenge | null {
   if (landmark === Landmark.TeamRocket) {
-    const rank = snapshot.getRocketRank(cell);
+    const rank = snapshot.getStopRank(cell);
 
     if (rank == null) {
       return null;

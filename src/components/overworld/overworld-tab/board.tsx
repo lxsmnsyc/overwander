@@ -95,7 +95,7 @@ import {
 } from '../../../game/overworld/board-metrics';
 import playEffect, { Effect } from '../../app/sound';
 import describeFailure from '../../../i18n/refusals';
-import { dungeonAt } from '../../../overworld/dungeon/entrances';
+import { dungeonAt, heldDungeonAt } from '../../../overworld/dungeon/entrances';
 import { readDungeonGates } from '../../../auth/dungeon';
 import type { BoardGate } from '../../../canvas/gate/registry';
 import { DUNGEON_WINDOW } from '../../../model/dungeon-record';
@@ -369,6 +369,7 @@ export default function OverworldBoard(props: {
     user: () => untrack(auth.user),
     // The clock fills the entrance's window for the browser's own use; the server sets its own
     dungeonAt: (chunk, cell) => dungeonAt(chunk, cell, Date.now()),
+    heldDungeonAt: (chunk, cell) => heldDungeonAt(chunk, cell, Date.now()),
     walk,
     windows: boardWindows,
     setEncounter: game.setEncounter,
@@ -785,8 +786,11 @@ export default function OverworldBoard(props: {
         const staged =
           snapshot.getTrainerStops().has(inChunk) || snapshot.getRocketStops().has(inChunk);
 
-        if (staged && !read.beaten.has(inChunk)) {
-          // An executive or a boss glows in a colour of its own, so the
+        if (landmark === Landmark.TeamRocket && snapshot.isHideoutHere(inChunk)) {
+          // A hideout stands open here this window, whoever the stop was
+          next.set(at, ROCKET_AURAS[RocketRank.Boss]);
+        } else if (staged && !read.beaten.has(inChunk)) {
+          // An executive glows in a colour of its own, so the
           // rank is seen from across the board rather than at the door
           next.set(at, ROCKET_AURAS[snapshot.getRocketRank(inChunk) ?? RocketRank.Grunt]);
         }

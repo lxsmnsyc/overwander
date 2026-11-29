@@ -346,7 +346,7 @@ export async function startStopBattle(
   const landmark = chunk.getLandmarkCells().get(record.cell);
   const shadow = landmark === Landmark.TeamRocket;
   const duellist = snapshot.getTrainerClass(record.cell);
-  const rank = snapshot.getRocketRank(record.cell) ?? RocketRank.Grunt;
+  const rank = snapshot.getStopRank(record.cell) ?? RocketRank.Grunt;
   const levels = stopPartyLevels(
     landmark ?? Landmark.TeamRocket,
     rank,
@@ -482,7 +482,7 @@ export async function claimStopReward(uid: string, stop: string): Promise<StopRe
   // the purse is a boss purse. Re-derived off the cell rather than
   // stored: the party alone no longer says, now that every rank
   // fields six
-  const rank = snapshot.getRocketRank(record.cell) ?? RocketRank.Grunt;
+  const rank = snapshot.getStopRank(record.cell) ?? RocketRank.Grunt;
 
   // First claim pays; the guard rides in the statement
   const claimed = await getSql()`
@@ -615,7 +615,7 @@ function awardFor(
     // mark is theirs rather than Team Rocket's everywhere
     const syndicate = snapshot.getSyndicate();
 
-    if (snapshot.getRocketRank(cell) === RocketRank.Boss) {
+    if (snapshot.getStopRank(cell) === RocketRank.Boss) {
       return SYNDICATE_BOSS_HONORS[syndicate];
     }
 

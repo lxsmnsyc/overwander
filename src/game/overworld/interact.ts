@@ -141,6 +141,11 @@ export interface InteractDeps {
    * the entrances). Left out, no landmark is an entrance
    */
   dungeonAt?: (chunk: Chunk, cell: number) => DungeonRef | null;
+  /**
+   * The dungeon a cell holds in any window, shut or open: a run left open
+   * there is gone back into even when the cell's window has turned
+   */
+  heldDungeonAt?: (chunk: Chunk, cell: number) => DungeonRef | null;
 }
 
 /** What the interactions read of the board, handed over once the board has it */
@@ -453,6 +458,21 @@ export default function createBoardInteractions(deps: InteractDeps): BoardIntera
     if (dungeon != null) {
       opened.set({ kind: Opening.Dungeon, spot, entry: await readDungeonEntry(dungeon) });
       return null;
+    }
+
+    // A cell whose dungeon has shut (a hideout's window turned) is a stop
+    // again, unless the player left a run open in it: that is resumed
+    const held =
+      landmark == null ? null : (deps.heldDungeonAt?.(spot.snapshot.chunk, spot.cell) ?? null);
+
+    if (held != null) {
+      // A failed read leaves the cell its stop rather than barring the press
+      const entry = await readDungeonEntry(held).catch(() => null);
+
+      if (entry?.state === 'resume') {
+        opened.set({ kind: Opening.Dungeon, spot, entry });
+        return null;
+      }
     }
     if (landmark === Landmark.ItemCache) {
       const stash = await claimItemCache(spot.snapshot, spot.cell);

@@ -600,3 +600,35 @@ dungeon-lairs only. Existing kinds leave every new field out, and a site with no
 ## Contract tests
 
 - `test/db/dungeon-lair.test.ts`: "leaves each floor’s items once: Heart Scales on the first floor, from the first horde beaten", "leaves a catch with three perfect stats, once per window, that never bolts" and "is not named again once it has been caught or has run".
+
+# Change request: dungeon-run v17 to v18
+
+- From node: dungeon-hideouts
+- Status: open
+
+## Problem
+
+The hideout stands on a Team Rocket cell the world already lays, and a cell offers it only in the windows it rolled one (one in 64, the odds the boss had as a stop). The entrance resolver is clock-free, so it cannot say that, and the server's open check (`findDungeonEntrance`) cannot tell a window the cell holds a hideout from one it does not. Left alone, every Rocket cell would open a hideout in every window, which is a gold farm.
+
+## Change
+
+```ts
+// src/overworld/dungeon/entrances.ts
+interface KindEntrance { isOpen?: (chunk: Chunk, cell: number, windowAt: number) => boolean } // left out: always open
+dungeonAt(chunk, cell, now?)           // with `now`, a cell whose dungeon is shut in that window answers null
+heldDungeonAt(chunk, cell, now): DungeonRef | null  // the dungeon a cell holds in any window, to resume a run left open
+findDungeonEntrance(world, gate, now?) // with `now`, answers null for a shut window; openDungeonRun passes it
+dropDungeonEntrance(kind)              // tests only
+```
+
+- `openDungeonRun` throws `invalid` for a hideout the cell does not hold in the server's window, as for a key that names no entrance. A run already open is advanced, fought and cleared whatever the cell's window says.
+- `ChunkSnapshot` gains `getStopRank(cell)` (the stop's own rank, never the boss once hideouts opened), `isHideoutHere(cell)` and `getHideoutParty(cell, rank, seed)`. `getRocketRank` is what the board shows: the boss where the cell holds a hideout in the UTC window of the snapshot's instant.
+- `HIDEOUT_OPENS_AT` (1 December 2026, UTC) is the first window hideouts stand in. A stop staged earlier keeps rolling the boss, so a stored boss row reads back as it was.
+
+## Affected nodes
+
+dungeon-hideouts only. Every other kind leaves `isOpen` out.
+
+## Contract tests
+
+- `test/db/dungeon-hideout.test.ts`: "opens at the Team Rocket cell in the window it rolled a hideout", "refuses a window the cell rolled none in".

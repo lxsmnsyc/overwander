@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { findLairGates } from '../overworld/dungeon/lair/gates';
+import { rollKeyLegend } from '../../src/overworld/dungeon/lair';
+import { findOpenHideout } from '../overworld/dungeon/hideout/cells';
 import { type Actor, actor, caughtRow, clearAll, sql } from './clients';
 import type Awards from '../../src/data/ids/awards';
 import { getRoadClearKey } from '../../src/data/overworld/dungeon-victory-road';
@@ -90,11 +93,11 @@ function drawFloor(run: DungeonRunRecord): ReturnType<typeof ladderFloor> {
   });
 }
 
-/** A fixture entrance: Hideouts have no kind file or resolver, so any cell opens */
+/** A fixture entrance: the reserved Victory Road kind has no entrance, so any cell opens */
 function createRef(cell: number): DungeonGate {
   return {
-    kind: DungeonKind.Hideout,
-    key: getDungeonKey(WORLD_GENERATION, DungeonKind.Hideout, Depth.Surface, 6, -3, cell),
+    kind: DungeonKind.VictoryRoad,
+    key: getDungeonKey(WORLD_GENERATION, DungeonKind.VictoryRoad, Depth.Surface, 6, -3, cell),
     cell,
   };
 }
@@ -144,7 +147,7 @@ async function readGates(who: Actor, keys: string[], now = NOW): Promise<Record<
 
 describe('a cleared entrance on the board', () => {
   beforeAll(() => {
-    registerRunFloor(DungeonKind.Hideout, drawFloor);
+    registerRunFloor(DungeonKind.VictoryRoad, drawFloor);
   });
 
   it('marks only the entrance the run cleared', async () => {
@@ -435,6 +438,36 @@ describe('what a run of each kind pays', () => {
 
     expect(top.prize?.gold).toBeGreaterThan(0);
     expect(stairAwards).toEqual([]);
+
+    // A syndicate hideout, in a window its cell holds one: the boss's mark
+    const hideout = getRunner(DungeonKind.Hideout);
+    const hideoutAt = findOpenHideout(world);
+
+    await plant(hideout, 'ds-hideout');
+
+    const hideoutPaid = await walkToClear(
+      hideout,
+      await open(hideout, hideoutAt.gate, 'ds-hideout', hideoutAt.now),
+      hideoutAt.now,
+    );
+
+    expect(hideoutPaid.awards).toHaveLength(1);
+    expect(hideoutPaid.retried).toBe(hideoutPaid.awards[0]);
+
+    // A legendary lair: its stairs hordes pay, and the legendary's clear stages a catch rather than an award
+    const lair = getRunner(DungeonKind.Lair);
+    const lairGate = findLairGates(world, 12, 30).find(
+      (found) => rollKeyLegend(found.ref.key, 0) != null,
+    );
+
+    if (lairGate == null) {
+      throw new Error('no lair gate near the origin');
+    }
+    await plant(lair, 'ds-lair');
+    expect(await walkToClear(lair, await open(lair, toGate(lairGate.ref), 'ds-lair'))).toEqual({
+      awards: [],
+      retried: null,
+    });
 
     // Every kind moved gold, and only under the two dungeon reasons
     const stairOnly = ['stair-milestone'];

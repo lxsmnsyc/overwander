@@ -24,10 +24,17 @@ import {
   ELITE_MEMBER_CHARSETS,
   FRONTIER_BRAIN_CHARSETS,
 } from '../../data/overworld/experts';
+import { BOSS_LABEL, EXECUTIVE_LABEL } from '../../data/overworld/dungeon-hideout';
 import Npc from '../../data/overworld/npc';
+import {
+  EXECUTIVE_CHARSETS,
+  SYNDICATE_BOSS_CHARSETS,
+  SYNDICATE_GRUNT_CHARSETS,
+} from '../../data/overworld/syndicate';
 import { DungeonKind } from '../../model/dungeon-record';
 import type { Floor, FloorFoe } from '../../overworld/dungeon/floor';
 import findKeyBrain from '../../overworld/dungeon/brains';
+import { drawFloorExecutive, findKeySyndicate } from '../../overworld/dungeon/hideout';
 import findKeyTower from '../../overworld/dungeon/towers';
 import { PuzzleTheme } from '../../overworld/dungeon/puzzles';
 import { npcSheet } from '../../overworld/npcs';
@@ -175,8 +182,35 @@ function findTowerSheet(floor: Floor, foe: FloorFoe): string | null {
 }
 
 /**
+ * A hideout foe in its syndicate's own coat: the team's grunt, the
+ * floor's executive or the boss, read off the key that drew the floor.
+ * The Rocket grunt's coat for a key that names no team
+ */
+function findHideoutSheet(floor: Floor, foe: FloorFoe): string {
+  const syndicate = findKeySyndicate(readFloorKey(floor.id));
+  const fallback = npcSheet(Npc.RocketGrunt);
+
+  if (syndicate == null) {
+    return fallback;
+  }
+  if (foe.label === BOSS_LABEL) {
+    return SYNDICATE_BOSS_CHARSETS[syndicate]?.[0] ?? fallback;
+  }
+  if (foe.label === EXECUTIVE_LABEL) {
+    const executive = drawFloorExecutive(
+      syndicate,
+      readFloorSeedKey(floor.id),
+      readFloorIndex(floor.id),
+    );
+
+    return (executive == null ? null : EXECUTIVE_CHARSETS[executive]?.[0]) ?? fallback;
+  }
+  return SYNDICATE_GRUNT_CHARSETS[syndicate]?.[0] ?? fallback;
+}
+
+/**
  * The charset a foe stands in, on the board and on the battle row
- * alike. A hideout is a syndicate's, so its foes wear the grunt's coat.
+ * alike. A hideout is a syndicate's, so its foes wear that team's coats.
  * The League tower's members and Champion, the Summit's legend and
  * aces, the Endless Stair's aces, the Companion Trail's trainers and
  * the Frontier's Brain wear their own, read off
@@ -186,7 +220,7 @@ function findTowerSheet(floor: Floor, foe: FloorFoe): string | null {
  */
 export function getFoeSheet(kind: DungeonKind, floor: Floor, foe: FloorFoe): string {
   if (kind === DungeonKind.Hideout) {
-    return npcSheet(Npc.RocketGrunt);
+    return findHideoutSheet(floor, foe);
   }
   if (kind === DungeonKind.EliteFour) {
     const own = findTowerSheet(floor, foe);

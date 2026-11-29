@@ -87,6 +87,13 @@ export interface KindEntrance {
   resolve: EntranceResolver;
   plan?: GatePlan;
   style?: GateStyle;
+  /**
+   * Whether the entrance on a cell stands open in a dungeon window. Left
+   * out, an entrance is always open. A kind that stands on a cell the
+   * world already lays (a Team Rocket cell) uses it so the cell offers
+   * the dungeon only in the windows it rolled one
+   */
+  isOpen?: (chunk: Chunk, cell: number, windowAt: number) => boolean;
 }
 
 const KIND_FILES = import.meta.glob<{ createEntrance?: () => KindEntrance }>('./kinds/*.ts', {
@@ -99,6 +106,7 @@ let kindsLoaded = false;
 const resolvers = new Map<DungeonKind, EntranceResolver>();
 const plans = new Map<DungeonKind, GatePlan>();
 const styles = new Map<DungeonKind, GateStyle>();
+const openings = new Map<DungeonKind, NonNullable<KindEntrance['isOpen']>>();
 
 /** The resolvers by kind, lowest first, so the answer never depends on import order */
 let resolverOrder: [DungeonKind, EntranceResolver][] = [];
@@ -148,6 +156,9 @@ function loadKinds(): void {
     }
     if (entrance.style != null) {
       registerEntranceStyle(entrance.kind, entrance.style);
+    }
+    if (entrance.isOpen != null) {
+      openings.set(entrance.kind, entrance.isOpen);
     }
   }
 }
@@ -245,7 +256,21 @@ export function resetDungeonEntrances(): void {
   resolvers.clear();
   plans.clear();
   styles.clear();
+  openings.clear();
   sealed = false;
+  refreshOrder();
+}
+
+/**
+ * Forgets one kind's entrance, so a test can open that kind's runs at keys
+ * that name no cell. For tests only
+ */
+export function dropDungeonEntrance(kind: DungeonKind): void {
+  loadKinds();
+  resolvers.delete(kind);
+  plans.delete(kind);
+  styles.delete(kind);
+  openings.delete(kind);
   refreshOrder();
 }
 
@@ -546,10 +571,22 @@ function resolveEntrance(chunk: Chunk, cell: number): DungeonRef | null {
 }
 
 /**
+ * Whether a ref's entrance stands open in the window of `now`: always for a
+ * kind with no opening rule, otherwise as the kind says
+ */
+function isRefOpen(chunk: Chunk, ref: DungeonRef, now: number): boolean {
+  const opening = openings.get(ref.kind);
+
+  return opening == null || opening(chunk, ref.cell, getDungeonWindow(ref.kind, now));
+}
+
+/**
  * Which dungeon, if any, stands on a landmark cell. Pure, from the chunk.
  * `windowAt` is the window open at `now`, for the browser's own use, since
  * the server sets its own. The folder reads no clock, so a caller that
- * wants the window passes the time; left out, `windowAt` is 0
+ * wants the window passes the time; left out, `windowAt` is 0 and a kind
+ * that opens only in some windows answers its entrance at any time. With
+ * `now`, a cell whose dungeon is shut in that window answers null
  */
 export function dungeonAt(chunk: Chunk, cell: number, now?: number): DungeonRef | null {
   const ref = resolveEntrance(chunk, cell);
@@ -557,7 +594,20 @@ export function dungeonAt(chunk: Chunk, cell: number, now?: number): DungeonRef 
   if (ref == null) {
     return null;
   }
-  return now == null ? ref : { ...ref, windowAt: getDungeonWindow(ref.kind, now) };
+  if (now == null) {
+    return ref;
+  }
+  return isRefOpen(chunk, ref, now) ? { ...ref, windowAt: getDungeonWindow(ref.kind, now) } : null;
+}
+
+/**
+ * The dungeon a cell holds in any window, shut or open, with `windowAt` set
+ * for `now`. For finding a run left open on a cell whose window has turned
+ */
+export function heldDungeonAt(chunk: Chunk, cell: number, now: number): DungeonRef | null {
+  const ref = resolveEntrance(chunk, cell);
+
+  return ref == null ? null : { ...ref, windowAt: getDungeonWindow(ref.kind, now) };
 }
 
 /** The gate style the dungeon on a cell is drawn in, or null where none stands or none is registered */
@@ -575,10 +625,14 @@ export function hasDungeonEntrance(kind: DungeonKind): boolean {
 
 /**
  * The entrance a gate the browser sent names, or null where its key does
- * not name one standing in this world, on the layer the key names. For
- * the server, before it opens a run
+ * not name one standing in this world, on the layer the key names, and
+ * with `now` one open in that window. For the server, before it opens a run
  */
-export function findDungeonEntrance(world: World, gate: DungeonGate): DungeonRef | null {
+export function findDungeonEntrance(
+  world: World,
+  gate: DungeonGate,
+  now?: number,
+): DungeonRef | null {
   const parts = readDungeonKey(gate.key);
 
   if (
@@ -600,5 +654,9 @@ export function findDungeonEntrance(world: World, gate: DungeonGate): DungeonRef
 
   const ref = resolveEntrance(chunk, parts.cell);
 
-  return ref?.key === gate.key && ref.kind === gate.kind ? ref : null;
+  if (ref?.key !== gate.key || ref.kind !== gate.kind) {
+    return null;
+  }
+  // With a clock, an entrance shut in that window is not one that stands
+  return now == null || isRefOpen(chunk, ref, now) ? ref : null;
 }

@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import loadDungeonKinds from '../../src/server/dungeon-kinds';
+import { dropDungeonEntrance } from '../../src/overworld/dungeon/entrances';
 import { type Actor, actor, caughtRow, clearAll, sql } from './clients';
 import registerData from '../../src/data';
 import BATTLE_TIMEOUT from '../../src/model/battle-lock';
@@ -150,6 +152,10 @@ async function readThrown(call: Promise<unknown>): Promise<string | null> {
 }
 
 beforeAll(async () => {
+  // These fixtures open Hideout runs at made-up keys, which no Team Rocket cell stands at,
+  // and stand in for the kind's server side, which has to be loaded before they are
+  dropDungeonEntrance(DungeonKind.Hideout);
+  loadDungeonKinds();
   registerData();
   registerRunFloor(DungeonKind.Hideout, drawFloor);
   await clearAll();

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import loadDungeonKinds from '../../src/server/dungeon-kinds';
 import { type Actor, actor, caughtRow, clearAll, sql } from './clients';
 import registerData from '../../src/data';
 import BattleOutcome from '../../src/model/battle-outcome';
@@ -20,7 +21,7 @@ import {
 } from '../../src/model/dungeon-record';
 import getWorld, { WORLD_GENERATION } from '../../src/overworld/current';
 import { Depth } from '../../src/overworld/depth';
-import { dungeonAt } from '../../src/overworld/dungeon/entrances';
+import { dropDungeonEntrance, dungeonAt } from '../../src/overworld/dungeon/entrances';
 import type { FloorFoe } from '../../src/overworld/dungeon/floor';
 import findKeyTower from '../../src/overworld/dungeon/towers';
 import {
@@ -147,6 +148,10 @@ async function readStatus(run: DungeonRunRecord): Promise<string> {
 }
 
 beforeAll(async () => {
+  // These fixtures open Hideout runs at made-up keys, which no Team Rocket cell stands at,
+  // and stand in for the kind's server side, which has to be loaded before they are
+  dropDungeonEntrance(DungeonKind.Hideout);
+  loadDungeonKinds();
   registerData();
   await clearAll();
   player = await actor('road-player');
@@ -295,7 +300,8 @@ describe('what the road pays', () => {
     const next = await open(gate, later);
 
     expect(next.ref.windowAt).toBeGreaterThan(first.ref.windowAt);
-    expect(await fight(next, room, BattleOutcome.Won, later)).toBeGreaterThan(0);
+    // The window's own floor is drawn from its own seed, so it has its own room foe
+    expect(await fight(next, findFoe(next, 'room'), BattleOutcome.Won, later)).toBeGreaterThan(0);
   });
 
   it('opens from floor 1 when a road holder asks, and pays its room fights once per window', async () => {

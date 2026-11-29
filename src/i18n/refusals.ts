@@ -1,3 +1,4 @@
+import { HIDEOUT_CLOSED } from '../model/dungeon-record';
 import { type RefusalCode, type RefusalParams, readRefusal } from '../model/refusal';
 import { m } from './paraglide/messages.js';
 
@@ -9,7 +10,10 @@ const REFUSAL_MESSAGES: Record<RefusalCode, (params: RefusalParams) => string> =
   maintenance: (params) => params.message ?? m.refusal_maintenance(),
   pace: () => m.refusal_pace(),
   'not-allowed': () => m.refusal_not_allowed(),
-  invalid: (params) => m.refusal_invalid({ detail: params.detail ?? '' }),
+  invalid: (params) =>
+    params.detail === HIDEOUT_CLOSED
+      ? m.refusal_hideout_closed()
+      : m.refusal_invalid({ detail: params.detail ?? '' }),
   'friends-full': () => m.refusal_friends_full(),
   'friend-requests-closed': () => m.refusal_friend_requests_closed(),
   'nobody-answers': (params) => m.refusal_nobody_answers({ name: params.name ?? '' }),

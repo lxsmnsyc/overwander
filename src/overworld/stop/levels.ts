@@ -115,7 +115,7 @@ export function stopChallenger(
     const syndicate = snapshot.getSyndicate();
     const executive = snapshot.getRocketExecutive(cell);
 
-    if (snapshot.isRocketBoss(cell)) {
+    if (snapshot.getStopRank(cell) === RocketRank.Boss) {
       return named(bossName(syndicate));
     }
     return named(executive == null ? gruntName(syndicate) : executiveName(syndicate, executive));

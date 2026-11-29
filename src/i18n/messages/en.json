@@ -18,6 +18,7 @@
   "refusal_not_yours": "That account is not yours to act on.",
   "refusal_new_version": "A new version of the game is out. Reloading.",
   "refusal_safari_ended": "The safari session has ended",
+  "refusal_hideout_closed": "The hideout has cleared out. Try another window.",
   "gift_reason_starter": "A first partner, for a trainer with none.",
   "gift_reason_starter_balls": "Something to throw at the next one.",
   "gift_reason_quest": "Quest: {name}.",

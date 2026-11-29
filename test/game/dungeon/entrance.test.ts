@@ -27,7 +27,7 @@ const {
 const { default: Landmark } = await import('../../../src/data/overworld/landmark');
 const { PLAYER_CELL } = await import('../../../src/game/overworld/board-metrics');
 
-const REF: DungeonRef = { kind: DungeonKind.Hideout, key: '1:1:0:3,4:5', cell: 5, windowAt: 0 };
+const REF: DungeonRef = { kind: DungeonKind.VictoryRoad, key: '1:4:0:3,4:5', cell: 5, windowAt: 0 };
 const CHUNK = { x: 3, y: 4 };
 
 function interactions(

@@ -36,6 +36,7 @@ fame_title: Hall of Fame
 fame_empty: 'Nobody has cleared this tower yet this window.'
 summit_seat: '{name} waits at the top this window.'
 lair_legend: '{name} waits at the end of the lair this window. It cannot flee, and beating it earns a catch.'
+hideout_boss: '{name} waits at the bottom of the hideout. Beating them earns their mark the first time.'
 stair_rules: 'No top and no window: climb as high as you can. Your party is healed in full after every 8th floor.'
 frontier_house: '{name} keeps the {house} at the top of seven floors.'
 frontier_rented: 'The house lends you three for every fight. Your own party waits at the door.'

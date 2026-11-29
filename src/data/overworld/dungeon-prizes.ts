@@ -1,4 +1,5 @@
 import { DungeonKind } from '../../model/dungeon-record';
+import { SYNDICATES, SYNDICATE_BOSS_HONORS } from './syndicate';
 import type Awards from '../ids/awards';
 import { Items } from '../ids/items';
 import { Species } from '../ids/species';
@@ -145,6 +146,16 @@ function listTrailGifts(): { items: Items[]; eggs: Species[] } {
   return { items, eggs };
 }
 
+/** Each syndicate's boss mark, which a cleared hideout pays */
+function listHideoutAwards(): Awards[] {
+  const awards: Awards[] = [];
+
+  for (const syndicate of SYNDICATES) {
+    awards.push(SYNDICATE_BOSS_HONORS[syndicate]);
+  }
+  return awards;
+}
+
 function listNoAwards(): Awards[] {
   return [];
 }
@@ -154,9 +165,13 @@ const TRAIL_PRIZES = listTrailGifts();
 /**
  * One row per built kind. A lair's hordes leave the items of
  * `LAIR_DROPS`, and the legendary at its end is a catch, which is no
- * item, egg or award. Hideouts have no roster yet, so no row
+ * item, egg or award. A hideout pays gold and its syndicate's boss mark
  */
 export const DUNGEON_PRIZES: ReadonlyMap<DungeonKind, DungeonPrizeRow> = new Map([
+  [
+    DungeonKind.Hideout,
+    { gold: ['dungeon-reward'], items: [], eggs: [], awards: listHideoutAwards },
+  ],
   [
     DungeonKind.Lair,
     {

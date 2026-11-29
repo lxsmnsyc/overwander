@@ -18,6 +18,8 @@ import {
   type Legend,
 } from '../../data/overworld/experts';
 import findKeyBrain from '../../overworld/dungeon/brains';
+import { findKeySyndicate } from '../../overworld/dungeon/hideout';
+import type { Syndicate } from '../../data/overworld/syndicate';
 import { findLairLegend } from '../../overworld/dungeon/lair';
 import type { Spawn } from '../../overworld/chunk-snapshot';
 import { getFightPayKey } from '../../overworld/dungeon/fights';
@@ -56,6 +58,8 @@ export interface DungeonEntry {
   gifted?: boolean;
   /** The Endless Stair's leaderboard, with the player's own best; left out at any other gate */
   stair?: StairBoard;
+  /** The team that keeps a hideout, whose boss waits at the bottom; left out at any other gate */
+  syndicate?: Syndicate;
   /** The house at a Frontier gate: its Brain, their rule and how many a run may bring */
   frontier?: FrontierHouse;
 }
@@ -212,6 +216,13 @@ export default async function readDungeonEntry(ref: DungeonRef): Promise<Dungeon
 
   if (house != null) {
     entry.frontier = house;
+  }
+
+  // A hideout's team is the ground's, read off the cell it stands on
+  const syndicate = ref.kind === DungeonKind.Hideout ? findKeySyndicate(ref.key) : null;
+
+  if (syndicate != null) {
+    entry.syndicate = syndicate;
   }
 
   // A trail's partner is read off the gate, so the open sends the one standing there

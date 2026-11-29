@@ -36,6 +36,7 @@ fame_title: Salón de la Fama
 fame_empty: 'Nadie ha superado esta torre en este turno todavía.'
 summit_seat: '{name} espera en la cima en este turno.'
 lair_legend: '{name} espera al final de la guarida en este turno. No puede huir, y vencerlo da derecho a capturarlo.'
+hideout_boss: '{name} espera en el fondo del escondite. Vencerlo da su marca la primera vez.'
 stair_rules: 'Sin cima y sin turno: sube tan alto como puedas. Tu equipo se cura por completo tras cada 8.ª planta.'
 frontier_house: '{house}: {name} espera en lo alto de siete plantas.'
 frontier_rented: 'La casa te presta tres para cada combate. Tu propio equipo espera en la puerta.'

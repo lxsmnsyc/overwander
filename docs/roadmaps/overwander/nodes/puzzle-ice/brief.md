@@ -1,7 +1,7 @@
 ---
 id: puzzle-ice
 title: Ice rooms built from a list of slides
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

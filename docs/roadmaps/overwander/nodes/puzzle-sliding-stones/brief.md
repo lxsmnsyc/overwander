@@ -1,7 +1,7 @@
 ---
 id: puzzle-sliding-stones
 title: Sliding stones
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

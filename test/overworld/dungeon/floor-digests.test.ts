@@ -40,7 +40,7 @@ const DIGESTS: Record<string, string> = {
   '3': '718b1e40f93eb790',
   '4': 'd7ed937c2e62b4ee',
   '5': 'c5487131ea9b86d8',
-  '6': '2878b942eca3f7d3',
+  '6': '29bce89a9939d849',
   '7': '8e94517b2253b868',
   '8': '3db631150eb2e7ba',
   '9': 'b85de8c748564dbc',

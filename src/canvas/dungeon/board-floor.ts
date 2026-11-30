@@ -21,7 +21,7 @@ import {
   readBoulderState,
 } from '../../overworld/dungeon/puzzles/boulders';
 import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
-import { findBarrierMark, findToggleMark } from './painters/barriers';
+import { findBarrierMark, findButtonMark } from './painters/barriers';
 import { findArrowMark, findSpinnerMark } from './painters/conveyors';
 import { findCrackedMark } from './painters/cracked';
 import { type DoorLook, findDoorMark, findKeyMark } from './painters/doors';
@@ -303,8 +303,15 @@ function findPuzzleMark(
   if (isTile(floor.tiles, cell, FloorTile.Pad)) {
     return findPadMark();
   }
-  if (isTile(floor.tiles, cell, FloorTile.Toggle)) {
-    return findToggleMark();
+  const isButtonA = isTile(floor.tiles, cell, FloorTile.ButtonA);
+
+  if (isButtonA || isTile(floor.tiles, cell, FloorTile.ButtonB)) {
+    const room = findPuzzleAt(floor, cell);
+    const set = isButtonA ? 0 : 1;
+
+    return room < 0
+      ? null
+      : findButtonMark(set === 0 ? 'a' : 'b', open.get(room) === set ? 'pressed' : 'live');
   }
   if (isTile(floor.tiles, cell, FloorTile.Spinner)) {
     const room = findPuzzleAt(floor, cell);

@@ -83,7 +83,8 @@ const COLOURS: Partial<Record<FloorTile, string>> = {
   [FloorTile.Block]: '#7a6a55',
   [FloorTile.BarrierA]: '#f28b82',
   [FloorTile.BarrierB]: '#8ab4f8',
-  [FloorTile.Toggle]: '#e9dcc0',
+  [FloorTile.ButtonA]: '#e9dcc0',
+  [FloorTile.ButtonB]: '#e9dcc0',
   [FloorTile.Spinner]: '#e9dcc0',
 };
 
@@ -216,7 +217,18 @@ function drawSample(
         `<text x="${cx}" y="${cy + size * 0.18}" font-size="${size * 0.5}" font-weight="700" text-anchor="middle" fill="#fff">${letter}</text>`,
       );
     }
-    if (isTile(tiles, cell, FloorTile.Toggle) || isTile(tiles, cell, FloorTile.Switch)) {
+    if (isTile(tiles, cell, FloorTile.ButtonA) || isTile(tiles, cell, FloorTile.ButtonB)) {
+      // A button in its set's colour, ringed in white; the start has A open, so red is drawn pressed (hollow) and blue live
+      const red = isTile(tiles, cell, FloorTile.ButtonA);
+      const colour = red ? '#e24c4c' : '#467ce2';
+      const r = size * 0.36;
+      parts.push(
+        red
+          ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffffff" stroke="${colour}" stroke-width="3"/><circle cx="${cx}" cy="${cy}" r="${r * 0.4}" fill="${colour}" opacity="0.45"/>`
+          : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${colour}" stroke="#fff" stroke-width="2.5"/><circle cx="${cx}" cy="${cy}" r="${r + 1.5}" fill="none" stroke="#222" stroke-width="1.5"/>`,
+      );
+    }
+    if (isTile(tiles, cell, FloorTile.Switch)) {
       parts.push(
         `<rect x="${cx - size * 0.25}" y="${cy - size * 0.25}" width="${size * 0.5}" height="${size * 0.5}" rx="3" fill="#d4a017" stroke="#5a4500"/>`,
       );

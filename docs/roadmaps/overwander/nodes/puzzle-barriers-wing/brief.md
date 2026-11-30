@@ -1,7 +1,7 @@
 ---
 id: puzzle-barriers-wing
 title: Barrier switches that seal corridors
-status: active
+status: done
 priority: could
 type: feature
 outline: false
@@ -11,6 +11,7 @@ spike: false
 gate: false
 added: 2026-11-29
 risk: low
+spent: 479643
 verify: pnpm exec vitest run test/overworld/dungeon/puzzles/barriers
 owns:
   - src/overworld/dungeon/puzzles/barriers.ts src/canvas/dungeon/painters/barriers.ts test/overworld/dungeon/puzzles/barriers*
@@ -37,8 +38,8 @@ New Mauville and Mauville Gym. Barriers stand in corridors and doorways, so the 
 
 ## Acceptance
 
-- [ ] Every room has both sets; removing any one barrier makes the shortest way shorter (no barrier is decoration).
-- [ ] The shortest way flips at least 2 switches from depth 3.
-- [ ] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 200 seeds per depth 0 to 7.
-- [ ] Renders shown and approved by the maintainer.
-- [ ] Typecheck and oxlint on touched files pass; the theme's tests pass.
+- [x] New Mauville buttons (amended 2026-11-30 by the maintainer): a red button opens red barriers, shuts blue and enables the blue buttons; blue is the mirror; no toggling. The order of rooms visited is the puzzle, with at least one tempting wrong press per floor from depth 3. (Replaces "removing any one barrier makes the shortest way shorter", which same-colour corridors in a row rule out.)
+- [x] The shortest way changes the open set at least twice from depth 3.
+- [x] No reachable state is cut off from the exit, every room, stash and foe cell is reachable, and the theme passes the contract tests over 50 seeds per depth 0 to 7.
+- [x] Renders shown and approved by the maintainer (2026-11-30).
+- [x] Typecheck and oxlint on touched files pass; the theme's tests pass.

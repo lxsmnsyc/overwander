@@ -1,6 +1,6 @@
 ---
 name: dungeon-puzzle
-version: 5
+version: 6
 status: frozen
 defined_by: dungeon-floors
 ---
@@ -139,7 +139,7 @@ Painters draw on a 2D canvas over the board's chunk view, after it. The overlay 
 
 `test/overworld/dungeon/puzzles/contract.ts` default-exports `expectPuzzleContract(spec)` (`import expectPuzzleContract from './contract'`): solvable at every depth 0 to 7 for 200 seeds, the solution replays through `step`, `band` is respected, rooms drawn in the theme's own size range. Each puzzle-room node calls it for each theme it adds.
 
-It also exports `expectWingContract(spec, seeds = 40)` for floor-level themes: at depths 0 to 7 the floor is the wing (it throws when the floor fell back to the maze) and passes `checkFloor`; the walk of the wing's states fails past 100,000 states; through `step` every kept cell is reached and no reached state is cut off from the exit; each stash or fight room joins one other room; a walk over open cells alone never reaches the exit.
+It also exports `expectWingContract(spec, seeds = 40)` for floor-level themes: at depths 0 to 7 the floor is the wing (it throws when the floor fell back to the maze) and passes `checkFloor`; the walk of the wing's states fails past 100,000 states; through `step` every kept cell is reached and no reached state is cut off from the exit; each stash or fight room joins one other room; a walk over open cells alone never reaches the exit. A theme whose tiles shut ways, such as barriers, passes them as a third argument, `shut`, and that walk may not cross them.
 
 `test/overworld/dungeon/floor-digests.test.ts` pins a digest of six floors per existing theme; generation changes keep it passing. `test/overworld/dungeon/puzzles/fixture-themes.ts` holds stand-in themes (a sized room, a pad wing) for tests and renders.
 
@@ -153,3 +153,4 @@ It also exports `expectWingContract(spec, seeds = 40)` for floor-level themes: a
 - v3 (2026-11-28): painter files default-export factories loaded by glob; `PaintedCell` carries flat CSS-pixel corners on the cell's own level and the cell's light; painters draw over everything, with no depth. Built by dungeon-board. See [the change request](dungeon-puzzle.change-request.md).
 - v4 (2026-11-29): `getPuzzleThemes()` lists the registered themes. Built by dungeon-summit.
 - v5 (2026-11-29): `size` on `PuzzleRoomSpec` with a reserved leaf; the floor-level variant (`wing`, `PuzzleWing`, `WingRoom`, `PuzzleWingSpec`, `isWing`, `getPuzzleSize`); the builders in `puzzle-tree.ts`; `expectWingContract`; `pnpm puzzles:render`; wing rooms of the theme's size; the walker and store support wings. Existing themes unchanged. Built by puzzle-groundwork.
+- v6 (2026-11-30): `expectWingContract(spec, seeds, shut?)` takes the tiles the open-cell walk may not cross; `ButtonA = 19` and `ButtonB = 20` appended to `FloorTile` for the New Mauville red and blue buttons. Additive. Built by puzzle-barriers-wing.

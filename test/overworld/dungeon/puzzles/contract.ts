@@ -94,9 +94,14 @@ export default function expectPuzzleContract(spec: PuzzleRoomSpec): void {
  * the theme's own `step`, the walker reaches every kept cell (the stairs, each stash and foe),
  * every state it reaches can still reach the exit, and each stash or fight room joins the wing
  * through one other room only, so it is a dead end. Without the theme's moves, walking over
- * open cells from the entry never reaches the exit.
+ * open cells from the entry never reaches the exit; `shut` lists the theme's tiles that walk
+ * may not cross, such as barriers.
  */
-export function expectWingContract(spec: PuzzleRoomSpec, seeds = 40): void {
+export function expectWingContract(
+  spec: PuzzleRoomSpec,
+  seeds = 40,
+  shut: readonly FloorTile[] = [],
+): void {
   for (let depth = 0; depth < DEPTHS; depth++) {
     for (let seed = 0; seed < seeds; seed++) {
       const floor = generateFloor({
@@ -140,7 +145,7 @@ export function expectWingContract(spec: PuzzleRoomSpec, seeds = 40): void {
           expect(joined.get(room.id)?.size, `${where}: room ${room.id} is a dead end`).toBe(1);
         }
       }
-      const open = floodOpen(floor.tiles, floor.width, wing.entry);
+      const open = floodOpen(floor.tiles, floor.width, wing.entry, shut);
       expect(open.has(wing.exit), `${where}: the exit is reached without the theme`).toBe(false);
     }
   }
@@ -244,8 +249,23 @@ function joinRooms(walk: StateWalk, wing: PuzzleWing, width: number): Map<number
   return joined;
 }
 
-/** The cells a walk over every open tile reaches from `from`, theme tiles taken as plain floor */
-function floodOpen(tiles: Uint8Array, width: number, from: number): Set<number> {
+/** Whether a cell holds one of the `shut` tiles */
+function isShut(tiles: Uint8Array, cell: number, shut: readonly FloorTile[]): boolean {
+  for (const tile of shut) {
+    if (isTile(tiles, cell, tile)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** The cells a walk over every open tile reaches from `from`, theme tiles taken as plain floor but the `shut` ones, which the theme's moves alone open */
+function floodOpen(
+  tiles: Uint8Array,
+  width: number,
+  from: number,
+  shut: readonly FloorTile[],
+): Set<number> {
   const seen = new Set<number>([from]);
   const queue = [from];
   for (let head = 0; head < queue.length; head++) {
@@ -258,7 +278,8 @@ function floodOpen(tiles: Uint8Array, width: number, from: number): Set<number> 
         to < tiles.length &&
         sameRow &&
         !seen.has(to) &&
-        !isTile(tiles, to, FloorTile.Wall)
+        !isTile(tiles, to, FloorTile.Wall) &&
+        !isShut(tiles, to, shut)
       ) {
         seen.add(to);
         queue.push(to);

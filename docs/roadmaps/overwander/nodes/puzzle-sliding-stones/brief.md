@@ -11,7 +11,7 @@ spike: false
 gate: false
 added: 2026-11-29
 risk: low
-verify: Chargestone Cave and the Platinum Veilstone punching bags. A new theme: a pushed stone slides until it hits rock, another stone or a hole, which it fills; stones fill holes or sit on switches to open the way. Victory Road's first floor draws boulders or sliding stones by seed, and the Summit's pool takes it. A new PuzzleTheme value appended after Ledges.
+verify: pnpm exec vitest run test/overworld/dungeon/puzzles/stones
 owns:
   - src/overworld/dungeon/puzzles/stones.ts src/canvas/dungeon/painters/stones.ts test/overworld/dungeon/puzzles/stones*
 shared:
@@ -27,8 +27,7 @@ depends_on:
 
 ## Goal
 
-- [ ] A test pins a push sliding a stone to the first blocker, and into a hole.
-- [ ] The shortest way slides at least 2 stones from depth 3.
+Chargestone Cave and the Platinum Veilstone punching bags. A new theme: a pushed stone slides until it hits rock, another stone or a hole, which it fills; stones fill holes or sit on switches to open the way. Victory Road's first floor draws boulders or sliding stones by seed, and the Summit's pool takes it. A new PuzzleTheme value appended after Ledges.
 
 ## Context
 
@@ -38,7 +37,8 @@ depends_on:
 
 ## Acceptance
 
-
+- [ ] A test pins a push sliding a stone to the first blocker, and into a hole.
+- [ ] The shortest way slides at least 2 stones from depth 3.
 - [ ] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 200 seeds per depth 0 to 7.
 - [ ] Renders shown and approved by the maintainer.
 - [ ] Typecheck and oxlint on touched files pass; the theme's tests pass.

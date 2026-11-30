@@ -11,7 +11,7 @@ spike: false
 gate: false
 added: 2026-11-29
 risk: low
-verify: Sootopolis Gym, replacing the Sky Pillar cracked floor (theme id 7 stays; its name becomes thin ice). The room is a dense path through its cells from the entrance (head) to the exit (tail), each visited once, every cell off it rock. Each tile breaks when stepped off; the exit opens only once every tile is broken, and stepping on a broken tile drops the walker a floor as falls do now. The path packs its cells side by side so wrong turns strand tiles; a path that comes out as a thin corridor is drawn again.
+verify: pnpm exec vitest run test/overworld/dungeon/puzzles/cracked
 owns:
   - src/overworld/dungeon/puzzles/cracked.ts src/canvas/dungeon/painters/cracked.ts test/overworld/dungeon/puzzles/cracked*
 shared:
@@ -27,8 +27,7 @@ depends_on:
 
 ## Goal
 
-- [ ] The exit stays shut while any tile is whole; the drawn path opens it.
-- [ ] At least one wrong turn per room strands a tile (the room can then no longer be finished without falling).
+Sootopolis Gym, replacing the Sky Pillar cracked floor (theme id 7 stays; its name becomes thin ice). The room is a dense path through its cells from the entrance (head) to the exit (tail), each visited once, every cell off it rock. Each tile breaks when stepped off; the exit opens only once every tile is broken, and stepping on a broken tile drops the walker a floor as falls do now. The path packs its cells side by side so wrong turns strand tiles; a path that comes out as a thin corridor is drawn again.
 
 ## Context
 
@@ -38,7 +37,8 @@ depends_on:
 
 ## Acceptance
 
-
+- [ ] The exit stays shut while any tile is whole; the drawn path opens it.
+- [ ] At least one wrong turn per room strands a tile (the room can then no longer be finished without falling).
 - [ ] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 200 seeds per depth 0 to 7.
 - [ ] Renders shown and approved by the maintainer.
 - [ ] Typecheck and oxlint on touched files pass; the theme's tests pass.

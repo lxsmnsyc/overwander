@@ -11,7 +11,7 @@ spike: false
 gate: false
 added: 2026-11-29
 risk: low
-verify: The Lost Cave and the Dotted Hole. A floor-level theme: a chain of rooms, each with up to four exits, and a sign in each room (a count of rocks read as a clock face: 3 east, 6 south, 9 west, 12 north) names the right exit. A wrong exit returns the walker to the first room; the exit opposite the right one leads to a stash room. A new PuzzleTheme value; used by lairs.
+verify: pnpm exec vitest run test/overworld/dungeon/puzzles/clues
 owns:
   - src/overworld/dungeon/puzzles/clues.ts src/canvas/dungeon/painters/clues.ts test/overworld/dungeon/puzzles/clues*
 shared:
@@ -27,8 +27,7 @@ depends_on:
 
 ## Goal
 
-- [ ] Every room's rock count matches its right exit; the opposite exit leads to a stash room.
-- [ ] A wrong exit puts the walker back in the first room.
+The Lost Cave and the Dotted Hole. A floor-level theme: a chain of rooms, each with up to four exits, and a sign in each room (a count of rocks read as a clock face: 3 east, 6 south, 9 west, 12 north) names the right exit. A wrong exit returns the walker to the first room; the exit opposite the right one leads to a stash room. A new PuzzleTheme value; used by lairs.
 
 ## Context
 
@@ -38,7 +37,8 @@ depends_on:
 
 ## Acceptance
 
-
+- [ ] Every room's rock count matches its right exit; the opposite exit leads to a stash room.
+- [ ] A wrong exit puts the walker back in the first room.
 - [ ] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 200 seeds per depth 0 to 7.
 - [ ] Renders shown and approved by the maintainer.
 - [ ] Typecheck and oxlint on touched files pass; the theme's tests pass.

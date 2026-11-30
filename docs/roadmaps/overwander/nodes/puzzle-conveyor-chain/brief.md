@@ -11,7 +11,7 @@ spike: false
 gate: false
 added: 2026-11-29
 risk: low
-verify: Rocket Hideout and Mossdeep. Single arrow tiles throw the walker in their direction until a wall, a stop tile or another arrow, which throws them again; spinners turn a quarter each landing and throw the same way. Built from a list (or a tree where needed) of throws from the entrance to the exit, with long chains; the walker cannot walk round them, since the room's open floor is the stops.
+verify: pnpm exec vitest run test/overworld/dungeon/puzzles/conveyors
 owns:
   - src/overworld/dungeon/puzzles/conveyors.ts src/canvas/dungeon/painters/conveyors.ts test/overworld/dungeon/puzzles/conveyors*
 shared:
@@ -27,8 +27,7 @@ depends_on:
 
 ## Goal
 
-- [ ] The shortest way rides at least 3 throws from depth 3, and no stretch of it is plain walking longer than 3 cells.
-- [ ] Spinners in some rooms, and the walk through a spinner room changes a spinner's turn.
+Rocket Hideout and Mossdeep. Single arrow tiles throw the walker in their direction until a wall, a stop tile or another arrow, which throws them again; spinners turn a quarter each landing and throw the same way. Built from a list (or a tree where needed) of throws from the entrance to the exit, with long chains; the walker cannot walk round them, since the room's open floor is the stops.
 
 ## Context
 
@@ -38,7 +37,8 @@ depends_on:
 
 ## Acceptance
 
-
+- [ ] The shortest way rides at least 3 throws from depth 3, and no stretch of it is plain walking longer than 3 cells.
+- [ ] Spinners in some rooms, and the walk through a spinner room changes a spinner's turn.
 - [ ] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 200 seeds per depth 0 to 7.
 - [ ] Renders shown and approved by the maintainer.
 - [ ] Typecheck and oxlint on touched files pass; the theme's tests pass.

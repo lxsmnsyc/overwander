@@ -11,7 +11,7 @@ spike: false
 gate: false
 added: 2026-11-29
 risk: low
-verify: Fortree Gym. Gates stand in open ground, not in gaps of one wall. Arms are 1 or 2 cells long in I, L and T shapes, and walls and other gates are placed so they block one arm's sweep, which decides the way a gate can turn. Searched over the walker's cell and every gate's turn with the theme's own cap.
+verify: pnpm exec vitest run test/overworld/dungeon/puzzles/gates
 owns:
   - src/overworld/dungeon/puzzles/gates.ts src/canvas/dungeon/painters/gates.ts test/overworld/dungeon/puzzles/gates*
 shared:
@@ -27,8 +27,7 @@ depends_on:
 
 ## Goal
 
-- [ ] L-shaped and 2-cell arms appear over the seeds; most rooms hold a gate whose turn one way is blocked by rock.
-- [ ] The shortest way pushes at least 3 gates from depth 3.
+Fortree Gym. Gates stand in open ground, not in gaps of one wall. Arms are 1 or 2 cells long in I, L and T shapes, and walls and other gates are placed so they block one arm's sweep, which decides the way a gate can turn. Searched over the walker's cell and every gate's turn with the theme's own cap.
 
 ## Context
 
@@ -38,7 +37,8 @@ depends_on:
 
 ## Acceptance
 
-
+- [ ] L-shaped and 2-cell arms appear over the seeds; most rooms hold a gate whose turn one way is blocked by rock.
+- [ ] The shortest way pushes at least 3 gates from depth 3.
 - [ ] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 200 seeds per depth 0 to 7.
 - [ ] Renders shown and approved by the maintainer.
 - [ ] Typecheck and oxlint on touched files pass; the theme's tests pass.

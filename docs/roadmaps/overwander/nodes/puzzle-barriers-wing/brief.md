@@ -11,7 +11,7 @@ spike: false
 gate: false
 added: 2026-11-29
 risk: low
-verify: New Mauville and Mauville Gym. Barriers stand in corridors and doorways, so the walker cannot walk round them: the A and B sets seal the ways between rooms of a floor-level wing, and switches in the rooms swap them. The order of switches pressed is the way through. Built from a tree whose edges each need one set open.
+verify: pnpm exec vitest run test/overworld/dungeon/puzzles/barriers
 owns:
   - src/overworld/dungeon/puzzles/barriers.ts src/canvas/dungeon/painters/barriers.ts test/overworld/dungeon/puzzles/barriers*
 shared:
@@ -27,8 +27,7 @@ depends_on:
 
 ## Goal
 
-- [ ] Every room has both sets; removing any one barrier makes the shortest way shorter (no barrier is decoration).
-- [ ] The shortest way flips at least 2 switches from depth 3.
+New Mauville and Mauville Gym. Barriers stand in corridors and doorways, so the walker cannot walk round them: the A and B sets seal the ways between rooms of a floor-level wing, and switches in the rooms swap them. The order of switches pressed is the way through. Built from a tree whose edges each need one set open.
 
 ## Context
 
@@ -38,7 +37,8 @@ depends_on:
 
 ## Acceptance
 
-
+- [ ] Every room has both sets; removing any one barrier makes the shortest way shorter (no barrier is decoration).
+- [ ] The shortest way flips at least 2 switches from depth 3.
 - [ ] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 200 seeds per depth 0 to 7.
 - [ ] Renders shown and approved by the maintainer.
 - [ ] Typecheck and oxlint on touched files pass; the theme's tests pass.

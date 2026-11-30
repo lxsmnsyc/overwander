@@ -33,6 +33,8 @@ export const enum FloorTile {
   ButtonA = 19,
   ButtonB = 20,
   Stop = 21,
+  Stone = 22,
+  Hole = 23,
 } // append-only; drawing and treading are registered per tile by the puzzle-room nodes
 
 /** 0 north, 1 east, 2 south, 3 west. */
@@ -84,11 +86,21 @@ export const PUZZLE_DOORS_APART = 5;
 
 /**
  * Victory Road's puzzle theme on each of its floors, floor 1 first:
- * Boulders, Ledges, then Ice. Written as the enum's numbers, because
- * the theme files load this module while the puzzle registry that
- * declares `PuzzleTheme` is still loading. A test pins each to its name
+ * Boulders, Ledges, then Ice. Floor 1's entry is the default; the seed
+ * draws floor 1 from `VICTORY_ROAD_FIRST`. Written as the enum's
+ * numbers, because the theme files load this module while the puzzle
+ * registry that declares `PuzzleTheme` is still loading. A test pins
+ * each to its name
  */
 export const VICTORY_ROAD_THEMES: readonly PuzzleTheme[] = [2, 9, 1];
+
+/**
+ * The themes Victory Road's first floor draws from by the run's seed:
+ * Boulders or Stones. `VICTORY_ROAD_THEMES` keeps Boulders for the
+ * first floor, as the one a caller without a seed gets. Written as the
+ * enum's numbers for the reason that list is
+ */
+export const VICTORY_ROAD_FIRST: readonly PuzzleTheme[] = [2, 10];
 
 /**
  * A legendary lair's puzzle themes, Ice, Cracked and Dark, which each

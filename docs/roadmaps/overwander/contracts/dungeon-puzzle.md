@@ -1,6 +1,6 @@
 ---
 name: dungeon-puzzle
-version: 8
+version: 9
 status: frozen
 defined_by: dungeon-floors
 ---
@@ -17,7 +17,7 @@ The seam between the floor generator and each puzzle theme. dungeon-floors defin
 // src/overworld/dungeon/puzzles/index.ts
 export const enum PuzzleTheme {
   Plain = 0, Ice = 1, Boulders = 2, Gates = 3, Pads = 4, Conveyors = 5,
-  Barriers = 6, Cracked = 7, Dark = 8, Ledges = 9,
+  Barriers = 6, Cracked = 7, Dark = 8, Ledges = 9, Stones = 10,
 } // append-only
 
 export interface PuzzleState { player: number; extra: unknown } // cell index and theme-owned state, serialisable
@@ -156,3 +156,4 @@ It also exports `expectWingContract(spec, seeds = 40)` for floor-level themes: a
 - v6 (2026-11-30): `expectWingContract(spec, seeds, shut?)` takes the tiles the open-cell walk may not cross; `ButtonA = 19` and `ButtonB = 20` appended to `FloorTile` for the New Mauville red and blue buttons. Additive. Built by puzzle-barriers-wing.
 - v7 (2026-11-30): theme 7 is Sootopolis thin ice (name kept): `cracked.ts` exports `ThinIce`, `readThinIce`, `countThinIce`, `isExitOpen` and `findStrandingTurns`, and drops `hasCrackedTrap`; its `built.extra` is `ThinIce | null`; its size is [9, 13, 9, 13] and its band ignores depth. `puzzle-tree.ts` adds `drawMaskedPath`, `canCoverOpen` and exports `canCoverBetween`; `drawDensePath` draws as before. Additive for every other theme. Built by puzzle-thin-ice.
 - v8 (2026-11-30): `Stop = 21` appended to `FloorTile`; theme 5 (conveyors) is a field of arrows with stop tiles, size [15, 20, 15, 20]: a step onto an arrow rides until rock, the rim, a stop or a doorway, and only stops and doorways are footing. `isLaneRidden` is removed; `CONVEYORS_REGRET` is 3; new exports are listed in the puzzle-conveyor-chain outcome. Additive for every other theme. Built by puzzle-conveyor-chain.
+- v9 (2026-12-01): `Stones = 10` appended to `PuzzleTheme`; `Stone = 22` and `Hole = 23` appended to `FloorTile`. Theme 10 is sliding stones: size [15, 18, 15, 18], `built.extra` is `{ holes }`, the walker's `extra` is `{ stones, filled }`; a push slides a stone to rock, the rim, a doorway or another stone, or into an open hole, which it fills. `getRoadTheme(floor, seedKey?)` draws Boulders or Stones for Victory Road's first floor. Additive for every other theme. Built by puzzle-sliding-stones.

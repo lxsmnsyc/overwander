@@ -76,6 +76,7 @@ export interface FloorStep {
 const SOLID = new Set<number>([
   FloorTile.Wall,
   FloorTile.Pit,
+  FloorTile.Hole,
   FloorTile.Boulder,
   FloorTile.Barrier,
 ]);

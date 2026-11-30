@@ -62,7 +62,7 @@ function drawRoadFloor(run: DungeonRunRecord): Floor {
     seedKey: run.seedKey,
     floor: run.floor,
     kind: DungeonKind.EliteFour,
-    theme: getRoadTheme(run.floor),
+    theme: getRoadTheme(run.floor, run.seedKey),
     foes: listTowerFoes(run.floor),
     branchEnds: 'trainers',
   });

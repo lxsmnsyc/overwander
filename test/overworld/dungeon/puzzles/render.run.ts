@@ -34,6 +34,7 @@ import {
   registerPuzzle,
 } from '../../../../src/overworld/dungeon/puzzles/index';
 import { readLedgeRoom } from '../../../../src/overworld/dungeon/puzzles/ledges';
+import { readStoneState } from '../../../../src/overworld/dungeon/puzzles/stones';
 import { createSizedTestPuzzle, createWingTestPuzzle } from './fixture-themes';
 
 /**
@@ -63,6 +64,7 @@ const NAMES: Partial<Record<number, string>> = {
   [PuzzleTheme.Cracked]: 'cracked',
   [PuzzleTheme.Dark]: 'dark',
   [PuzzleTheme.Ledges]: 'ledges',
+  [PuzzleTheme.Stones]: 'stones',
   100: 'test-sized',
   101: 'test-wing',
 };
@@ -89,6 +91,8 @@ const COLOURS: Partial<Record<FloorTile, string>> = {
   [FloorTile.ButtonB]: '#e9dcc0',
   [FloorTile.Spinner]: '#e9dcc0',
   [FloorTile.Stop]: '#d98c78',
+  [FloorTile.Stone]: '#e9dcc0',
+  [FloorTile.Hole]: '#111014',
 };
 
 /** Each way's step across and down: north, east, south, west */
@@ -385,10 +389,46 @@ function drawSample(
     }
   }
 
+  // A stone room: each stone where it starts, then the walker's route with the pushes numbered
+  if (built.theme === PuzzleTheme.Stones) {
+    const stones = tryRead(() => readStoneState(built, null));
+    for (const cell of stones?.stones ?? []) {
+      const [cx, cy] = getCentre(cell);
+      parts.push(
+        `<circle cx="${cx}" cy="${cy}" r="${half * 0.8}" fill="#8d6e63" stroke="#4e342e" stroke-width="2"/>`,
+      );
+    }
+    const walked = spec.solve(built);
+    let state = built.start;
+    let push = 0;
+    const path: string[] = [];
+    const marks: string[] = [];
+    for (const move of walked ?? []) {
+      const next = spec.step(built, state, move);
+      const [wx, wy] = getCentre(next.state.player);
+      path.push(`${wx},${wy}`);
+      if (next.changed.length > 0) {
+        // A push: the stone left the walker's new cell and came to rest on the other changed cell
+        push++;
+        const [sx, sy] = getCentre(next.changed[0]);
+        const [lx, ly] = getCentre(next.changed[1]);
+        marks.push(
+          `<line x1="${sx}" y1="${sy}" x2="${lx}" y2="${ly}" stroke="#e67e22" stroke-width="5" stroke-linecap="round"/>`,
+          `<circle cx="${lx}" cy="${ly}" r="${half * 0.5}" fill="#e67e22" stroke="#fff" stroke-width="1.5"/><text x="${lx}" y="${ly + size * 0.14}" font-size="${size * 0.4}" font-weight="700" text-anchor="middle" fill="#fff">${push}</text>`,
+        );
+      }
+      state = next.state;
+    }
+    parts.push(
+      `<polyline points="${path.join(' ')}" fill="none" stroke="#1e9e4a" stroke-width="2.5" stroke-opacity="0.7" stroke-linejoin="round"/>`,
+      ...marks,
+    );
+  }
+
   // The route: a line through each step's cell. A move that lands off its own row and column, or
   // on a pad, is a jump or a ride and is drawn dashed; a slide along a line stays solid
   const moves = spec.solve(built);
-  if (moves && built.theme !== PuzzleTheme.Conveyors) {
+  if (moves && built.theme !== PuzzleTheme.Conveyors && built.theme !== PuzzleTheme.Stones) {
     const states = replayRoute(spec, built, moves);
     for (let at = 1; at < states.length; at++) {
       const from = states[at - 1].player;

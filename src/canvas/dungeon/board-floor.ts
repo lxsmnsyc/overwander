@@ -35,6 +35,7 @@ import {
 } from '../../overworld/dungeon/puzzles/conveyors';
 import { isExitOpen, readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
 import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
+import { readStoneRoom, readStoneState } from '../../overworld/dungeon/puzzles/stones';
 import { type FloorLook, getFoeSheet, isRock } from './look';
 
 /**
@@ -176,6 +177,19 @@ function readBoulderMarks(walk: DungeonWalk): {
   const names: string[] = [];
 
   for (const [index, puzzle] of walk.floor.puzzles.entries()) {
+    // A stone room's holes are the boulder rooms' pits, open or filled
+    if (puzzle.theme === PuzzleTheme.Stones && puzzle.built.extra != null) {
+      const stones = readStoneState(
+        puzzle.built,
+        walk.puzzle?.index === index ? walk.puzzle.state : null,
+      );
+
+      for (const hole of readStoneRoom(puzzle.built).holes) {
+        looks.set(hole, stones.filled.includes(hole) ? 'pit-filled' : 'pit');
+      }
+      names.push(`${index}:${stones.filled.join(',')}`);
+      continue;
+    }
     if (puzzle.theme !== PuzzleTheme.Boulders || puzzle.built.extra == null) {
       continue;
     }
@@ -456,12 +470,26 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
 
   // Each boulder where the walker's pushes left it, or where it starts in a room they are not in
   for (const [index, puzzle] of floor.puzzles.entries()) {
-    if (puzzle.theme !== PuzzleTheme.Boulders || puzzle.built.extra == null) {
+    if (puzzle.built.extra == null) {
       continue;
     }
 
     const state = walk.puzzle?.index === index ? walk.puzzle.state : null;
 
+    // A stone is a loose boulder wherever the walker's pushes left it
+    if (puzzle.theme === PuzzleTheme.Stones) {
+      for (const stone of readStoneState(puzzle.built, state).stones) {
+        const seat = seatOf(stone);
+
+        if (seat != null) {
+          board.decorations.set(seat, Decoration.LooseBoulder);
+        }
+      }
+      continue;
+    }
+    if (puzzle.theme !== PuzzleTheme.Boulders) {
+      continue;
+    }
     for (const boulder of readBoulderState(puzzle.built, state).boulders) {
       const seat = seatOf(boulder);
 

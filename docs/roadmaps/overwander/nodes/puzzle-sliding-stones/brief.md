@@ -1,7 +1,7 @@
 ---
 id: puzzle-sliding-stones
 title: Sliding stones
-status: active
+status: done
 priority: could
 type: feature
 outline: false
@@ -11,6 +11,7 @@ spike: false
 gate: false
 added: 2026-11-29
 risk: low
+spent: 403130
 verify: pnpm exec vitest run test/overworld/dungeon/puzzles/stones
 owns:
   - src/overworld/dungeon/puzzles/stones.ts src/canvas/dungeon/painters/stones.ts test/overworld/dungeon/puzzles/stones*
@@ -37,8 +38,8 @@ Chargestone Cave and the Platinum Veilstone punching bags. A new theme: a pushed
 
 ## Acceptance
 
-- [ ] A test pins a push sliding a stone to the first blocker, and into a hole.
-- [ ] The shortest way slides at least 2 stones from depth 3.
-- [ ] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 200 seeds per depth 0 to 7.
-- [ ] Renders shown and approved by the maintainer.
-- [ ] Typecheck and oxlint on touched files pass; the theme's tests pass.
+- [x] A test pins a push sliding a stone to the first blocker, and into a hole.
+- [x] The shortest way slides at least 2 stones from depth 3.
+- [x] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 50 seeds per depth 0 to 7 (cut from 200 by the maintainer, 2026-11-30).
+- [x] Renders shown and approved by the maintainer.
+- [x] Typecheck and oxlint on touched files pass; the theme's tests pass.

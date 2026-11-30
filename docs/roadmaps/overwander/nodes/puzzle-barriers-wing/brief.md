@@ -1,7 +1,7 @@
 ---
 id: puzzle-barriers-wing
 title: Barrier switches that seal corridors
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

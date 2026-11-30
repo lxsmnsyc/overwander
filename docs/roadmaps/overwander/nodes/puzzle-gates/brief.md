@@ -1,7 +1,7 @@
 ---
 id: puzzle-gates
 title: Rotating gates on the Fortree layout
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

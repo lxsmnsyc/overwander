@@ -1,7 +1,7 @@
 ---
 id: puzzle-pads-wing
 title: Warp pads as a wing of sealed rooms
-status: active
+status: done
 priority: could
 type: feature
 outline: false
@@ -11,6 +11,7 @@ spike: false
 gate: false
 added: 2026-11-29
 risk: low
+spent: 218710
 verify: pnpm exec vitest run test/overworld/dungeon/puzzles/pads
 owns:
   - src/overworld/dungeon/puzzles/pads.ts src/canvas/dungeon/painters/pads.ts test/overworld/dungeon/puzzles/pads*

@@ -45,7 +45,10 @@ import { createSizedTestPuzzle, createWingTestPuzzle } from './fixture-themes';
  */
 
 const OUT = process.env.PUZZLES_RENDER_DIR ?? '';
-const DEPTHS = [0, 3, 6];
+/** Depths drawn; `RENDER_DEPTHS=0,3,7` picks others */
+const DEPTHS = process.env.RENDER_DEPTHS
+  ? process.env.RENDER_DEPTHS.split(',').map(Number)
+  : [0, 3, 6];
 
 const NAMES: Partial<Record<number, string>> = {
   [PuzzleTheme.Plain]: 'plain',
@@ -256,16 +259,24 @@ function drawSample(
     );
   }
 
-  // Pads, each pair joined by a dashed curve
+  // Pads, each pair joined by a dashed curve; the pairs the solution lands on are drawn bold, the rest faint
   const links = readNumbers(built.extra, 'links');
+  const chain = new Set<number>();
+  const chainMoves = spec.solve(built);
+  if (chainMoves) {
+    for (const landed of replayRoute(spec, built, chainMoves)) {
+      chain.add(landed.player);
+    }
+  }
   for (let at = 0; at + 1 < links.length; at += 2) {
     const [ax, ay] = getCentre(links[at]);
     const [bx, by] = getCentre(links[at + 1]);
     if (links[at] < links[at + 1]) {
       const mx = (ax + bx) / 2 + (by - ay) * 0.2;
       const my = (ay + by) / 2 - (bx - ax) * 0.2;
+      const bold = chain.has(links[at]) || chain.has(links[at + 1]);
       parts.push(
-        `<path d="M${ax},${ay} Q${mx},${my} ${bx},${by}" fill="none" stroke="#8a4fd0" stroke-width="2" stroke-dasharray="5 4"/>`,
+        `<path d="M${ax},${ay} Q${mx},${my} ${bx},${by}" fill="none" stroke="#8a4fd0" stroke-width="${bold ? 2.5 : 1}" stroke-opacity="${bold ? 1 : 0.5}" stroke-dasharray="5 4"/>`,
       );
     }
   }

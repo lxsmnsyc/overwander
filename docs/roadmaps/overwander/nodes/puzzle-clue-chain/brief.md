@@ -1,7 +1,7 @@
 ---
 id: puzzle-clue-chain
 title: Clue rooms after the Lost Cave
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

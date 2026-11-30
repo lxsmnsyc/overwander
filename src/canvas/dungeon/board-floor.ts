@@ -22,7 +22,7 @@ import {
 } from '../../overworld/dungeon/puzzles/boulders';
 import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
 import { findBarrierMark, findButtonMark } from './painters/barriers';
-import { findArrowMark, findSpinnerMark } from './painters/conveyors';
+import { findArrowMark, findSpinnerMark, findStopMark } from './painters/conveyors';
 import { findCrackedMark } from './painters/cracked';
 import { type DoorLook, findDoorMark, findKeyMark } from './painters/doors';
 import { findPadMark } from './painters/pads';
@@ -333,6 +333,9 @@ function findPuzzleMark(
     return room < 0
       ? null
       : findButtonMark(set === 0 ? 'a' : 'b', open.get(room) === set ? 'pressed' : 'live');
+  }
+  if (isTile(floor.tiles, cell, FloorTile.Stop)) {
+    return findStopMark();
   }
   if (isTile(floor.tiles, cell, FloorTile.Spinner)) {
     const room = findPuzzleAt(floor, cell);

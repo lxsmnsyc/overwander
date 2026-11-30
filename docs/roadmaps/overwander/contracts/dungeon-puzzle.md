@@ -1,6 +1,6 @@
 ---
 name: dungeon-puzzle
-version: 7
+version: 8
 status: frozen
 defined_by: dungeon-floors
 ---
@@ -155,3 +155,4 @@ It also exports `expectWingContract(spec, seeds = 40)` for floor-level themes: a
 - v5 (2026-11-29): `size` on `PuzzleRoomSpec` with a reserved leaf; the floor-level variant (`wing`, `PuzzleWing`, `WingRoom`, `PuzzleWingSpec`, `isWing`, `getPuzzleSize`); the builders in `puzzle-tree.ts`; `expectWingContract`; `pnpm puzzles:render`; wing rooms of the theme's size; the walker and store support wings. Existing themes unchanged. Built by puzzle-groundwork.
 - v6 (2026-11-30): `expectWingContract(spec, seeds, shut?)` takes the tiles the open-cell walk may not cross; `ButtonA = 19` and `ButtonB = 20` appended to `FloorTile` for the New Mauville red and blue buttons. Additive. Built by puzzle-barriers-wing.
 - v7 (2026-11-30): theme 7 is Sootopolis thin ice (name kept): `cracked.ts` exports `ThinIce`, `readThinIce`, `countThinIce`, `isExitOpen` and `findStrandingTurns`, and drops `hasCrackedTrap`; its `built.extra` is `ThinIce | null`; its size is [9, 13, 9, 13] and its band ignores depth. `puzzle-tree.ts` adds `drawMaskedPath`, `canCoverOpen` and exports `canCoverBetween`; `drawDensePath` draws as before. Additive for every other theme. Built by puzzle-thin-ice.
+- v8 (2026-11-30): `Stop = 21` appended to `FloorTile`; theme 5 (conveyors) is a field of arrows with stop tiles, size [15, 20, 15, 20]: a step onto an arrow rides until rock, the rim, a stop or a doorway, and only stops and doorways are footing. `isLaneRidden` is removed; `CONVEYORS_REGRET` is 3; new exports are listed in the puzzle-conveyor-chain outcome. Additive for every other theme. Built by puzzle-conveyor-chain.

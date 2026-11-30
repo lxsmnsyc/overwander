@@ -18,7 +18,9 @@ import {
 } from '../../../../src/overworld/dungeon/puzzles/boulders';
 import {
   readArrowDirection,
+  readRidePath,
   readSpinnerFacing,
+  readSpinnerTurns,
 } from '../../../../src/overworld/dungeon/puzzles/conveyors';
 import { readGateRoom } from '../../../../src/overworld/dungeon/puzzles/gates';
 import {
@@ -86,6 +88,7 @@ const COLOURS: Partial<Record<FloorTile, string>> = {
   [FloorTile.ButtonA]: '#e9dcc0',
   [FloorTile.ButtonB]: '#e9dcc0',
   [FloorTile.Spinner]: '#e9dcc0',
+  [FloorTile.Stop]: '#d98c78',
 };
 
 /** Each way's step across and down: north, east, south, west */
@@ -248,6 +251,16 @@ function drawSample(
     );
   }
 
+  // Stops carry a small square, so they read as stops and not as shade
+  for (let cell = 0; cell < tiles.length; cell++) {
+    if (isTile(tiles, cell, FloorTile.Stop)) {
+      const [cx, cy] = getCentre(cell);
+      parts.push(
+        `<rect x="${cx - size * 0.18}" y="${cy - size * 0.18}" width="${size * 0.36}" height="${size * 0.36}" fill="#fff6e8" stroke="#7a3b2e" stroke-width="1.5"/>`,
+      );
+    }
+  }
+
   // Arrows and spinners point the way they send the walker
   for (let cell = 0; cell < tiles.length; cell++) {
     const spin = isTile(tiles, cell, FloorTile.Spinner);
@@ -347,10 +360,35 @@ function drawSample(
     );
   }
 
+  // A conveyor room's route follows each ride cell by cell, bends and all, and numbers each landing
+  if (built.theme === PuzzleTheme.Conveyors) {
+    const ridden = spec.solve(built);
+    let state = built.start;
+
+    for (const [at, move] of (ridden ?? []).entries()) {
+      const cells = readRidePath(built, state.player, move, readSpinnerTurns(state));
+      const points: string[] = [];
+
+      for (const cell of cells) {
+        const [cx, cy] = getCentre(cell);
+        points.push(`${cx},${cy}`);
+      }
+      state = spec.step(built, state, move).state;
+      parts.push(
+        `<polyline points="${points.join(' ')}" fill="none" stroke="#1e9e4a" stroke-width="4" stroke-linejoin="round" stroke-opacity="0.85"/>`,
+      );
+
+      const [lx, ly] = getCentre(state.player);
+      parts.push(
+        `<circle cx="${lx}" cy="${ly}" r="${half * 0.45}" fill="#1e9e4a" stroke="#fff" stroke-width="1.5"/><text x="${lx}" y="${ly + size * 0.13}" font-size="${size * 0.36}" font-weight="700" text-anchor="middle" fill="#fff">${at + 1}</text>`,
+      );
+    }
+  }
+
   // The route: a line through each step's cell. A move that lands off its own row and column, or
   // on a pad, is a jump or a ride and is drawn dashed; a slide along a line stays solid
   const moves = spec.solve(built);
-  if (moves) {
+  if (moves && built.theme !== PuzzleTheme.Conveyors) {
     const states = replayRoute(spec, built, moves);
     for (let at = 1; at < states.length; at++) {
       const from = states[at - 1].player;

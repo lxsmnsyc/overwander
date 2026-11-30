@@ -21,6 +21,7 @@ The first themes (`src/overworld/dungeon/puzzles/`) drop a mechanic into an open
 - **Room size per theme.** Each theme declares its own size range in place of the shared `PUZZLE_ROOM` (8 to 11 by 7 to 9 cells), and the floor layout reserves that space before the other rooms. Ice, conveyors and barriers take rooms of about 15 to 20 cells a side.
 - **Puzzles that span rooms.** A theme built of rooms (warp pads first, then others that join rooms) is laid out at the floor's level: sealed rooms joined only by the theme's moves, as Silph Co. joins rooms by pads. The floor's treasure, horde and trainer rooms become nodes of the puzzle, so dead ends hold a stash or a fight rather than nothing.
 - **Search caps by state.** Themes whose state is only the walker's cell (ice, pads, conveyors, barriers' two sets) are cheap at any size. Themes whose pieces move (gates, boulders) keep a state search and grow with their own cap and fewer pieces.
+- **Gates are parked (2026-12-01).** Fortree is a maze of narrow corridors where a turned gate opens one way and shuts another, so the walker untangles them in an order. Neither open floor nor a row of gates across the room gives that, and Victory Road's third floor draws Ice until a generator does (see the puzzle-gates brief).
 - **Every rework is checked by sight.** Each reworked theme ships with top-down renders of sample rooms for the maintainer before a worker lands it.
 
 ## Mainline puzzles, Generations 3 to 5

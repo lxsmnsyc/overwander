@@ -53,11 +53,11 @@ function createRun(floor: number, window: number): DungeonRunRecord {
 }
 
 describe('Victory Road', () => {
-  it('lists boulders, ledges and gates for floors 1 to 3', () => {
+  it('lists boulders, ledges and ice for floors 1 to 3', () => {
     expect(VICTORY_ROAD_THEMES).toEqual([
       PuzzleTheme.Boulders,
       PuzzleTheme.Ledges,
-      PuzzleTheme.Gates,
+      PuzzleTheme.Ice,
     ]);
     expect(VICTORY_ROAD_THEMES).toHaveLength(VICTORY_ROAD_FLOORS);
     expect(LANDING_FLOOR).toBe(VICTORY_ROAD_FLOORS);

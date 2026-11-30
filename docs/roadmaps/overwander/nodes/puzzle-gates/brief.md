@@ -1,8 +1,8 @@
 ---
 id: puzzle-gates
 title: Rotating gates on the Fortree layout
-status: active
-priority: could
+status: todo
+priority: later
 type: feature
 outline: false
 milestone: later
@@ -24,6 +24,12 @@ depends_on:
 ---
 
 # Rotating gates on the Fortree layout
+
+## Parked (2026-12-01)
+
+Two layouts were rejected. Gates standing in open floor were walked round. A row of interlocking gates across the room was a turnstile wall: the walker picks a gate and passes, with no untangling. Fortree's puzzle is a maze of narrow corridors where a gate turned to open one way shuts another, so the walker must go round and turn gates back in an order. Victory Road's third floor draws Ice in its place until this is built. The rejected row design is kept on the local branch `feat/puzzle-gates` (9d0951ee6) for reference.
+
+A way to try later: generate and test. Draw a maze of 1-cell corridors with a few loops, put gates at its junctions with arms that reach into the corridors, and search the states. Keep a room only when the shortest solution turns at least one gate twice or goes back past one, when no gate can be passed by turning it once from the side the walker arrives on, and when pushing the first gate the walker reaches leads to a dead end. The maintainer judges the result by renders before any code lands.
 
 ## Goal
 

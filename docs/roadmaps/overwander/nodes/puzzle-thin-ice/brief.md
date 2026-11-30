@@ -1,7 +1,7 @@
 ---
 id: puzzle-thin-ice
 title: Thin ice in place of cracked floor
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

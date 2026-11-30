@@ -1,7 +1,7 @@
 ---
 id: puzzle-conveyor-chain
 title: Conveyor and stop chains
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

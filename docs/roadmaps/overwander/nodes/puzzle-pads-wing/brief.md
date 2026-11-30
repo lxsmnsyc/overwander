@@ -1,7 +1,7 @@
 ---
 id: puzzle-pads-wing
 title: Warp pads as a wing of sealed rooms
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

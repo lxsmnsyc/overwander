@@ -33,7 +33,7 @@ import {
   readSpinnerFacing,
   readSpinnerTurns,
 } from '../../overworld/dungeon/puzzles/conveyors';
-import { readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
+import { isExitOpen, readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
 import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
 import { type FloorLook, getFoeSheet, isRock } from './look';
 
@@ -209,20 +209,41 @@ function readBoulderMarks(walk: DungeonWalk): {
 }
 
 /**
- * The cracked tiles that are broken now, in the room the walker stands
- * in and nowhere else (a room not walked is whole). Named as a whole, so
- * the board repaints its floor when a tile breaks
+ * The thin ice tiles that are broken now, in the room the walker stands
+ * in and nowhere else (a room not walked is whole), and the exit doorways
+ * of thin ice rooms still shut: every room's but the walker's own, once
+ * its tiles have all cracked. Named as a whole, so the board repaints its
+ * floor when a tile breaks or an exit opens
  */
-function readBrokenTiles(walk: DungeonWalk): { broken: Set<number>; name: string } {
+function readBrokenTiles(walk: DungeonWalk): {
+  broken: Set<number>;
+  sealed: Set<number>;
+  name: string;
+} {
   const broken = new Set<number>();
+  const sealed = new Set<number>();
+  const here = walk.puzzle;
 
-  if (walk.puzzle == null || walk.floor.puzzles[walk.puzzle.index]?.theme !== PuzzleTheme.Cracked) {
-    return { broken, name: '' };
+  if (here != null && walk.floor.puzzles[here.index]?.theme === PuzzleTheme.Cracked) {
+    for (const cell of readCrackedState(here.state).broken) {
+      broken.add(cell);
+    }
   }
-  for (const cell of readCrackedState(walk.puzzle.state).broken) {
-    broken.add(cell);
+  for (const [index, puzzle] of walk.floor.puzzles.entries()) {
+    const open = here?.index === index && isExitOpen(puzzle.built, [...broken]);
+
+    if (puzzle.theme === PuzzleTheme.Cracked && !open) {
+      sealed.add(puzzle.built.room.exit);
+    }
   }
-  return { broken, name: `c${walk.puzzle.index}:${[...broken].join(',')}` };
+  if (broken.size === 0 && sealed.size === 0) {
+    return { broken, sealed, name: '' };
+  }
+  return {
+    broken,
+    sealed,
+    name: `c${here?.index}:${[...broken].join(',')}:${[...sealed].join(',')}`,
+  };
 }
 
 /**
@@ -403,6 +424,9 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
       }
       if (isTile(floor.tiles, cell, FloorTile.Cracked)) {
         return findCrackedMark(cracks.broken.has(cell) ? 'broken' : 'whole');
+      }
+      if (cracks.sealed.has(cell)) {
+        return findCrackedMark('sealed');
       }
       return (
         findDoorLook(walk, doorAt.get(cell)) ??

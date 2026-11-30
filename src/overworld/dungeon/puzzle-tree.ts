@@ -101,6 +101,10 @@ export function isLeaf(tree: PuzzleTree, node: number): boolean {
   return tree.children[node].length === 0;
 }
 
+/** Each way's step across and down: north, east, south, west */
+const STEP_X = [0, 1, 0, -1];
+const STEP_Y = [-1, 0, 1, 0];
+
 export interface DensePathOptions {
   /**
    * The most cells the path may run in one straight line. A long straight
@@ -162,7 +166,23 @@ export function drawDensePath(
   for (let at = 0; at < size; at++) {
     place[path[at]] = at;
   }
-  const walk = { rng, w, h, path, place };
+  return settlePath({ rng, w, h, path, place, open: null }, start, end, straight, tries);
+}
+
+/**
+ * Mixes a path through every cell it covers, then walks each end onto its
+ * doorway, until no straight run passes `straight`. Null when `tries`
+ * mixes give no such path. The path is left as the last try made it
+ */
+function settlePath(
+  walk: PathWalk,
+  start: number,
+  end: number,
+  straight: number,
+  tries: number,
+): number[] | null {
+  const { rng, path } = walk;
+  const size = path.length;
 
   for (let attempt = 0; attempt < tries; attempt++) {
     // Mix the path, then walk the head onto `start` and the tail onto `end`; a tail move keeps the head.
@@ -178,6 +198,168 @@ export function drawDensePath(
     }
   }
   return null;
+}
+
+/**
+ * Like `drawDensePath`, over the cells of a `w` by `h` rectangle that
+ * `open` marks (1) instead of every one: the path covers each open cell
+ * once and none of the rest. Null when the open cells cannot be covered
+ * from `start` to `end` (they do not join, a cell other than an end has
+ * one neighbour, or the chessboard colouring forbids it) or no path was
+ * found within the tries.
+ *
+ * Without a snake to start from, the path is grown from `start`: it
+ * extends onto an unvisited cell beside its tail, and when none is left
+ * it rotates (joins the tail to a cell beside it and reverses the stretch
+ * between). Once it covers every open cell, the same backbite mixing and
+ * steering as `drawDensePath` shape it.
+ */
+export function drawMaskedPath(
+  rng: AleaRNG,
+  w: number,
+  h: number,
+  open: Uint8Array,
+  start: number,
+  end: number,
+  options: DensePathOptions = {},
+): number[] | null {
+  const straight = options.straight ?? getDenseStraight(w, h);
+  const tries = options.tries ?? 16;
+  if (!canCoverOpen(w, h, open, start, end)) {
+    return null;
+  }
+
+  let count = 0;
+  for (const cell of open) {
+    count += cell;
+  }
+
+  for (let attempt = 0; attempt < tries; attempt++) {
+    const walk = growPath(rng, w, h, open, start, count);
+    if (walk == null) {
+      continue;
+    }
+    const settled = settlePath(walk, start, end, straight, 4);
+    if (settled != null) {
+      return settled;
+    }
+  }
+  return null;
+}
+
+/** Whether the open cells of a grid join, hold no dead end but the doorways, and balance on the chessboard between the two ends */
+export function canCoverOpen(w: number, h: number, open: Uint8Array, start: number, end: number): boolean {
+  if (start === end || open[start] !== 1 || open[end] !== 1) {
+    return false;
+  }
+
+  const seen = new Set<number>([start]);
+  const queue = [start];
+  const colours = [0, 0];
+  let count = 0;
+
+  for (let head = 0; head < queue.length; head++) {
+    const cell = queue[head];
+    const near = listOpenBeside(w, h, open, cell);
+    count++;
+    colours[getColour(cell, w)]++;
+    if (near.length < 2 && cell !== start && cell !== end) {
+      return false;
+    }
+    for (const other of near) {
+      if (!seen.has(other)) {
+        seen.add(other);
+        queue.push(other);
+      }
+    }
+  }
+  let total = 0;
+  for (const cell of open) {
+    total += cell;
+  }
+  if (count < total) {
+    return false;
+  }
+  if (count % 2 === 0) {
+    return colours[0] === colours[1] && getColour(start, w) !== getColour(end, w);
+  }
+  const major = colours[0] > colours[1] ? 0 : 1;
+  return (
+    Math.abs(colours[0] - colours[1]) === 1 &&
+    getColour(start, w) === major &&
+    getColour(end, w) === major
+  );
+}
+
+/** The open cells beside a cell of a grid */
+function listOpenBeside(w: number, h: number, open: Uint8Array, cell: number): number[] {
+  const found: number[] = [];
+  const x = cell % w;
+  const y = Math.floor(cell / w);
+
+  for (let way = 0; way < 4; way++) {
+    const nx = x + STEP_X[way];
+    const ny = y + STEP_Y[way];
+
+    if (nx >= 0 && ny >= 0 && nx < w && ny < h && open[ny * w + nx] === 1) {
+      found.push(ny * w + nx);
+    }
+  }
+  return found;
+}
+
+/** A path from `start` through all `count` open cells, grown by extending and rotating; null when the budget runs out */
+function growPath(
+  rng: AleaRNG,
+  w: number,
+  h: number,
+  open: Uint8Array,
+  start: number,
+  count: number,
+): PathWalk | null {
+  const path = [start];
+  const place = new Int32Array(w * h).fill(-1);
+  place[start] = 0;
+
+  for (let move = 0; move < count * 80 && path.length < count; move++) {
+    const tail = path[path.length - 1];
+    const x = tail % w;
+    const y = Math.floor(tail / w);
+    const free: number[] = [];
+    const joins: number[] = [];
+
+    for (let way = 0; way < 4; way++) {
+      const nx = x + STEP_X[way];
+      const ny = y + STEP_Y[way];
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h || open[ny * w + nx] !== 1) {
+        continue;
+      }
+      const cell = ny * w + nx;
+      if (place[cell] < 0) {
+        free.push(cell);
+      } else if (place[cell] < path.length - 2) {
+        joins.push(cell);
+      }
+    }
+    if (free.length > 0) {
+      const cell = free[Math.floor(rng.random() * free.length)];
+      place[cell] = path.length;
+      path.push(cell);
+    } else if (joins.length > 0) {
+      // The tail joins a cell beside it and the stretch after that cell is reversed
+      const at = place[joins[Math.floor(rng.random() * joins.length)]];
+      for (let one = at + 1, two = path.length - 1; one < two; one++, two--) {
+        const kept = path[one];
+        path[one] = path[two];
+        path[two] = kept;
+        place[path[one]] = one;
+        place[path[two]] = two;
+      }
+    } else {
+      return null;
+    }
+  }
+  return path.length === count ? { rng, w, h, path, place, open } : null;
 }
 
 /** The most cells a path through a grid runs in one straight line. A path of one cell runs one. */
@@ -200,7 +382,7 @@ export function measureStraightRun(path: readonly number[]): number {
  * even count needs ends of two colours, an odd count needs both on the
  * colour of the corners.
  */
-function canCoverBetween(w: number, h: number, start: number, end: number): boolean {
+export function canCoverBetween(w: number, h: number, start: number, end: number): boolean {
   const size = w * h;
   if (start < 0 || end < 0 || start >= size || end >= size) {
     return false;
@@ -221,10 +403,6 @@ function getColour(cell: number, w: number): number {
   return ((cell % w) + Math.floor(cell / w)) % 2;
 }
 
-/** Each way's step across and down: north, east, south, west */
-const STEP_X = [0, 1, 0, -1];
-const STEP_Y = [-1, 0, 1, 0];
-
 interface PathWalk {
   rng: AleaRNG;
   w: number;
@@ -232,6 +410,8 @@ interface PathWalk {
   path: number[];
   /** Each cell's place along `path` */
   place: Int32Array;
+  /** The cells a path may cover, when it is not the whole grid */
+  open: Uint8Array | null;
 }
 
 /**
@@ -251,6 +431,9 @@ function biteBack(walk: PathWalk, head: boolean): void {
   const nx = x + STEP_X[way];
   const ny = y + STEP_Y[way];
   if (nx < 0 || ny < 0 || nx >= w || ny >= h) {
+    return;
+  }
+  if (walk.open != null && walk.open[ny * w + nx] !== 1) {
     return;
   }
   const at = place[ny * w + nx];

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import AleaRNG from '../../../src/core/alea';
 import {
+  canCoverOpen,
   drawDensePath,
   drawList,
+  drawMaskedPath,
   drawTree,
   getDenseStraight,
   isLeaf,
@@ -121,5 +123,101 @@ describe('drawDensePath', () => {
     const one = drawDensePath(new AleaRNG('same'), 10, 8, 0, 78);
     expect(one).not.toBeNull();
     expect(drawDensePath(new AleaRNG('same'), 10, 8, 0, 78)).toEqual(one);
+  });
+});
+
+describe('drawDensePath', () => {
+  it('draws the same path as it did before drawMaskedPath shared its mixing', () => {
+    // Taken from the version on batch/overwander
+    expect(drawDensePath(new AleaRNG('pin'), 6, 5, 0, 29)).toEqual([
+      0, 6, 12, 13, 19, 18, 24, 25, 26, 20, 14, 8, 7, 1, 2, 3, 4, 5, 11, 17, 23, 22, 16, 10, 9, 15,
+      21, 27, 28, 29,
+    ]);
+  });
+});
+
+describe('drawMaskedPath', () => {
+  // A 6 by 5 grid with a 2x2 pillar at columns 2 and 3, rows 1 and 2
+  const w = 6;
+  const h = 5;
+
+  function createOpen(): Uint8Array {
+    const open = new Uint8Array(w * h).fill(1);
+
+    for (const cell of [8, 9, 14, 15]) {
+      open[cell] = 0;
+    }
+    return open;
+  }
+
+  it('covers every open cell once and none of the rest, each step to a cell beside it', () => {
+    const open = createOpen();
+
+    for (let seed = 0; seed < 30; seed++) {
+      const path = drawMaskedPath(new AleaRNG(`masked:${seed}`), w, h, open, 0, 29, {
+        straight: 30,
+      });
+
+      expect(path, `seed ${seed}`).not.toBeNull();
+      expect(new Set(path).size).toBe(26);
+      expect(path?.length).toBe(26);
+      expect(path?.[0]).toBe(0);
+      expect(path?.at(-1)).toBe(29);
+      for (const [at, cell] of (path ?? []).entries()) {
+        expect(open[cell]).toBe(1);
+        if (at > 0) {
+          const from = (path ?? [])[at - 1];
+          const across = Math.abs((cell % w) - (from % w));
+          const down = Math.abs(Math.floor(cell / w) - Math.floor(from / w));
+
+          expect(across + down).toBe(1);
+        }
+      }
+    }
+  });
+
+  it('holds its straight-run limit', () => {
+    const path = drawMaskedPath(new AleaRNG('masked:straight'), w, h, createOpen(), 0, 29, {
+      straight: 5,
+    });
+
+    expect(path).not.toBeNull();
+    expect(measureStraightRun(path ?? [])).toBeLessThanOrEqual(5);
+  });
+
+  it('draws the same path from the same seed', () => {
+    const one = drawMaskedPath(new AleaRNG('masked:same'), w, h, createOpen(), 0, 29);
+
+    expect(drawMaskedPath(new AleaRNG('masked:same'), w, h, createOpen(), 0, 29)).toEqual(one);
+  });
+
+  it('answers null for a dead-end cell, a wrong parity and open cells that do not join', () => {
+    const open = createOpen();
+
+    expect(canCoverOpen(w, h, open, 0, 29)).toBe(true);
+
+    // The two ends of one colour on an even count
+    expect(canCoverOpen(w, h, open, 0, 28)).toBe(false);
+    expect(drawMaskedPath(new AleaRNG('masked:parity'), w, h, open, 0, 28)).toBeNull();
+
+    // Rock round cell 7 leaves it one neighbour (cell 6): a dead end that is no doorway
+    const dead = createOpen();
+
+    for (const cell of [1, 8, 13]) {
+      dead[cell] = 0;
+    }
+    expect(canCoverOpen(w, h, dead, 0, 29)).toBe(false);
+    expect(drawMaskedPath(new AleaRNG('masked:dead'), w, h, dead, 0, 29)).toBeNull();
+
+    // A wall of rock across the grid cuts it in two
+    const split = new Uint8Array(w * h).fill(1);
+
+    for (let y = 0; y < h; y++) {
+      split[y * w + 3] = 0;
+    }
+    expect(canCoverOpen(w, h, split, 0, 29)).toBe(false);
+
+    // A doorway on rock is no start
+    expect(canCoverOpen(w, h, open, 8, 29)).toBe(false);
   });
 });

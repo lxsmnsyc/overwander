@@ -1,6 +1,6 @@
 ---
 name: dungeon-puzzle
-version: 6
+version: 7
 status: frozen
 defined_by: dungeon-floors
 ---
@@ -154,3 +154,4 @@ It also exports `expectWingContract(spec, seeds = 40)` for floor-level themes: a
 - v4 (2026-11-29): `getPuzzleThemes()` lists the registered themes. Built by dungeon-summit.
 - v5 (2026-11-29): `size` on `PuzzleRoomSpec` with a reserved leaf; the floor-level variant (`wing`, `PuzzleWing`, `WingRoom`, `PuzzleWingSpec`, `isWing`, `getPuzzleSize`); the builders in `puzzle-tree.ts`; `expectWingContract`; `pnpm puzzles:render`; wing rooms of the theme's size; the walker and store support wings. Existing themes unchanged. Built by puzzle-groundwork.
 - v6 (2026-11-30): `expectWingContract(spec, seeds, shut?)` takes the tiles the open-cell walk may not cross; `ButtonA = 19` and `ButtonB = 20` appended to `FloorTile` for the New Mauville red and blue buttons. Additive. Built by puzzle-barriers-wing.
+- v7 (2026-11-30): theme 7 is Sootopolis thin ice (name kept): `cracked.ts` exports `ThinIce`, `readThinIce`, `countThinIce`, `isExitOpen` and `findStrandingTurns`, and drops `hasCrackedTrap`; its `built.extra` is `ThinIce | null`; its size is [9, 13, 9, 13] and its band ignores depth. `puzzle-tree.ts` adds `drawMaskedPath`, `canCoverOpen` and exports `canCoverBetween`; `drawDensePath` draws as before. Additive for every other theme. Built by puzzle-thin-ice.

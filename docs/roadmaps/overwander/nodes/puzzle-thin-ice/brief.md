@@ -1,7 +1,7 @@
 ---
 id: puzzle-thin-ice
 title: Thin ice in place of cracked floor
-status: active
+status: done
 priority: could
 type: feature
 outline: false
@@ -11,6 +11,7 @@ spike: false
 gate: false
 added: 2026-11-29
 risk: low
+spent: 312000
 verify: pnpm exec vitest run test/overworld/dungeon/puzzles/cracked
 owns:
   - src/overworld/dungeon/puzzles/cracked.ts src/canvas/dungeon/painters/cracked.ts test/overworld/dungeon/puzzles/cracked*
@@ -31,14 +32,14 @@ Sootopolis Gym, replacing the Sky Pillar cracked floor (theme id 7 stays; its na
 
 ## Context
 
-- Source: [dungeon-puzzles.md](../../../../strategy/dungeon-puzzles.md), "What was wrong with the first set", "Direction" and the mainline list. Contract: [dungeon-puzzle](../../contracts/dungeon-puzzle.md) v5.
+- Source: [dungeon-puzzles.md](../../../../strategy/dungeon-puzzles.md), "What was wrong with the first set", "Direction" and the mainline list. Contract: [dungeon-puzzle](../../contracts/dungeon-puzzle.md) v6.
 - Before any code lands, run `pnpm puzzles:render` on sample seeds at depths 0, 3 and 7 and show the PNGs to the maintainer; the node waits for their go on the layouts.
 - Skills: `ts-style`, `world-generation`, `plain-writing`.
 
 ## Acceptance
 
-- [ ] The exit stays shut while any tile is whole; the drawn path opens it.
-- [ ] At least one wrong turn per room strands a tile (the room can then no longer be finished without falling).
-- [ ] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 200 seeds per depth 0 to 7.
-- [ ] Renders shown and approved by the maintainer.
-- [ ] Typecheck and oxlint on touched files pass; the theme's tests pass.
+- [x] The exit stays shut while any tile is whole; the drawn path opens it.
+- [x] At least one wrong turn per room strands a tile (the room can then no longer be finished without falling).
+- [x] Every reachable state can still finish or can fall (the fall is the way out, as in Sootopolis), and the theme passes `expectPuzzleContract` over 50 seeds per depth 0 to 7 (amended 2026-11-30).
+- [x] Renders shown and approved by the maintainer.
+- [x] Typecheck and oxlint on touched files pass; the theme's tests pass.

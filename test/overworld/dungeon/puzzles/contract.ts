@@ -21,15 +21,15 @@ const SEEDS = 200;
 const DEPTHS = 8;
 
 /**
- * The checks every puzzle theme passes: at each depth 0 to 7, for 200 seeds, a room builds the
- * same way twice, keeps its rock paired, solves inside its band, and the solution replayed
+ * The checks every puzzle theme passes: at each depth 0 to 7, for `seeds` seeds (200 by default),
+ * a room builds the same way twice, keeps its rock paired, solves inside its band, and the solution replayed
  * through `step` reaches the exit. A move into rock leaves the walker where it stood. The
  * room's size is drawn from the theme's own range, `PUZZLE_ROOM` when it has none.
  */
-export default function expectPuzzleContract(spec: PuzzleRoomSpec): void {
+export default function expectPuzzleContract(spec: PuzzleRoomSpec, seeds = SEEDS): void {
   const [minW, maxW, minH, maxH] = getPuzzleSize(spec);
   for (let depth = 0; depth < DEPTHS; depth++) {
-    for (let seed = 0; seed < SEEDS; seed++) {
+    for (let seed = 0; seed < seeds; seed++) {
       const shape = new AleaRNG(`contract:shape:${depth}:${seed}`);
       const w = minW + Math.floor(shape.random() * (maxW - minW + 1));
       const h = minH + Math.floor(shape.random() * (maxH - minH + 1));

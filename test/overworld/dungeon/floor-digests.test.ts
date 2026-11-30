@@ -35,7 +35,7 @@ const KINDS = [HIDEOUT, LAIR, ELITE_FOUR, TRAIL, SUMMIT];
 const DIGESTS: Record<string, string> = {
   null: '6d43e5548144a42c',
   '0': 'd80676d181a076b1',
-  '1': '8b585d941376caa1',
+  '1': '875003e05928dd60',
   '2': '058469b7599d5c34',
   '3': '718b1e40f93eb790',
   '4': 'd7ed937c2e62b4ee',

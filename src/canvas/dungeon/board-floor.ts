@@ -23,13 +23,14 @@ import {
 import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
 import { findBarrierMark, findButtonMark } from './painters/barriers';
 import { findArrowMark, findSpinnerMark, findStopMark } from './painters/conveyors';
+import { findCurrentMark, findSandbarMark } from './painters/currents';
 import { findCrackedMark } from './painters/cracked';
 import { type DoorLook, findDoorMark, findKeyMark } from './painters/doors';
 import { findPadMark } from './painters/pads';
 import { findIceMark } from './painters/ice';
 import { readBarrierState } from '../../overworld/dungeon/puzzles/barriers';
 import {
-  readArrowDirection,
+  readLaneDirection,
   readSpinnerFacing,
   readSpinnerTurns,
 } from '../../overworld/dungeon/puzzles/conveyors';
@@ -352,6 +353,15 @@ function findPuzzleMark(
   if (isTile(floor.tiles, cell, FloorTile.Stop)) {
     return findStopMark();
   }
+  if (isTile(floor.tiles, cell, FloorTile.Sandbar)) {
+    return findSandbarMark();
+  }
+  if (isTile(floor.tiles, cell, FloorTile.Current)) {
+    const room = findPuzzleAt(floor, cell);
+    const way = room < 0 ? null : readLaneDirection(floor.puzzles[room].built, cell);
+
+    return way == null ? null : findCurrentMark(way);
+  }
   if (isTile(floor.tiles, cell, FloorTile.Spinner)) {
     const room = findPuzzleAt(floor, cell);
     const way =
@@ -373,7 +383,7 @@ function findPuzzleMark(
     return null;
   }
   if (isArrow) {
-    const way = readArrowDirection(floor.puzzles[index].built, cell);
+    const way = readLaneDirection(floor.puzzles[index].built, cell);
 
     return way == null ? null : findArrowMark(way);
   }

@@ -227,13 +227,14 @@ function readHandGrid(rows: string[]): ReturnType<typeof createIceGrid> {
 }
 
 describe('the ice puzzle theme', () => {
-  it('is registered by the glob, and the lairs list it with the cracked, dark and clue themes', () => {
+  it('is registered by the glob, and the lairs list it with the cracked, dark, clue and current themes', () => {
     expect(getPuzzle(PuzzleTheme.Ice).theme).toBe(PuzzleTheme.Ice);
     expect(LAIR_THEMES).toEqual([
       PuzzleTheme.Ice,
       PuzzleTheme.Cracked,
       PuzzleTheme.Dark,
       PuzzleTheme.Clues,
+      PuzzleTheme.Currents,
     ]);
     for (const theme of LAIR_THEMES) {
       expect(getPuzzleThemes()).toContain(theme);

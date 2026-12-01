@@ -35,6 +35,8 @@ export const enum FloorTile {
   Stop = 21,
   Stone = 22,
   Hole = 23,
+  Current = 24,
+  Sandbar = 25,
 } // append-only; drawing and treading are registered per tile by the puzzle-room nodes
 
 /** 0 north, 1 east, 2 south, 3 west. */
@@ -103,11 +105,11 @@ export const VICTORY_ROAD_THEMES: readonly PuzzleTheme[] = [2, 9, 1];
 export const VICTORY_ROAD_FIRST: readonly PuzzleTheme[] = [2, 10];
 
 /**
- * A legendary lair's puzzle themes, Ice, Cracked, Dark and Clues, which each
+ * A legendary lair's puzzle themes, Ice, Cracked, Dark, Clues and Currents, which each
  * lair floor draws from. Written as the enum's numbers for the reason
  * `VICTORY_ROAD_THEMES` is. A test pins each to its name
  */
-export const LAIR_THEMES: readonly PuzzleTheme[] = [1, 7, 8, 11];
+export const LAIR_THEMES: readonly PuzzleTheme[] = [1, 7, 8, 11, 12];
 
 /**
  * A hideout's puzzle themes, Pads, Conveyors and Barriers, which each

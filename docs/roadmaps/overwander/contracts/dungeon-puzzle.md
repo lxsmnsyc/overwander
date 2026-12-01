@@ -1,6 +1,6 @@
 ---
 name: dungeon-puzzle
-version: 10
+version: 11
 status: frozen
 defined_by: dungeon-floors
 ---
@@ -17,7 +17,7 @@ The seam between the floor generator and each puzzle theme. dungeon-floors defin
 // src/overworld/dungeon/puzzles/index.ts
 export const enum PuzzleTheme {
   Plain = 0, Ice = 1, Boulders = 2, Gates = 3, Pads = 4, Conveyors = 5,
-  Barriers = 6, Cracked = 7, Dark = 8, Ledges = 9, Stones = 10, Clues = 11,
+  Barriers = 6, Cracked = 7, Dark = 8, Ledges = 9, Stones = 10, Clues = 11, Currents = 12,
 } // append-only
 
 export interface PuzzleState { player: number; extra: unknown } // cell index and theme-owned state, serialisable
@@ -161,3 +161,4 @@ It also exports `expectWingContract(spec, seeds = 40)` for floor-level themes: a
 - v8 (2026-11-30): `Stop = 21` appended to `FloorTile`; theme 5 (conveyors) is a field of arrows with stop tiles, size [15, 20, 15, 20]: a step onto an arrow rides until rock, the rim, a stop or a doorway, and only stops and doorways are footing. `isLaneRidden` is removed; `CONVEYORS_REGRET` is 3; new exports are listed in the puzzle-conveyor-chain outcome. Additive for every other theme. Built by puzzle-conveyor-chain.
 - v9 (2026-12-01): `Stones = 10` appended to `PuzzleTheme`; `Stone = 22` and `Hole = 23` appended to `FloorTile`. Theme 10 is sliding stones: size [15, 18, 15, 18], `built.extra` is `{ holes }`, the walker's `extra` is `{ stones, filled }`; a push slides a stone to rock, the rim, a doorway or another stone, or into an open hole, which it fills. `getRoadTheme(floor, seedKey?)` draws Boulders or Stones for Victory Road's first floor. Additive for every other theme. Built by puzzle-sliding-stones.
 - v10 (2026-12-01): `Clues = 11` appended to `PuzzleTheme`; `PuzzleWingSpec.deadEnds?(depth)` lets a wing theme name how many dead ends its floor draws. Theme 11 is the clue chain: size [10, 12, 9, 10], clue rooms with four pad exits, rocks as a clock face naming the right exit, a dead end behind each opposite exit, `built.extra` is `{ rooms, links }`. `Stone` tiles also stand in a clue wing as rocks that never move. Lairs list it in `LAIR_THEMES`, so every existing lair seed draws its floor themes again. Additive for every other theme. Built by puzzle-clue-chain.
+- v11 (2026-12-01): `Currents = 12` appended to `PuzzleTheme`; `Current = 24` and `Sandbar = 25` appended to `FloorTile`. Theme 12 is water currents, the conveyor puzzle drawn as water: size [17, 20, 17, 20], a field of `Current` cells whose ways are on `built.extra.currents` (cell, then direction), with `Sandbar` footing and `Wall` rock; a step onto a current rides cell by cell until rock, the rim, a sandbar or a doorway. It runs on the conveyors code in a `ConveyorStyle`, with rides of 2 to 4 legs and no spinners. Lairs list it in `LAIR_THEMES`, so every existing lair seed draws its floor themes again. Additive for every other theme. Built by puzzle-currents.

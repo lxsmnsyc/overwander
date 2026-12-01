@@ -23,9 +23,9 @@ import {
   findConveyorRegret,
   hasSpinners,
   mendConveyorTraps,
-  readArrowDirection,
   readConveyorGrid,
   readConveyorRoom,
+  readLaneDirection,
   readSpinnerFacing,
   readSpinnerTurns,
 } from '../../../../src/overworld/dungeon/puzzles/conveyors';
@@ -248,8 +248,8 @@ describe('the conveyors puzzle theme', () => {
 
     // One step onto the arrow, then over two floor cells; the rock at (4, 1) ends the ride
     expect(ride.state.player).toBe(at(built, 3, 1));
-    expect(readArrowDirection(built, at(built, 1, 1))).toBe(1);
-    expect(readArrowDirection(built, at(built, 2, 1))).toBeNull();
+    expect(readLaneDirection(built, at(built, 1, 1))).toBe(1);
+    expect(readLaneDirection(built, at(built, 2, 1))).toBeNull();
 
     // A step onto plain floor is one cell, and a step into rock does not move
     expect(spec.step(built, built.start, 2).state.player).toBe(at(built, 0, 2));

@@ -254,6 +254,7 @@ describe('the lair plan', () => {
       PuzzleTheme.Cracked,
       PuzzleTheme.Dark,
       PuzzleTheme.Clues,
+      PuzzleTheme.Currents,
     ]);
   });
 

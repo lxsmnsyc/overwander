@@ -17,7 +17,7 @@ import {
   readBoulderState,
 } from '../../../../src/overworld/dungeon/puzzles/boulders';
 import {
-  readArrowDirection,
+  readLaneDirection,
   readRidePath,
   readSpinnerFacing,
   readSpinnerTurns,
@@ -73,6 +73,7 @@ const NAMES: Partial<Record<number, string>> = {
   [PuzzleTheme.Ledges]: 'ledges',
   [PuzzleTheme.Stones]: 'stones',
   [PuzzleTheme.Clues]: 'clues',
+  [PuzzleTheme.Currents]: 'currents',
   100: 'test-sized',
   101: 'test-wing',
 };
@@ -101,6 +102,8 @@ const COLOURS: Partial<Record<FloorTile, string>> = {
   [FloorTile.Stop]: '#d98c78',
   [FloorTile.Stone]: '#e9dcc0',
   [FloorTile.Hole]: '#111014',
+  [FloorTile.Current]: '#2e76b4',
+  [FloorTile.Sandbar]: '#eedaa4',
 };
 
 /** Each way's step across and down: north, east, south, west */
@@ -280,7 +283,7 @@ function drawSample(
     if (spin) {
       facing = tryRead(() => readSpinnerFacing(built, cell, 0));
     } else if (isTile(tiles, cell, FloorTile.Arrow)) {
-      facing = tryRead(() => readArrowDirection(built, cell));
+      facing = tryRead(() => readLaneDirection(built, cell));
     }
     if (facing === null) {
       continue;
@@ -430,7 +433,7 @@ function drawSample(
   }
 
   // A conveyor room's route follows each ride cell by cell, bends and all, and numbers each landing
-  if (built.theme === PuzzleTheme.Conveyors) {
+  if (built.theme === PuzzleTheme.Conveyors || built.theme === PuzzleTheme.Currents) {
     const ridden = spec.solve(built);
     let state = built.start;
 
@@ -490,10 +493,35 @@ function drawSample(
     );
   }
 
+  // A current room: each current cell shows a chevron pointing the way it flows; the shortest
+  // way is drawn by the ride branch above
+  if (built.theme === PuzzleTheme.Currents) {
+    for (let cell = 0; cell < tiles.length; cell++) {
+      const way = isTile(tiles, cell, FloorTile.Current)
+        ? tryRead(() => readLaneDirection(built, cell))
+        : null;
+
+      if (way == null) {
+        continue;
+      }
+
+      const [cx, cy] = getCentre(cell);
+
+      parts.push(
+        `<path d="M${cx - half * 0.5},${cy + half * 0.3} L${cx},${cy - half * 0.35} L${cx + half * 0.5},${cy + half * 0.3}" fill="none" stroke="#d6f0fc" stroke-width="${size * 0.1}" stroke-linecap="round" stroke-linejoin="round" transform="rotate(${way * 90} ${cx} ${cy})"/>`,
+      );
+    }
+  }
+
   // The route: a line through each step's cell. A move that lands off its own row and column, or
   // on a pad, is a jump or a ride and is drawn dashed; a slide along a line stays solid
   const moves = spec.solve(built);
-  if (moves && built.theme !== PuzzleTheme.Conveyors && built.theme !== PuzzleTheme.Stones) {
+  if (
+    moves &&
+    built.theme !== PuzzleTheme.Conveyors &&
+    built.theme !== PuzzleTheme.Stones &&
+    built.theme !== PuzzleTheme.Currents
+  ) {
     const states = replayRoute(spec, built, moves);
     for (let at = 1; at < states.length; at++) {
       const from = states[at - 1].player;
@@ -594,6 +622,18 @@ describe.skipIf(OUT === '')('puzzle renders', () => {
       await sharp(Buffer.from(svg), { density: 144 })
         .png()
         .toFile(join(OUT, `${name}.png`));
+
+      // A current room also gets its depth 3 room drawn large, and the sheet as an overview
+      if (theme === PuzzleTheme.Currents) {
+        const spec = getPuzzle(theme);
+        const { built, height } = buildSample(spec, 3);
+        const big = drawSample(spec, built, height, 'depth 3', 44, null);
+
+        await sharp(Buffer.from(composeSheet('currents, depth 3', [big])), { density: 96 })
+          .png()
+          .toFile(join(OUT, 'depth3.png'));
+        await sharp(Buffer.from(svg), { density: 96 }).png().toFile(join(OUT, 'overview.png'));
+      }
 
       // A clue wing also gets one floor at depth 3, drawn large enough to read each label
       if (theme === PuzzleTheme.Clues) {

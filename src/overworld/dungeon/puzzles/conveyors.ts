@@ -85,6 +85,65 @@ const LEG_MAX = 10;
 
 const DIRECTIONS: readonly Direction[] = [0, 1, 2, 3];
 
+/**
+ * What a theme of this carry is made of. Conveyors and currents are the
+ * same puzzle in two skins: the grid, the ride, the searches and the
+ * drawing are shared, and a style says which tiles and which `extra` key
+ * hold the lanes, how many legs a ride bends through and how many stops
+ * the field holds
+ */
+export interface ConveyorStyle {
+  theme: PuzzleTheme;
+  /** The tile of a lane cell, whose way is kept on `extra[key]` */
+  lane: FloorTile;
+  stop: FloorTile;
+  key: string;
+  /** How many legs the next ride bends through */
+  rollLegs: (rng: AleaRNG, depth: number) => number;
+  /** The longest leg of a ride, in cells past its first lane cell */
+  legMax: number;
+  /** The share of the loose cells that start as a stop tile */
+  stopShare: number;
+  /** Whether rooms may hold spinners */
+  spins: boolean;
+  /** The most a random walk of twice the list's moves may reach the exit, as a share of walks; 1 asks nothing */
+  wanderMax: number;
+}
+
+export const CONVEYORS_STYLE: ConveyorStyle = {
+  get theme() {
+    return PuzzleTheme.Conveyors;
+  },
+  lane: FloorTile.Arrow,
+  stop: FloorTile.Stop,
+  key: 'arrows',
+  rollLegs: (rng, depth) => (depth >= 2 ? 2 : 1) + rollBelow(rng, 2),
+  legMax: LEG_MAX,
+  stopShare: STOP_SHARE,
+  spins: true,
+  wanderMax: 1,
+};
+
+/** Currents: streams of water that wind through 2 to 4 legs, with sandbars between them */
+export const CURRENTS_STYLE: ConveyorStyle = {
+  get theme() {
+    return PuzzleTheme.Currents;
+  },
+  lane: FloorTile.Current,
+  stop: FloorTile.Sandbar,
+  key: 'currents',
+  rollLegs: (rng) => 2 + rollBelow(rng, 3),
+  legMax: 12,
+  stopShare: 0.06,
+  spins: false,
+  wanderMax: 0.2,
+};
+
+/** The style a theme of this carry is drawn in */
+export function getConveyorStyle(theme: PuzzleTheme): ConveyorStyle {
+  return theme === PuzzleTheme.Currents ? CURRENTS_STYLE : CONVEYORS_STYLE;
+}
+
 /** What a cell of a conveyor grid is */
 export const ROCK = 0;
 export const OPEN = 1;
@@ -95,7 +154,7 @@ export const SPIN = 4;
 export default function createConveyorsPuzzle(): PuzzleRoomSpec {
   return {
     theme: PuzzleTheme.Conveyors,
-    build: buildConveyorRoom,
+    build: (rng, room, depth, tiles, width) => buildConveyorRoom(rng, room, depth, tiles, width),
     solve: solveConveyorRoom,
     band: getConveyorBand,
     step: stepConveyorRoom,
@@ -110,18 +169,8 @@ export function getConveyorRides(depth: number, extra: number): number {
 }
 
 /** The shortest solution a room may have at a depth, in moves: the rides, up to two fewer for a room that was hard to draw */
-function getConveyorBand(depth: number): [number, number] {
+export function getConveyorBand(depth: number): [number, number] {
   return [Math.max(3, getConveyorRides(depth, 0) - 2), getConveyorRides(depth, 1)];
-}
-
-/**
- * The arrows and spinners of a built room, on its `extra`: each arrow's
- * floor cell, then its direction; each spinner's floor cell, then the
- * direction it points before it is stepped on
- */
-export interface ConveyorLanes {
-  arrows: number[];
-  spinners?: number[];
 }
 
 /** A room read once into room-index arrays */
@@ -188,14 +237,17 @@ export function readConveyorGrid(built: BuiltRoom): ConveyorGrid {
     getRoomIndex(room, width, room.exit),
   );
 
-  // Arrows and spinners carry their way on the room's extra
+  // Lanes and spinners carry their way on the room's extra
+  const style = getConveyorStyle(built.theme);
   const ways = new Map<number, number>();
   const facings = new Map<number, number>();
   const order: number[] = [];
 
-  if (hasKeys(built.extra, ['arrows']) && Array.isArray(built.extra.arrows)) {
-    for (let at = 0; at + 1 < built.extra.arrows.length; at += 2) {
-      ways.set(Number(built.extra.arrows[at]), Number(built.extra.arrows[at + 1]));
+  const lanes = hasKeys(built.extra, [style.key]) ? built.extra[style.key] : null;
+
+  if (Array.isArray(lanes)) {
+    for (let at = 0; at + 1 < lanes.length; at += 2) {
+      ways.set(Number(lanes[at]), Number(lanes[at + 1]));
     }
   }
   if (hasKeys(built.extra, ['spinners']) && Array.isArray(built.extra.spinners)) {
@@ -209,9 +261,9 @@ export function readConveyorGrid(built: BuiltRoom): ConveyorGrid {
 
     if (isTile(tiles, cell, FloorTile.Wall)) {
       grid.kind[index] = ROCK;
-    } else if (isTile(tiles, cell, FloorTile.Stop)) {
+    } else if (isTile(tiles, cell, style.stop)) {
       grid.kind[index] = STOP;
-    } else if (isTile(tiles, cell, FloorTile.Arrow)) {
+    } else if (isTile(tiles, cell, style.lane)) {
       grid.kind[index] = ARROW;
       grid.way[index] = turnDirection(ways.get(cell) ?? 0, 0);
     }
@@ -224,7 +276,7 @@ export function readConveyorGrid(built: BuiltRoom): ConveyorGrid {
 }
 
 /** The way the arrow on a floor cell points, or null for a cell that is not an arrow */
-export function readArrowDirection(built: BuiltRoom, cell: number): Direction | null {
+export function readLaneDirection(built: BuiltRoom, cell: number): Direction | null {
   const grid = readConveyorGrid(built);
   const index = getRoomIndex(built.room, built.width, cell);
 
@@ -366,7 +418,11 @@ export function readRidePath(
   return cells;
 }
 
-function stepConveyorRoom(built: BuiltRoom, state: PuzzleState, direction: Direction): PuzzleStep {
+export function stepConveyorRoom(
+  built: BuiltRoom,
+  state: PuzzleState,
+  direction: Direction,
+): PuzzleStep {
   const { room, width } = built;
   const grid = readConveyorGrid(built);
   const before = readSpinnerTurns(state);
@@ -427,7 +483,7 @@ function readStart(built: BuiltRoom): number {
   );
 }
 
-function solveConveyorRoom(built: BuiltRoom): Direction[] | null {
+export function solveConveyorRoom(built: BuiltRoom): Direction[] | null {
   const grid = readConveyorGrid(built);
   const found = searchGrid({
     start: readStart(built),
@@ -625,6 +681,51 @@ export function readConveyorRoom(built: BuiltRoom): ConveyorReading {
   return { ...forward, traps: forward.traps + back.traps, loops: forward.loops + back.loops };
 }
 
+/**
+ * The share of random walks of `steps` moves that reach the exit from the
+ * entry: each move is picked at random among those that go somewhere, and
+ * a walk ends on the exit. Worked out exactly, by spreading the walks
+ * over the states move by move
+ */
+export function readWanderRate(grid: ConveyorGrid, steps: number): number {
+  const { codes } = grid;
+  let mass = new Map<number, number>([[grid.entry * codes, 1]]);
+  let won = 0;
+
+  for (let step = 0; step < steps; step++) {
+    const spread = new Map<number, number>();
+
+    for (const [state, share] of mass) {
+      const cell = Math.floor(state / codes);
+      const goes: number[] = [];
+
+      for (const direction of DIRECTIONS) {
+        const ride = rideGrid(grid, cell, direction, state - cell * codes);
+        const to = ride.end * codes + ride.turns;
+
+        if (to !== state) {
+          goes.push(to);
+        }
+      }
+      if (goes.length === 0) {
+        spread.set(state, (spread.get(state) ?? 0) + share);
+        continue;
+      }
+      for (const to of goes) {
+        const part = share / goes.length;
+
+        if (Math.floor(to / codes) === grid.exit) {
+          won += part;
+        } else {
+          spread.set(to, (spread.get(to) ?? 0) + part);
+        }
+      }
+    }
+    mass = spread;
+  }
+  return won;
+}
+
 /** A room under construction: its cells, the cells the route has used, and the moves of the list */
 interface Draft {
   grid: ConveyorGrid;
@@ -636,6 +737,7 @@ interface Draft {
   at: number;
   /** The arrows the route starts or bends at, which a spinner may stand in for */
   bends: number[];
+  style: ConveyorStyle;
 }
 
 function copyDraft(draft: Draft): Draft {
@@ -746,7 +848,7 @@ function drawChain(
       return false;
     }
 
-    const length = run < 3 ? run : 3 + rollBelow(rng, Math.min(run, LEG_MAX) - 2);
+    const length = run < 3 ? run : 3 + rollBelow(rng, Math.min(run, draft.style.legMax) - 2);
     let end = from;
 
     for (let cell = 0; cell < length; cell++) {
@@ -786,7 +888,7 @@ function drawChain(
 function drawRide(rng: AleaRNG, draft: Draft, depth: number): Draft | null {
   const throws = [...DIRECTIONS];
   const ways = [...DIRECTIONS];
-  const legs = (depth >= 2 ? 2 : 1) + rollBelow(rng, 2);
+  const legs = draft.style.rollLegs(rng, depth);
 
   shuffle(rng, throws);
   shuffle(rng, ways);
@@ -1192,7 +1294,7 @@ function fillField(rng: AleaRNG, draft: Draft, loose: number[]): void {
         ways.push(direction);
       }
     }
-    if (rng.random() < STOP_SHARE || ways.length === 0) {
+    if (rng.random() < draft.style.stopShare || ways.length === 0) {
       grid.kind[index] = STOP;
     } else {
       grid.kind[index] = ARROW;
@@ -1240,6 +1342,7 @@ export function drawConveyorLayout(
   exit: number,
   depth: number,
   eased = 0,
+  style: ConveyorStyle = CONVEYORS_STYLE,
 ): ConveyorLayout | null {
   const rides = Math.max(3, getConveyorRides(depth, rollBelow(rng, 2)) - eased);
   let draft: Draft | null = {
@@ -1249,6 +1352,7 @@ export function drawConveyorLayout(
     moves: [],
     at: entry,
     bends: [],
+    style,
   };
 
   draft.used[entry] = 1;
@@ -1286,7 +1390,7 @@ export function drawConveyorLayout(
   const length = draft.moves.length;
 
   // Spinners stand in for some of the route's arrows, set to point the right way on the first landing
-  const spinners = depth > 0 && rollBelow(rng, 2) === 0 ? 1 + rollBelow(rng, 2) : 0;
+  const spinners = style.spins && depth > 0 && rollBelow(rng, 2) === 0 ? 1 + rollBelow(rng, 2) : 0;
 
   shuffle(rng, draft.bends);
   for (const index of draft.bends.slice(0, spinners)) {
@@ -1327,6 +1431,11 @@ export function drawConveyorLayout(
   if (mends < 0 || hasLoops(grid) || !isIslandsSmall(grid) || readRegret(grid) < CONVEYORS_REGRET) {
     return null;
   }
+
+  // A room a wanderer finds the exit of by chance is drawn again
+  if (style.wanderMax < 1 && readWanderRate(grid, length * 2) > style.wanderMax) {
+    return null;
+  }
   return { grid, list: draft.moves, rides, closed, mends, spinners };
 }
 
@@ -1338,6 +1447,7 @@ export function drawConveyorRoom(
   entry: number,
   exit: number,
   depth: number,
+  style: ConveyorStyle = CONVEYORS_STYLE,
 ): { layout: ConveyorLayout | null; tries: number } {
   for (let tries = 1; tries <= LIST_TRIES; tries++) {
     const layout = drawConveyorLayout(
@@ -1348,6 +1458,7 @@ export function drawConveyorRoom(
       exit,
       depth,
       Math.min(2, Math.floor((tries * 3) / LIST_TRIES)),
+      style,
     );
 
     if (layout != null) {
@@ -1357,21 +1468,22 @@ export function drawConveyorRoom(
   return { layout: null, tries: LIST_TRIES };
 }
 
-function buildConveyorRoom(
+export function buildConveyorRoom(
   rng: AleaRNG,
   room: PuzzleRoom,
   depth: number,
   tiles: Uint8Array,
   width: number,
+  style: ConveyorStyle = CONVEYORS_STYLE,
 ): BuiltRoom {
   const entry = getRoomIndex(room, width, room.entry);
   const exit = getRoomIndex(room, width, room.exit);
-  const { layout } = drawConveyorRoom(rng, room.w, room.h, entry, exit, depth);
+  const { layout } = drawConveyorRoom(rng, room.w, room.h, entry, exit, depth, style);
 
   // The fallback: a room no draw could keep is left as bare floor. It never traps and solves by
   // walking, which is outside the depth's band, so the tests pin that it is never used
   const grid = layout?.grid ?? createConveyorGrid(room.w, room.h, entry, exit);
-  const arrows: number[] = [];
+  const lanes: number[] = [];
   const spinners: number[] = [];
 
   clearRoom(room, tiles, width);
@@ -1381,10 +1493,10 @@ function buildConveyorRoom(
     if (grid.kind[index] === ROCK) {
       tiles[cell] = FloorTile.Wall;
     } else if (grid.kind[index] === STOP) {
-      tiles[cell] = FloorTile.Stop;
+      tiles[cell] = style.stop;
     } else if (grid.kind[index] === ARROW) {
-      tiles[cell] = FloorTile.Arrow;
-      arrows.push(cell, grid.way[index]);
+      tiles[cell] = style.lane;
+      lanes.push(cell, grid.way[index]);
     }
   }
   for (const index of grid.spinners) {
@@ -1392,12 +1504,12 @@ function buildConveyorRoom(
     spinners.push(getRoomCell(room, width, index), grid.way[index]);
   }
   return {
-    theme: PuzzleTheme.Conveyors,
+    theme: style.theme,
     room,
     tiles,
     width,
     start: { player: room.entry, extra: spinners.length === 0 ? null : { turns: 0 } },
     doors: [],
-    extra: (spinners.length === 0 ? { arrows } : { arrows, spinners }) satisfies ConveyorLanes,
+    extra: spinners.length === 0 ? { [style.key]: lanes } : { [style.key]: lanes, spinners },
   };
 }

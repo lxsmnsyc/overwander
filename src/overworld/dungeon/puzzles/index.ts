@@ -21,6 +21,7 @@ export const enum PuzzleTheme {
   Ledges = 9,
   Stones = 10,
   Clues = 11,
+  Currents = 12,
 } // append-only
 
 /** Where the walker stands and the theme's own state, serialisable. */

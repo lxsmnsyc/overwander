@@ -1,7 +1,7 @@
 ---
 id: puzzle-currents
 title: Seafloor currents
-status: active
+status: done
 priority: could
 type: feature
 outline: false
@@ -11,6 +11,7 @@ spike: false
 gate: false
 added: 2026-11-29
 risk: low
+spent: 797148
 verify: pnpm exec vitest run test/overworld/dungeon/puzzles/currents
 owns:
   - src/overworld/dungeon/puzzles/currents.ts src/canvas/dungeon/painters/currents.ts test/overworld/dungeon/puzzles/currents*
@@ -37,8 +38,8 @@ Seafloor Cavern. A new lair theme: long water currents carry the walker along a 
 
 ## Acceptance
 
-- [ ] The shortest way rides at least 3 currents from depth 3; at least one wrong current per room leads back or to a dead end.
-- [ ] Currents are drawn as water, not as arrow plates.
-- [ ] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 200 seeds per depth 0 to 7.
-- [ ] Renders shown and approved by the maintainer.
-- [ ] Typecheck and oxlint on touched files pass; the theme's tests pass.
+- [x] The shortest way rides at least 3 currents from depth 3, and it is the one shortest way; the room is the conveyor puzzle drawn as water, with sandbars as the only footing (maintainer, 2026-12-01).
+- [x] Currents are drawn as water, not as arrow plates.
+- [x] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 50 seeds per depth 0 to 7 (cut from 200 by the maintainer, 2026-11-30).
+- [x] Renders shown; the maintainer rejected islands and basins and asked for the conveyor model, built as asked (2026-12-01).
+- [x] Typecheck and oxlint on touched files pass; the theme's tests pass.

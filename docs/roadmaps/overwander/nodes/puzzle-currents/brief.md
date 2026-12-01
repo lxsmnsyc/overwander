@@ -1,7 +1,7 @@
 ---
 id: puzzle-currents
 title: Seafloor currents
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

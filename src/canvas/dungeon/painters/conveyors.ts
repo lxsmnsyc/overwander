@@ -9,13 +9,15 @@ import { type Rgba, makeMark } from './ice';
  * `findArrowMark` for each arrow cell): a dark steel plate with a lit
  * rim and an amber arrow on it, drawn in code and turned to its way. A
  * spinner is a violet disc with a pale arrow, one mark for each way it
- * points, so it repaints when the walker turns it.
+ * points, so it repaints when the walker turns it. A stop is a rust
+ * plate with a pale square set in it, which no arrow's colours share.
  */
 
 export default function createConveyorPainters(): TilePainterSpec[] {
   return [
     { tile: FloorTile.Arrow, paint: () => undefined },
     { tile: FloorTile.Spinner, paint: () => undefined },
+    { tile: FloorTile.Stop, paint: () => undefined },
   ];
 }
 
@@ -99,4 +101,26 @@ export function readSpinnerPixel(direction: Direction, x: number, y: number): Rg
     return [244, 240, 255, 255];
   }
   return [78, 56, 128, 255];
+}
+
+let STOP_MARK: CellMark | null = null;
+
+/** The mark a stop cell is laid with, made once */
+export function findStopMark(): CellMark {
+  STOP_MARK ??= makeMark('stop', readStopPixel);
+  return STOP_MARK;
+}
+
+/** One pixel of a stop mark: a rust plate with a lit rim and a pale square at its centre */
+export function readStopPixel(x: number, y: number): Rgba {
+  if (x === 0 || y === 0 || x === 15 || y === 15) {
+    return [96, 48, 40, 255];
+  }
+  if (x >= 5 && x <= 10 && y >= 5 && y <= 10) {
+    return [246, 232, 214, 255];
+  }
+  if (x === 1 || y === 1) {
+    return [210, 118, 96, 255];
+  }
+  return [172, 82, 64, 255];
 }

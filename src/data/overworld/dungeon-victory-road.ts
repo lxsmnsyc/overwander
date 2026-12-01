@@ -1,7 +1,8 @@
+import AleaRNG from '../../core/alea';
 import type { FoeSpec } from '../../overworld/dungeon/floor';
 import type { PuzzleTheme } from '../../overworld/dungeon/puzzles/index';
 import { ACE_LABEL, LANDING_FLOOR } from './dungeon-elite-four';
-import { VICTORY_ROAD_THEMES } from './dungeon-floors';
+import { VICTORY_ROAD_FIRST, VICTORY_ROAD_THEMES } from './dungeon-floors';
 
 /**
  * Victory Road: the League tower's floors 1 to 3 (indices 0 to 2),
@@ -19,9 +20,21 @@ export function isRoadFloor(floor: number): boolean {
   return floor >= 0 && floor < LANDING_FLOOR;
 }
 
-/** The puzzle theme of a road floor, or null for a floor off the road */
-export function getRoadTheme(floor: number): PuzzleTheme | null {
-  return isRoadFloor(floor) ? (VICTORY_ROAD_THEMES[floor] ?? null) : null;
+/**
+ * The puzzle theme of a road floor, or null for a floor off the road.
+ * The first floor draws Boulders or Stones by the run's seed key, and
+ * without one takes Boulders
+ */
+export function getRoadTheme(floor: number, seedKey: string | null = null): PuzzleTheme | null {
+  if (!isRoadFloor(floor)) {
+    return null;
+  }
+  if (floor === 0 && seedKey != null) {
+    const rng = new AleaRNG(`${seedKey}:road-first`);
+
+    return VICTORY_ROAD_FIRST[Math.floor(rng.random() * VICTORY_ROAD_FIRST.length)];
+  }
+  return VICTORY_ROAD_THEMES[floor] ?? null;
 }
 
 /** What stands on every road floor: an ace on the stairs and two in the rooms */

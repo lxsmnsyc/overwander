@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HIDEOUT_THEMES } from '../../../../src/data/overworld/dungeon-floors';
 import { FloorTile, generateFloor, isTile } from '../../../../src/overworld/dungeon/floor';
-import { SEARCH_CAP } from '../../../../src/overworld/dungeon/grid-search';
 import { createFloorWalk, stepFloor } from '../../../../src/game/dungeon/rules';
 import { DungeonKind } from '../../../../src/model/dungeon-record';
 import {
@@ -9,12 +8,12 @@ import {
   PuzzleTheme,
   getPuzzle,
   getPuzzleThemes,
+  isWing,
 } from '../../../../src/overworld/dungeon/puzzles/index';
-import { PADS_REGRET } from '../../../../src/overworld/dungeon/puzzles/pads';
+import { readPadLinks } from '../../../../src/overworld/dungeon/puzzles/pads';
 import { readPadPixel } from '../../../../src/canvas/dungeon/painters/pads';
 import { cellAt, puzzleFixture } from '../../../game/dungeon/floors';
-import expectPuzzleContract from './contract';
-import { drawTestRoom, enterFromExit, walkRoom } from './pads-walk';
+import expectPuzzleContract, { expectWingContract } from './contract';
 
 const WIDTH = 8;
 
@@ -56,9 +55,13 @@ describe('the pads puzzle theme', () => {
     }
   });
 
-  it('keeps the puzzle contract, solving inside its band at every depth', () => {
+  it('keeps the puzzle contract for its room-level build', () => {
     expectPuzzleContract(getPuzzle(PuzzleTheme.Pads));
   }, 120_000);
+
+  it('keeps the wing contract: the floor is the wing, every kept cell is reached, no state is cut off', () => {
+    expectWingContract(getPuzzle(PuzzleTheme.Pads), 200);
+  }, 900_000);
 
   it('carries the walker to the far pad on a step onto one, and landing sets nothing off', () => {
     const spec = getPuzzle(PuzzleTheme.Pads);
@@ -94,42 +97,6 @@ describe('the pads puzzle theme', () => {
     }
     expect(state.player).toBe(built.room.exit);
   });
-
-  it('draws every room with a decision: a pad that costs steps, and no trap from either doorway', () => {
-    const spec = getPuzzle(PuzzleTheme.Pads);
-
-    for (let depth = 0; depth < 8; depth++) {
-      const [min, max] = spec.band(depth);
-
-      for (let seed = 0; seed < 200; seed++) {
-        const built = drawTestRoom(spec, depth, seed, 'pads');
-        const where = `depth ${depth} seed ${seed}`;
-        const walked = walkRoom(spec, built, built.start);
-        const back = walkRoom(spec, built, enterFromExit(built));
-
-        // (a) The shortest way is inside the band, and the room's states stay under the cap
-        expect(walked.length, where).toBeGreaterThanOrEqual(min);
-        expect(walked.length, where).toBeLessThanOrEqual(max);
-        expect(spec.solve(built)?.length, where).toBe(walked.length);
-        expect(walked.states, where).toBeLessThan(SEARCH_CAP);
-
-        // (b) A wrong pad costs steps
-        expect(walked.regret, where).toBeGreaterThanOrEqual(PADS_REGRET);
-
-        // (c) From either doorway, no pad leaves the walker where neither can be reached
-        expect(walked.trapped, where).toBe(0);
-        expect(back.trapped, where).toBe(0);
-
-        // The islands: the doorways cannot be walked between without a pad
-        let pads = 0;
-
-        for (let cell = 0; cell < built.tiles.length; cell++) {
-          pads += isTile(built.tiles, cell, FloorTile.Pad) ? 1 : 0;
-        }
-        expect(pads, where).toBeGreaterThanOrEqual(3);
-      }
-    }
-  }, 240_000);
 
   it('hands a landing to the walk: the walker faces on and a follower stands beside them', () => {
     const floor = puzzleFixture();
@@ -193,4 +160,101 @@ describe('the pads puzzle theme', () => {
     expect(readPadPixel(8, 8)[3]).toBeGreaterThan(200);
     expect(readPadPixel(0, 0)[3]).toBe(0);
   });
+
+  it('joins its rooms as a tree: one pad pair into the stairs room, dead ends off the way', () => {
+    for (let depth = 0; depth < 8; depth++) {
+      for (let seed = 0; seed < 200; seed++) {
+        const floor = generateFloor({
+          seedKey: `pads-tree:${seed}`,
+          floor: depth,
+          kind: 1,
+          theme: PuzzleTheme.Pads,
+          foes: [
+            { tier: 'room', label: 'one' },
+            { tier: 'horde', label: 'two' },
+            depth === 7 ? { tier: 'boss', label: 'boss' } : { tier: 'guard', label: 'guard' },
+          ],
+          branchEnds: seed % 3 === 0 ? 'trainers' : undefined,
+        });
+        const where = `depth ${depth} seed ${seed}`;
+        const { built } = floor.puzzles[0];
+        const wing = built.room;
+
+        expect(isWing(wing), where).toBe(true);
+        if (!isWing(wing)) {
+          continue;
+        }
+
+        // Which room each pad stands in, and the rooms each pair joins
+        const roomAt = new Map<number, number>();
+
+        for (const room of wing.rooms) {
+          for (let y = room.y; y < room.y + room.h; y++) {
+            for (let x = room.x; x < room.x + room.w; x++) {
+              roomAt.set(y * floor.width + x, room.id);
+            }
+          }
+        }
+
+        const table = readPadLinks(built);
+        const edges = new Set<string>();
+        const degree = new Map<number, number>();
+
+        for (const [pad, to] of table) {
+          const one = roomAt.get(pad) ?? -1;
+          const two = roomAt.get(to) ?? -1;
+
+          expect(one, where).not.toBe(two);
+          expect(table.get(to), where).toBe(pad);
+          if (one < two) {
+            edges.add(`${one}:${two}`);
+            degree.set(one, (degree.get(one) ?? 0) + 1);
+            degree.set(two, (degree.get(two) ?? 0) + 1);
+          }
+        }
+
+        // A tree: one fewer pair than rooms, and the stairs room has a single pad
+        expect(edges.size, where).toBe(wing.rooms.length - 1);
+        expect(degree.get(1), where).toBe(1);
+
+        // At least two dead ends off the way, each a stash or foe room or a room that leads back
+        let deadEnds = 0;
+
+        for (const room of wing.rooms) {
+          deadEnds += room.id > 1 && degree.get(room.id) === 1 ? 1 : 0;
+        }
+        expect(deadEnds, where).toBeGreaterThanOrEqual(2);
+
+        // The pads of a room stand apart and the way uses at least 3 pads from depth 3
+        const moves = getPuzzle(PuzzleTheme.Pads).solve(built) ?? [];
+        let state = built.start;
+        let used = 0;
+
+        for (const move of moves) {
+          const next = getPuzzle(PuzzleTheme.Pads).step(built, state, move).state;
+
+          used += table.has(stepCell(state.player, move, floor.width)) ? 1 : 0;
+          state = next;
+        }
+        expect(state.player, where).toBe(wing.exit);
+        expect(used, where).toBeGreaterThanOrEqual(depth >= 3 ? 3 : 1);
+        for (const pad of table.keys()) {
+          for (const other of table.keys()) {
+            const apart =
+              Math.abs((pad % floor.width) - (other % floor.width)) +
+              Math.abs(Math.floor(pad / floor.width) - Math.floor(other / floor.width));
+
+            if (pad !== other && roomAt.get(pad) === roomAt.get(other)) {
+              expect(apart, where).toBeGreaterThan(1);
+            }
+          }
+        }
+      }
+    }
+  }, 600_000);
 });
+
+/** The cell one move from a cell of the floor */
+function stepCell(cell: number, move: number, width: number): number {
+  return cell + [-width, 1, width, -1][move];
+}

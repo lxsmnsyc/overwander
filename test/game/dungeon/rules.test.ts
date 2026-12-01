@@ -9,9 +9,10 @@ import {
   stepFloor,
 } from '../../../src/game/dungeon/rules';
 import type { Direction } from '../../../src/data/overworld/dungeon-floors';
-import type { Floor } from '../../../src/overworld/dungeon/floor';
+import { type Floor, generateFloor } from '../../../src/overworld/dungeon/floor';
 import { registerPuzzle } from '../../../src/overworld/dungeon/puzzles/index';
 import { corridorFixture, ladderFixture } from '../../dungeon/fixture-floors';
+import { WING_THEME, createWingTestPuzzle } from '../../overworld/dungeon/puzzles/fixture-themes';
 import {
   cellAt,
   createCountingPuzzle,
@@ -330,5 +331,99 @@ describe('findFoesSeeing', () => {
     expect(guard.tier).toBe('guard');
     expect(guard.sight).toBeGreaterThan(0);
     expect(findFoesSeeing(floor, findNextCell(floor, guard.cell, guard.facing))).toHaveLength(1);
+  });
+});
+
+/** A walk's place and puzzle state as one key, for the search below */
+function nameWalk(at: FloorWalk): string {
+  return `${at.cell}|${JSON.stringify(at.puzzle?.state ?? null)}`;
+}
+
+/**
+ * The shortest run of steps through `stepFloor` from `walk` to a step that
+ * `goal` accepts, by a breadth-first search over the walker's cell and
+ * puzzle state
+ */
+function findSteps(
+  walk: FloorWalk,
+  openings: FloorOpenings,
+  goal: (step: ReturnType<typeof stepFloor>) => boolean,
+): Direction[] | null {
+  const seen = new Set([nameWalk(walk)]);
+  let frontier: [FloorWalk, Direction[]][] = [[walk, []]];
+
+  while (frontier.length > 0) {
+    const next: [FloorWalk, Direction[]][] = [];
+
+    for (const [at, ways] of frontier) {
+      for (const way of [0, 1, 2, 3] as Direction[]) {
+        const step = stepFloor(at, way, openings);
+
+        if (goal(step)) {
+          return [...ways, way];
+        }
+        if (step.moved && !seen.has(nameWalk(step.walk))) {
+          seen.add(nameWalk(step.walk));
+          next.push([step.walk, [...ways, way]]);
+        }
+      }
+    }
+    frontier = next;
+  }
+  return null;
+}
+
+describe('a floor-level theme', () => {
+  registerPuzzle(createWingTestPuzzle());
+
+  it('is walked from the entry to the stairs through its moves, meeting a foe', () => {
+    const floor = generateFloor({
+      seedKey: 'rules:wing',
+      floor: 2,
+      kind: 1,
+      theme: WING_THEME,
+      foes: [
+        { tier: 'room', label: 'one' },
+        { tier: 'horde', label: 'two' },
+        { tier: 'guard', label: 'guard' },
+      ],
+    });
+    const start = createFloorWalk(floor);
+
+    expect(start.puzzle?.index).toBe(0);
+    expect(start.behind).not.toBe(start.cell);
+
+    // Walk until a step runs into a fight room's foe: the step is held and the foe engages
+    const toFoe = findSteps(start, NOTHING_OPEN, (step) => step.contact?.tier === 'room');
+
+    expect(toFoe).not.toBeNull();
+    let at = start;
+
+    for (const [index, way] of (toFoe ?? []).entries()) {
+      const step = stepFloor(at, way, NOTHING_OPEN);
+
+      if (index === (toFoe ?? []).length - 1) {
+        expect(step.moved).toBe(false);
+        expect(step.contact?.tier).toBe('room');
+      } else {
+        expect(step.moved).toBe(true);
+        expect(step.walk.behind).not.toBe(step.walk.cell);
+      }
+      at = step.walk;
+    }
+
+    // With every foe beaten, the walk goes on to the stairs, still inside the wing
+    const ids = new Set<string>();
+    for (const foe of floor.foes) {
+      ids.add(foe.id);
+    }
+    const beaten: FloorOpenings = { beaten: ids, fieldMoves: new Set() };
+    const toStairs = findSteps(at, beaten, (step) => step.walk.cell === floor.stairs);
+
+    expect(toStairs).not.toBeNull();
+    const end = walkAll(at, toStairs ?? [], beaten);
+
+    expect(end.cell).toBe(floor.stairs);
+    expect(end.puzzle?.index).toBe(0);
   });
 });

@@ -53,11 +53,11 @@ function createRun(floor: number, window: number): DungeonRunRecord {
 }
 
 describe('Victory Road', () => {
-  it('lists boulders, ledges and gates for floors 1 to 3', () => {
+  it('lists boulders, ledges and ice for floors 1 to 3', () => {
     expect(VICTORY_ROAD_THEMES).toEqual([
       PuzzleTheme.Boulders,
       PuzzleTheme.Ledges,
-      PuzzleTheme.Gates,
+      PuzzleTheme.Ice,
     ]);
     expect(VICTORY_ROAD_THEMES).toHaveLength(VICTORY_ROAD_FLOORS);
     expect(LANDING_FLOOR).toBe(VICTORY_ROAD_FLOORS);
@@ -67,6 +67,23 @@ describe('Victory Road', () => {
     }
     expect(isRoadFloor(LANDING_FLOOR)).toBe(false);
     expect(getRoadTheme(LANDING_FLOOR)).toBeNull();
+  });
+
+  it('draws Boulders or Stones for the first floor by seed, and the listed theme for the others', () => {
+    const seen = new Set<PuzzleTheme | null>();
+
+    for (let window = 0; window < 40; window++) {
+      const { seedKey } = createRun(0, window);
+
+      seen.add(getRoadTheme(0, seedKey));
+      expect(getRoadTheme(0, seedKey)).toBe(getRoadTheme(0, seedKey));
+      expect(getRoadTheme(1, seedKey)).toBe(PuzzleTheme.Ledges);
+      expect(getRoadTheme(2, seedKey)).toBe(PuzzleTheme.Ice);
+    }
+    expect([...seen].toSorted((one, two) => Number(one) - Number(two))).toEqual([
+      PuzzleTheme.Boulders,
+      PuzzleTheme.Stones,
+    ]);
   });
 
   it('draws each road floor with its own theme, aces in the rooms and on the stairs, and no stash', () => {
@@ -82,7 +99,11 @@ describe('Victory Road', () => {
         // Every puzzle room on the floor is the floor's theme, and the way on has one
         expect(drawn.puzzles.length).toBeGreaterThan(0);
         for (const puzzle of drawn.puzzles) {
-          expect(puzzle.theme).toBe(VICTORY_ROAD_THEMES[floor]);
+          expect(puzzle.theme).toBe(
+            floor === 0
+              ? getRoadTheme(0, createRun(0, window).seedKey)
+              : VICTORY_ROAD_THEMES[floor],
+          );
         }
         expect(drawn.puzzles.some((puzzle) => puzzle.gate)).toBe(true);
 

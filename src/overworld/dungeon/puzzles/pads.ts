@@ -5,25 +5,8 @@ import {
   isTile,
   turnBack,
 } from '../../../data/overworld/dungeon-floors';
-import {
-  type Arrival,
-  clearRoom,
-  enterByExit,
-  expandSteps,
-  findDoorwayGuard,
-  getRoomCell,
-  getRoomIndex,
-  hasKeys,
-  isRoomJoined,
-  layWallBand,
-  readDirections,
-  restoreRoom,
-  rollBelow,
-  saveRoom,
-  searchGrid,
-  searchRegret,
-  stepInRoom,
-} from '../grid-search';
+import { type Arrival, hasKeys, stepInRoom } from '../grid-search';
+import { drawTree } from '../puzzle-tree';
 import {
   type BuiltRoom,
   type PuzzleRoom,
@@ -31,49 +14,72 @@ import {
   type PuzzleState,
   type PuzzleStep,
   PuzzleTheme,
+  type PuzzleWing,
+  type WingRoom,
+  searchRoom,
 } from './index';
 
 /**
- * Warp pads, after Silph Co. and the Mossdeep Gym. Rock cuts the room
- * into islands, and the doorways stand on different ones. A pad carries
- * the walker to another pad the moment they step onto it, and landing
- * does not set the pad off: the walker steps off and on again to use
- * the one they landed on. Each pad leads to one pad, a few of them back
- * to where the walker came from, so the pad network is the puzzle.
+ * Warp pads, after Silph Co. The floor is the puzzle: sealed rooms with
+ * no corridors, joined only by pairs of pads, one pad in each room of
+ * the pair. The rooms form a tree rooted at the entry room. One chain of
+ * pairs, down the tree's spine, reaches the stairs room, and the stairs
+ * room has one pad. Every other pair leads to a dead end (a stash, a
+ * horde or a trainer) or to a room that only leads back, so a wrong
+ * choice costs the walk there and back.
  *
- * A layout is kept when its shortest way is in the depth's band, when
- * some single pad costs the walker a good deal more than it gains (a
- * wrong choice), and when from either doorway every cell the walker can
- * stand on still reaches a doorway: a pad that leads back always lets
- * the walker out again, so the only trap is lost steps.
+ * A pad carries the walker to its partner the moment they step onto it,
+ * and landing does not set the partner off: the walker steps off and on
+ * again to go back. Every pair works both ways, so no state is cut off
+ * from the doorways.
  */
 
-/** How many layouts are drawn before the easiest one so far is kept */
-const ROOM_TRIES = 400;
+/** Rooms of the tree's spine between the entry room and the stairs room: the way takes this many plus one pads */
+function getSpineRooms(depth: number): number {
+  if (depth < 1) {
+    return 0;
+  }
+  if (depth < 3) {
+    return 1;
+  }
+  if (depth < 5) {
+    return 2;
+  }
+  return depth < 7 ? 3 : 4;
+}
 
-/** The most steps one pad must be able to add to the way still to go, for a layout to keep */
-export const PADS_REGRET = 4;
+/** Rooms off the spine that hold pads of their own: decoys the walker can wander into */
+function getSideRooms(depth: number): number {
+  return 1 + (depth >> 1);
+}
 
-/** Most bands of rock laid trying to cut the doorways apart */
-const CUTS_MAX = 8;
+/** Trees drawn before one that fits the rooms is kept */
+const TREE_TRIES = 40;
+
+/** Pad placements tried in a room before the pads may stand closer */
+const PAD_TRIES = 48;
 
 export default function createPadsPuzzle(): PuzzleRoomSpec {
   return {
     theme: PuzzleTheme.Pads,
-    build: buildPadRoom,
-    solve: solvePadRoom,
+    build: buildOpenRoom,
+    solve: solvePads,
     band: getPadBand,
     step: stepPadRoom,
     tiles: [FloorTile.Pad],
+    wing: {
+      rooms: (depth) => getSpineRooms(depth) + getSideRooms(depth),
+      build: buildPadWing,
+    },
   };
 }
 
-/** The shortest solution a room may have at a depth: more pads and islands lengthen the way */
+/** The shortest solution a wing may have at a depth: a pad and a walk for each room on the way */
 function getPadBand(depth: number): [number, number] {
-  return [6 + (depth >> 2), 20 + 3 * depth];
+  return [getSpineRooms(depth) + 1, 80 * (getSpineRooms(depth) + 2)];
 }
 
-/** Where each pad leads, as floor cells: pad, then its destination, for every pad */
+/** Where each pad leads, as floor cells: pad, then its destination, for every pad, both ways of each pair */
 export interface PadLinks {
   links: number[];
 }
@@ -152,96 +158,22 @@ function stepPadRoom(built: BuiltRoom, state: PuzzleState, direction: Direction)
   return { state: { player: to, extra: { arrival } }, changed: [] };
 }
 
-/** The room searched cell by cell: the shortest way through and whether no cell is a dead end */
-function searchPadRoom(
-  built: BuiltRoom,
-  whole: boolean,
-): { path: Direction[] | null; open: boolean } | null {
-  const { room, width } = built;
-  const entry = getRoomIndex(room, width, room.entry);
-  const exit = getRoomIndex(room, width, room.exit);
-  const found = searchGrid({
-    start: getRoomIndex(room, width, built.start.player),
-    expand: (index) =>
-      expandSteps(index, (from, direction) =>
-        getRoomIndex(room, width, moveOnPads(built, getRoomCell(room, width, from), direction)),
-      ),
-    isGoal: (index) => index === exit,
-    isOut: (index) => index === entry,
-    whole,
-  });
-
-  if (found == null) {
-    return null;
-  }
-  return { path: found.length == null ? null : readDirections(found.path), open: found.open };
+/** The shortest walk from the entry to the stairs, through the theme's own step */
+function solvePads(built: BuiltRoom): Direction[] | null {
+  return searchRoom(built, stepPadRoom, (state) => String(state.player));
 }
 
-function solvePadRoom(built: BuiltRoom): Direction[] | null {
-  return searchPadRoom(built, false)?.path ?? null;
-}
-
-/** The worst wrong choice a built room holds, in steps one pad adds, or -1 when the search runs away */
-export function findPadRegret(built: BuiltRoom): number {
-  const { room, width } = built;
-  const exit = getRoomIndex(room, width, room.exit);
-  const found = searchRegret({
-    start: getRoomIndex(room, width, built.start.player),
-    expand: (index) =>
-      expandSteps(index, (from, direction) =>
-        getRoomIndex(room, width, moveOnPads(built, getRoomCell(room, width, from), direction)),
-      ),
-    isGoal: (index) => index === exit,
-  });
-
-  return found?.length == null ? -1 : found.regret;
-}
-
-function buildPadRoom(
-  rng: AleaRNG,
+/** An open room with no pad, for the room-level build a floor-level theme never draws a floor from */
+function buildOpenRoom(
+  _rng: AleaRNG,
   room: PuzzleRoom,
-  depth: number,
+  _depth: number,
   tiles: Uint8Array,
   width: number,
 ): BuiltRoom {
-  const [min, max] = getPadBand(depth);
-  let easiest: { built: BuiltRoom; saved: Uint8Array; gap: number } | null = null;
-
-  for (let tries = 0; tries < ROOM_TRIES; tries++) {
-    const built = drawPadLayout(rng, room, depth, tiles, width);
-
-    if (built == null) {
-      continue;
-    }
-
-    // Entered by either doorway, every cell leads to a way out
-    const found = searchPadRoom(built, true);
-    const back = searchPadRoom(enterByExit(built), true);
-    const length = found?.open === true ? solvePadRoom(built)?.length : null;
-
-    if (back?.open !== true || length == null || findPadRegret(built) < PADS_REGRET) {
-      continue;
-    }
-    if (length >= min && length <= max) {
-      return built;
-    }
-
-    const gap = length < min ? min - length : length - max;
-
-    if (easiest == null || gap < easiest.gap) {
-      easiest = { built, saved: saveRoom(room, tiles, width), gap };
-    }
+  for (let y = room.y; y < room.y + room.h; y++) {
+    tiles.fill(FloorTile.Floor, y * width + room.x, y * width + room.x + room.w);
   }
-  if (easiest == null) {
-    return drawPlainPads(room, tiles, width);
-  }
-  restoreRoom(room, tiles, width, easiest.saved);
-  return easiest.built;
-}
-
-/** A room with no pad and no rock, kept for when no layout was ever solvable */
-function drawPlainPads(room: PuzzleRoom, tiles: Uint8Array, width: number): BuiltRoom {
-  clearRoom(room, tiles, width);
   return makePadRoom(room, tiles, width, []);
 }
 
@@ -262,75 +194,244 @@ function makePadRoom(
   };
 }
 
+/** How many children each node of a tree given as parents has */
+function countChildren(parent: number[]): number[] {
+  const counts = new Array<number>(parent.length).fill(0);
+
+  for (const host of parent) {
+    if (host >= 0) {
+      counts[host]++;
+    }
+  }
+  return counts;
+}
+
+/** The most pads a room holds: a small room fits three, a larger one a pad per seven cells */
+function getPadCapacity(room: WingRoom): number {
+  return Math.max(3, Math.floor((room.w * room.h) / 7));
+}
+
 /**
- * One layout: bands of rock laid until the doorways stand on different
- * islands, pads put on the open cells, and each pad linked to another
+ * The tree of rooms as each node's parent. Node 0 is the entry room, the
+ * spine runs on to the stairs room, then come the side rooms with pads
+ * of their own, then the dead ends. Drawn again until no room holds more
+ * pads than it fits and at least two rooms off the way are dead ends;
+ * null when no draw fits, so the floor is drawn again.
  */
-function drawPadLayout(
+function drawRoomTree(
   rng: AleaRNG,
-  room: PuzzleRoom,
+  rooms: WingRoom[],
+  spine: number,
+  sides: number,
+  ends: number,
+): number[] | null {
+  for (let tries = 0; tries < TREE_TRIES; tries++) {
+    const parent = [...drawTree(rng, { spine, branches: sides, leaves: ends }).parent];
+    const counts = countChildren(parent);
+
+    // A side room with nothing under it adopts a dead end from a host that keeps another child
+    for (let node = spine; node < spine + sides; node++) {
+      for (let end = spine + sides; counts[node] === 0 && end < parent.length; end++) {
+        const host = parent[end];
+
+        if (host < spine || counts[host] > 1) {
+          counts[host]--;
+          counts[node]++;
+          parent[end] = node;
+        }
+      }
+    }
+
+    // Count the dead ends off the way, and check every room holds its pads
+    let leaves = 0;
+    let fits = true;
+
+    for (let node = 0; node < rooms.length; node++) {
+      leaves += node !== spine - 1 && counts[node] === 0 ? 1 : 0;
+      fits &&= counts[node] + (node > 0 ? 1 : 0) <= getPadCapacity(rooms[node]);
+    }
+    if (fits && leaves >= 2) {
+      return parent;
+    }
+  }
+  return null;
+}
+
+/** The distance in steps between two cells of the floor, ignoring rock */
+function measureCells(one: number, two: number, width: number): number {
+  return (
+    Math.abs((one % width) - (two % width)) +
+    Math.abs(Math.floor(one / width) - Math.floor(two / width))
+  );
+}
+
+/** Whether the plain cells of a room, the pads left out, form one piece the walker can cross */
+function isRoomOpen(room: WingRoom, tiles: Uint8Array, width: number, pads: number[]): boolean {
+  const free = new Set<number>();
+
+  for (let y = room.y; y < room.y + room.h; y++) {
+    for (let x = room.x; x < room.x + room.w; x++) {
+      if (!pads.includes(y * width + x)) {
+        free.add(y * width + x);
+      }
+    }
+  }
+
+  // A flood from one plain cell reaches every other
+  const [first] = free;
+  const area: PuzzleRoom = {
+    x: room.x,
+    y: room.y,
+    w: room.w,
+    h: room.h,
+    entry: first,
+    exit: first,
+  };
+  const seen = new Set<number>([first]);
+  const queue = [first];
+
+  for (let head = 0; head < queue.length; head++) {
+    for (const side of [0, 1, 2, 3] as Direction[]) {
+      const next = stepInRoom(area, width, queue[head], side);
+
+      if (free.has(next) && !seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return seen.size === free.size && !isTile(tiles, first, FloorTile.Wall);
+}
+
+/**
+ * `count` cells of a room for its pads, none on or beside a kept cell,
+ * as far apart as the room allows: at least four steps, then three,
+ * then two. Null when the room cannot hold them.
+ */
+function pickPadCells(
+  rng: AleaRNG,
+  room: WingRoom,
+  count: number,
+  tiles: Uint8Array,
+  width: number,
+): number[] | null {
+  const open: number[] = [];
+
+  // Cells a pad may take: not kept and not beside a kept cell, so the stairs and stashes stay open
+  for (let y = room.y; y < room.y + room.h; y++) {
+    for (let x = room.x; x < room.x + room.w; x++) {
+      const cell = y * width + x;
+      let near = false;
+
+      for (const kept of room.keep) {
+        near ||= measureCells(cell, kept, width) <= 1;
+      }
+      if (!near) {
+        open.push(cell);
+      }
+    }
+  }
+  for (const apart of [4, 3, 2]) {
+    for (let tries = 0; tries < PAD_TRIES; tries++) {
+      // A shuffle of the open cells, taken in turn while each stands far enough from the pads so far
+      const order = [...open];
+
+      for (let at = order.length - 1; at > 0; at--) {
+        const other = Math.floor(rng.random() * (at + 1));
+
+        [order[at], order[other]] = [order[other], order[at]];
+      }
+
+      const pads: number[] = [];
+
+      for (const cell of order) {
+        let far = true;
+
+        for (const pad of pads) {
+          far &&= measureCells(cell, pad, width) >= apart;
+        }
+        if (far && pads.length < count) {
+          pads.push(cell);
+        }
+      }
+      if (pads.length === count && isRoomOpen(room, tiles, width, pads)) {
+        return pads;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * The wing: rooms as the nodes of a tree rooted at the entry room, a
+ * pair of pads on each edge. The spine's pairs are the only way to the
+ * stairs room; every other pair leads to a dead end or a room that
+ * leads back.
+ */
+function buildPadWing(
+  rng: AleaRNG,
+  wing: PuzzleWing,
   depth: number,
   tiles: Uint8Array,
   width: number,
-): BuiltRoom | null {
-  clearRoom(room, tiles, width);
+): BuiltRoom {
+  // The rooms by kind: the theme's own, and the dead ends that hold a stash or a foe
+  const puzzles: WingRoom[] = [];
+  const ends: WingRoom[] = [];
 
-  const guard = findDoorwayGuard(room, width);
-  let cut = false;
-
-  for (let bands = 0; bands < CUTS_MAX && !cut; bands++) {
-    layWallBand(rng, room, tiles, width, guard);
-    cut = !isRoomJoined(room, tiles, width, room.entry, room.exit);
-  }
-  if (!cut) {
-    return null;
-  }
-
-  // The open cells a pad may stand on, kept apart from one another and from the doorways
-  const open: number[] = [];
-
-  for (let index = 0; index < room.w * room.h; index++) {
-    const cell = getRoomCell(room, width, index);
-
-    if (isTile(tiles, cell, FloorTile.Floor) && !guard.has(cell)) {
-      open.push(cell);
+  for (const room of wing.rooms) {
+    if (room.role === 'puzzle') {
+      puzzles.push(room);
+    } else if (room.role === 'stash' || room.role === 'fight') {
+      ends.push(room);
     }
   }
 
-  const pads: number[] = [];
-  const count = 4 + (depth >> 1) + rollBelow(rng, 3);
+  // The nodes in the tree's order: spine (entry, rooms on the way, stairs), side rooms, dead ends
+  // `drawWing` lists its rooms as entry, exit, then the rest
+  const onWay = Math.min(getSpineRooms(depth), puzzles.length);
+  const nodes: WingRoom[] = [wing.rooms[0], ...puzzles.slice(0, onWay), wing.rooms[1]];
 
-  for (let tries = 0; tries < count * 8 && pads.length < count && open.length > 0; tries++) {
-    const cell = open[rollBelow(rng, open.length)];
-    let apart = !pads.includes(cell);
+  nodes.push(...puzzles.slice(onWay), ...ends);
 
-    for (const pad of pads) {
-      apart &&=
-        Math.abs((pad % width) - (cell % width)) +
-          Math.abs(Math.floor(pad / width) - Math.floor(cell / width)) >
-        1;
-    }
-    if (apart) {
-      pads.push(cell);
-    }
-  }
-  if (pads.length < 3) {
-    return null;
+  const parent = drawRoomTree(rng, nodes, onWay + 2, puzzles.length - onWay, ends.length);
+
+  // No tree fits the rooms: an unsolvable wing, so the floor is drawn again
+  if (parent == null) {
+    return makePadRoom(wing, tiles, width, []);
   }
 
-  // Each pad leads to another, drawn at random
+  const counts = countChildren(parent);
+
+  // Each room's pads: the first leads to its parent, the rest to its children in turn
+  const pads: (number[] | null)[] = [];
+
+  for (let node = 0; node < nodes.length; node++) {
+    pads.push(pickPadCells(rng, nodes[node], counts[node] + (node > 0 ? 1 : 0), tiles, width));
+  }
+
+  // A room that could not hold its pads leaves the wing unsolvable, and the floor is drawn again
   const links: number[] = [];
+  const used: number[] = [0];
 
-  for (const pad of pads) {
-    let to = pad;
+  for (let node = 1; node < nodes.length; node++) {
+    used.push(1);
+  }
 
-    while (to === pad) {
-      to = pads[rollBelow(rng, pads.length)];
+  for (let node = 1; node < nodes.length; node++) {
+    const host = pads[parent[node]];
+    const mine = pads[node];
+
+    if (host == null || mine == null) {
+      return makePadRoom(wing, tiles, width, []);
     }
-    links.push(pad, to);
+
+    const near = host[used[parent[node]]++];
+    const far = mine[0];
+
+    tiles[near] = FloorTile.Pad;
+    tiles[far] = FloorTile.Pad;
+    links.push(near, far, far, near);
   }
-  for (const pad of pads) {
-    tiles[pad] = FloorTile.Pad;
-  }
-  return makePadRoom(room, tiles, width, links);
+  return makePadRoom(wing, tiles, width, links);
 }

@@ -1,6 +1,12 @@
 import type AleaRNG from '../../../core/alea';
-import type { Direction, FloorTile } from '../../../data/overworld/dungeon-floors';
+import {
+  type Direction,
+  type FloorTile,
+  PUZZLE_ROOM,
+  getFloorShape,
+} from '../../../data/overworld/dungeon-floors';
 import type { FloorDoor, Rect } from '../floor';
+import type { RoomSize } from '../layout';
 
 export const enum PuzzleTheme {
   Plain = 0,
@@ -13,6 +19,9 @@ export const enum PuzzleTheme {
   Cracked = 7,
   Dark = 8,
   Ledges = 9,
+  Stones = 10,
+  Clues = 11,
+  Currents = 12,
 } // append-only
 
 /** Where the walker stands and the theme's own state, serialisable. */
@@ -56,6 +65,65 @@ export interface PuzzleRoomSpec {
   step(built: BuiltRoom, state: PuzzleState, direction: Direction): PuzzleStep;
   /** Tiles this theme draws in code, for the board's registry. */
   tiles: FloorTile[];
+  /**
+   * The theme's room size in cells, [min width, max width, min height, max height].
+   * Left out, `PUZZLE_ROOM`. A theme with its own size gets one puzzle room per floor,
+   * on the main path, in a leaf the layout keeps whole for it.
+   */
+  size?: RoomSize;
+  /**
+   * Present on a floor-level theme: the floor is laid out as the theme's wing, sealed
+   * rooms joined only by its moves, in place of rooms joined by corridors. `solve`,
+   * `step` and `band` then work on the built wing.
+   */
+  wing?: PuzzleWingSpec;
+}
+
+/** What a room of a wing holds: its theme leaves the room's `keep` cells as plain floor. */
+export type WingRole = 'entry' | 'exit' | 'puzzle' | 'stash' | 'fight';
+
+/** A sealed room of a wing, as floor cells. */
+export interface WingRoom extends Rect {
+  /** The room's id in `Floor.rooms`. */
+  id: number;
+  role: WingRole;
+  /** Cells the theme leaves as plain floor, and the walker must reach: the entry, the stairs, a stash, a foe. */
+  keep: number[];
+}
+
+/**
+ * The floor as a floor-level theme receives it: rooms with rock between them and no corridors.
+ * The rectangle is the whole floor; `entry` is the floor's entry, `exit` the stairs, or where
+ * the boss stands on the last floor.
+ */
+export interface PuzzleWing extends PuzzleRoom {
+  rooms: WingRoom[];
+}
+
+export interface PuzzleWingSpec {
+  /** How many `puzzle` rooms the theme wants beyond the entry, the exit and the dead ends, at a depth. */
+  rooms(depth: number): number;
+  /**
+   * How many dead ends (stash and fight rooms together) the theme wants at a depth. The floor adds
+   * stash rooms to the room fights until it has that many, trainer ends or not. Left out, the
+   * floor's own count.
+   */
+  deadEnds?(depth: number): number;
+  /**
+   * Fills the wing's rooms and joins them with the theme's moves, so the walk from `entry` reaches
+   * `exit` and every `keep` cell only through them. The built room's `room` is the wing.
+   */
+  build(rng: AleaRNG, wing: PuzzleWing, depth: number, tiles: Uint8Array, width: number): BuiltRoom;
+}
+
+/** A theme's room size, its own or `PUZZLE_ROOM`. */
+export function getPuzzleSize(spec: PuzzleRoomSpec): RoomSize {
+  return spec.size ?? PUZZLE_ROOM;
+}
+
+/** Whether a built room is a floor-level theme's wing. */
+export function isWing(room: PuzzleRoom): room is PuzzleWing {
+  return 'rooms' in room;
 }
 
 /**
@@ -76,12 +144,32 @@ function loadThemes(): void {
   loaded = true;
   for (const theme of Object.values(THEMES)) {
     const spec = theme.default();
+    assertPuzzleSize(spec);
     PUZZLES.set(spec.theme, spec);
+  }
+}
+
+/**
+ * Throws when a theme's size cannot fit the first floor: its largest room,
+ * in whole blocks with a block of rock each side, must fit the floor's
+ * blocks, so 56 by 44 cells at most. A floor that cannot hold a theme's
+ * rooms falls back to the maze, so this says so at once instead.
+ */
+function assertPuzzleSize(spec: PuzzleRoomSpec): void {
+  if (!spec.size) {
+    return;
+  }
+  const [minW, maxW, minH, maxH] = spec.size;
+  const [blockWidth, blockHeight] = getFloorShape(0).blocks;
+  const fits = Math.ceil(maxW / 2) + 2 <= blockWidth && Math.ceil(maxH / 2) + 2 <= blockHeight;
+  if (minW > maxW || minH > maxH || minW < 1 || minH < 1 || !fits) {
+    throw new Error(`Puzzle theme ${spec.theme} has a size the floor cannot hold`);
   }
 }
 
 export function registerPuzzle(spec: PuzzleRoomSpec): void {
   loadThemes();
+  assertPuzzleSize(spec);
   PUZZLES.set(spec.theme, spec);
 }
 

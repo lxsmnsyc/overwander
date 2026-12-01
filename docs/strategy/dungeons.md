@@ -102,6 +102,8 @@ PR #141 laid every floor out as a grid of equal 5×5 rooms joined by a random de
 
 A floor has one puzzle theme, as a gym has one gimmick: the first puzzle room teaches it, the second is harder, and a third, where there is one, guards a stash instead of the way on.
 
+The table below is the first set as built. The maintainer's review of rendered rooms (2026-11-29) sends most themes back for a rework: tree-built layouts, room sizes per theme and puzzles that span rooms. [dungeon-puzzles.md](dungeon-puzzles.md) holds that direction and the mainline puzzles it draws on.
+
 | Puzzle                 | After                                                | How a room is generated                                                                                                                                   |
 | ---------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ice sliding            | Pryce's and Candice's gyms, Ice Path                 | Rocks scattered, then a search of where each slide stops from the doorway. A layout is kept when the shortest solution is long enough                     |

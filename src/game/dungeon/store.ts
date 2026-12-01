@@ -39,6 +39,7 @@ import {
   findStashAt,
   hasBoss,
   isTierBeaten,
+  isWingAt,
   stepFloor,
 } from './rules';
 
@@ -417,7 +418,10 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
       start(claim(current, stash));
       return;
     }
-    if (current.puzzle == null && current.cell === current.floor.stairs) {
+    // The stairs stand outside puzzle rooms, or inside a wing, which covers the whole floor
+    const reachable = current.puzzle == null || isWingAt(current.floor, current.puzzle.index);
+
+    if (reachable && current.cell === current.floor.stairs) {
       start(climb(current));
     }
   }

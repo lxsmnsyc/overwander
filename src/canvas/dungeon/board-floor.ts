@@ -21,20 +21,23 @@ import {
   readBoulderState,
 } from '../../overworld/dungeon/puzzles/boulders';
 import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
-import { findBarrierMark, findToggleMark } from './painters/barriers';
-import { findArrowMark, findSpinnerMark } from './painters/conveyors';
+import { findBarrierMark, findButtonMark } from './painters/barriers';
+import { findArrowMark, findSpinnerMark, findStopMark } from './painters/conveyors';
+import { findCurrentMark, findSandbarMark } from './painters/currents';
 import { findCrackedMark } from './painters/cracked';
 import { type DoorLook, findDoorMark, findKeyMark } from './painters/doors';
 import { findPadMark } from './painters/pads';
 import { findIceMark } from './painters/ice';
 import { readBarrierState } from '../../overworld/dungeon/puzzles/barriers';
 import {
-  readArrowDirection,
+  readLaneDirection,
   readSpinnerFacing,
   readSpinnerTurns,
 } from '../../overworld/dungeon/puzzles/conveyors';
-import { readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
+import { isExitOpen, readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
+import { findClueRocks } from '../../overworld/dungeon/puzzles/clues';
 import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
+import { readStoneRoom, readStoneState } from '../../overworld/dungeon/puzzles/stones';
 import { type FloorLook, getFoeSheet, isRock } from './look';
 
 /**
@@ -176,6 +179,19 @@ function readBoulderMarks(walk: DungeonWalk): {
   const names: string[] = [];
 
   for (const [index, puzzle] of walk.floor.puzzles.entries()) {
+    // A stone room's holes are the boulder rooms' pits, open or filled
+    if (puzzle.theme === PuzzleTheme.Stones && puzzle.built.extra != null) {
+      const stones = readStoneState(
+        puzzle.built,
+        walk.puzzle?.index === index ? walk.puzzle.state : null,
+      );
+
+      for (const hole of readStoneRoom(puzzle.built).holes) {
+        looks.set(hole, stones.filled.includes(hole) ? 'pit-filled' : 'pit');
+      }
+      names.push(`${index}:${stones.filled.join(',')}`);
+      continue;
+    }
     if (puzzle.theme !== PuzzleTheme.Boulders || puzzle.built.extra == null) {
       continue;
     }
@@ -209,20 +225,41 @@ function readBoulderMarks(walk: DungeonWalk): {
 }
 
 /**
- * The cracked tiles that are broken now, in the room the walker stands
- * in and nowhere else (a room not walked is whole). Named as a whole, so
- * the board repaints its floor when a tile breaks
+ * The thin ice tiles that are broken now, in the room the walker stands
+ * in and nowhere else (a room not walked is whole), and the exit doorways
+ * of thin ice rooms still shut: every room's but the walker's own, once
+ * its tiles have all cracked. Named as a whole, so the board repaints its
+ * floor when a tile breaks or an exit opens
  */
-function readBrokenTiles(walk: DungeonWalk): { broken: Set<number>; name: string } {
+function readBrokenTiles(walk: DungeonWalk): {
+  broken: Set<number>;
+  sealed: Set<number>;
+  name: string;
+} {
   const broken = new Set<number>();
+  const sealed = new Set<number>();
+  const here = walk.puzzle;
 
-  if (walk.puzzle == null || walk.floor.puzzles[walk.puzzle.index]?.theme !== PuzzleTheme.Cracked) {
-    return { broken, name: '' };
+  if (here != null && walk.floor.puzzles[here.index]?.theme === PuzzleTheme.Cracked) {
+    for (const cell of readCrackedState(here.state).broken) {
+      broken.add(cell);
+    }
   }
-  for (const cell of readCrackedState(walk.puzzle.state).broken) {
-    broken.add(cell);
+  for (const [index, puzzle] of walk.floor.puzzles.entries()) {
+    const open = here?.index === index && isExitOpen(puzzle.built, [...broken]);
+
+    if (puzzle.theme === PuzzleTheme.Cracked && !open) {
+      sealed.add(puzzle.built.room.exit);
+    }
   }
-  return { broken, name: `c${walk.puzzle.index}:${[...broken].join(',')}` };
+  if (broken.size === 0 && sealed.size === 0) {
+    return { broken, sealed, name: '' };
+  }
+  return {
+    broken,
+    sealed,
+    name: `c${here?.index}:${[...broken].join(',')}:${[...sealed].join(',')}`,
+  };
 }
 
 /**
@@ -303,8 +340,27 @@ function findPuzzleMark(
   if (isTile(floor.tiles, cell, FloorTile.Pad)) {
     return findPadMark();
   }
-  if (isTile(floor.tiles, cell, FloorTile.Toggle)) {
-    return findToggleMark();
+  const isButtonA = isTile(floor.tiles, cell, FloorTile.ButtonA);
+
+  if (isButtonA || isTile(floor.tiles, cell, FloorTile.ButtonB)) {
+    const room = findPuzzleAt(floor, cell);
+    const set = isButtonA ? 0 : 1;
+
+    return room < 0
+      ? null
+      : findButtonMark(set === 0 ? 'a' : 'b', open.get(room) === set ? 'pressed' : 'live');
+  }
+  if (isTile(floor.tiles, cell, FloorTile.Stop)) {
+    return findStopMark();
+  }
+  if (isTile(floor.tiles, cell, FloorTile.Sandbar)) {
+    return findSandbarMark();
+  }
+  if (isTile(floor.tiles, cell, FloorTile.Current)) {
+    const room = findPuzzleAt(floor, cell);
+    const way = room < 0 ? null : readLaneDirection(floor.puzzles[room].built, cell);
+
+    return way == null ? null : findCurrentMark(way);
   }
   if (isTile(floor.tiles, cell, FloorTile.Spinner)) {
     const room = findPuzzleAt(floor, cell);
@@ -327,7 +383,7 @@ function findPuzzleMark(
     return null;
   }
   if (isArrow) {
-    const way = readArrowDirection(floor.puzzles[index].built, cell);
+    const way = readLaneDirection(floor.puzzles[index].built, cell);
 
     return way == null ? null : findArrowMark(way);
   }
@@ -397,6 +453,9 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
       if (isTile(floor.tiles, cell, FloorTile.Cracked)) {
         return findCrackedMark(cracks.broken.has(cell) ? 'broken' : 'whole');
       }
+      if (cracks.sealed.has(cell)) {
+        return findCrackedMark('sealed');
+      }
       return (
         findDoorLook(walk, doorAt.get(cell)) ??
         findPuzzleMark(floor, cell, barriers.open, spinners.turns)
@@ -422,12 +481,37 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
 
   // Each boulder where the walker's pushes left it, or where it starts in a room they are not in
   for (const [index, puzzle] of floor.puzzles.entries()) {
-    if (puzzle.theme !== PuzzleTheme.Boulders || puzzle.built.extra == null) {
+    if (puzzle.built.extra == null) {
       continue;
     }
 
     const state = walk.puzzle?.index === index ? walk.puzzle.state : null;
 
+    // A stone is a loose boulder wherever the walker's pushes left it
+    if (puzzle.theme === PuzzleTheme.Stones) {
+      for (const stone of readStoneState(puzzle.built, state).stones) {
+        const seat = seatOf(stone);
+
+        if (seat != null) {
+          board.decorations.set(seat, Decoration.LooseBoulder);
+        }
+      }
+      continue;
+    }
+    // A clue room's rocks never move: each stays a loose boulder where the room was drawn
+    if (puzzle.theme === PuzzleTheme.Clues) {
+      for (const cell of findClueRocks(puzzle.built)) {
+        const seat = seatOf(cell);
+
+        if (seat != null) {
+          board.decorations.set(seat, Decoration.LooseBoulder);
+        }
+      }
+      continue;
+    }
+    if (puzzle.theme !== PuzzleTheme.Boulders) {
+      continue;
+    }
     for (const boulder of readBoulderState(puzzle.built, state).boulders) {
       const seat = seatOf(boulder);
 

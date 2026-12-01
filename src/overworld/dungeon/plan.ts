@@ -1,7 +1,7 @@
 import type AleaRNG from '../../core/alea';
 import type { FloorShape } from '../../data/overworld/dungeon-floors';
 import type { FloorDoorKind, FloorRoom, Rect } from './floor';
-import { canHoldPuzzle, rollInt, shuffle } from './layout';
+import { type RoomSize, canHoldPuzzle, rollInt, shuffle } from './layout';
 
 /** What a side branch's last room holds. */
 export type BranchEnd = 'stash' | 'trainer' | 'key';
@@ -45,6 +45,14 @@ export interface PlanOptions {
    * and no more branches than `trainers`, the branch puzzle's room included
    */
   trainerEnds?: boolean;
+  /** The theme's puzzle room size, when it has its own */
+  puzzleSize?: RoomSize;
+  /**
+   * A leaf kept whole for the theme's large room: the main path runs
+   * through it, it holds the floor's one puzzle room, and no branch
+   * puzzle is added
+   */
+  reserved?: number;
 }
 
 const FIELD_MOVES: FloorDoorKind[] = ['cut', 'smash', 'surf'];
@@ -58,13 +66,19 @@ export function planFloor(
 ): PathPlan | null {
   const { shape } = options;
   const length = rollInt(rng, shape.path[0], shape.path[1]);
-  const leafPath = findLeafPath(rng, neighbours, length);
+  const reserved = options.reserved ?? -1;
+  const leafPath = findLeafPath(rng, neighbours, length, reserved);
   if (!leafPath) {
     return null;
   }
 
   // The main path: the entry first, the stairs' guard last, gate puzzles between
-  const gates = options.puzzles ? pickGates(rng, leaves, leafPath, shape.gates) : new Set<number>();
+  let gates = new Set<number>();
+  if (options.puzzles && reserved >= 0) {
+    gates.add(leafPath.indexOf(reserved));
+  } else if (options.puzzles) {
+    gates = pickGates(rng, leaves, leafPath, shape.gates, options.puzzleSize);
+  }
   if (options.puzzles && gates.size === 0) {
     return null;
   }
@@ -97,9 +111,9 @@ export function planFloor(
   }
   // With trainer ends, the room behind the branch puzzle takes one of the fights
   let trainers = options.trainers;
-  if (options.branchPuzzle && (!options.trainerEnds || trainers > 0)) {
+  if (options.branchPuzzle && reserved < 0 && (!options.trainerEnds || trainers > 0)) {
     const before = rooms.length;
-    addPuzzleBranch(rng, leaves, neighbours, rooms, links, used, hosts);
+    addPuzzleBranch(rng, leaves, neighbours, rooms, links, used, hosts, options.puzzleSize);
     if (options.trainerEnds && rooms.length > before) {
       rooms[rooms.length - 1].end = 'trainer';
       trainers--;
@@ -141,15 +155,23 @@ export function planFloor(
   return { rooms, links, path };
 }
 
-/** A simple path of `length` leaves through the neighbour graph, by a depth-first search with a budget. */
-function findLeafPath(rng: AleaRNG, neighbours: number[][], length: number): number[] | null {
+/**
+ * A simple path of `length` leaves through the neighbour graph, by a depth-first search with a
+ * budget. With `through`, the path passes that leaf somewhere between its two ends.
+ */
+function findLeafPath(
+  rng: AleaRNG,
+  neighbours: number[][],
+  length: number,
+  through: number,
+): number[] | null {
   let budget = 4000;
   const path: number[] = [];
   const on = new Set<number>();
 
   function extend(): boolean {
     if (path.length === length) {
-      return true;
+      return through < 0 || (on.has(through) && path[0] !== through && path.at(-1) !== through);
     }
     for (const next of shuffle(rng, [...neighbours[path[path.length - 1]]])) {
       if (on.has(next) || --budget < 0) {
@@ -182,11 +204,17 @@ function findLeafPath(rng: AleaRNG, neighbours: number[][], length: number): num
 }
 
 /** Path indices for the gate puzzles: never the entry or the guard, never side by side. */
-function pickGates(rng: AleaRNG, leaves: Rect[], leafPath: number[], wanted: number): Set<number> {
+function pickGates(
+  rng: AleaRNG,
+  leaves: Rect[],
+  leafPath: number[],
+  wanted: number,
+  size?: RoomSize,
+): Set<number> {
   const gates = new Set<number>();
   const candidates: number[] = [];
   for (let index = 1; index < leafPath.length - 1; index++) {
-    if (canHoldPuzzle(leaves[leafPath[index]])) {
+    if (canHoldPuzzle(leaves[leafPath[index]], size)) {
       candidates.push(index);
     }
   }
@@ -218,10 +246,11 @@ function addPuzzleBranch(
   links: PlanLink[],
   used: Set<number>,
   hosts: number[],
+  size?: RoomSize,
 ): void {
   for (const host of shuffle(rng, [...hosts])) {
     for (const leaf of shuffle(rng, [...neighbours[rooms[host].leaf]])) {
-      if (used.has(leaf) || !canHoldPuzzle(leaves[leaf])) {
+      if (used.has(leaf) || !canHoldPuzzle(leaves[leaf], size)) {
         continue;
       }
       const beyond = pickFreeNeighbour(rng, neighbours[leaf], new Set([...used, leaf]));

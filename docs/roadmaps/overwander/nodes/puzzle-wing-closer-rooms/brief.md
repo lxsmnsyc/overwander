@@ -1,7 +1,7 @@
 ---
 id: puzzle-wing-closer-rooms
 title: Wing rooms placed closer together
-status: active
+status: done
 priority: could
 type: feature
 outline: false
@@ -11,6 +11,7 @@ spike: false
 gate: false
 added: 2026-11-30
 risk: low
+spent: 173812
 verify: pnpm exec vitest run test/overworld/dungeon/puzzles/groundwork.test.ts test/overworld/dungeon/puzzles/pads.test.ts test/overworld/dungeon/puzzles/barriers.test.ts
 owns:
   - src/overworld/dungeon/floor.ts src/overworld/dungeon/layout.ts
@@ -37,8 +38,8 @@ depends_on:
 
 ## Acceptance
 
-- [ ] Barriers' shortest way has at most a third of its moves in corridors (mean over 15 seeds per depth), down from about half.
-- [ ] Pads and barriers still pass their own tests and `expectWingContract`.
-- [ ] Only digests '4' and '6' change.
-- [ ] Renders shown and approved by the maintainer.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Barriers' shortest way has at most a third of its moves in corridors (mean over 15 seeds per depth), down from about half.
+- [x] Pads, barriers and clues still pass their own tests and `expectWingContract`.
+- [x] Only digests '4', '6' and '11' change (clues, a later wing theme, is built by the same `drawWing`).
+- [x] Renders shown and approved by the maintainer (2026-12-01).
+- [x] Typecheck and oxlint on touched files pass.

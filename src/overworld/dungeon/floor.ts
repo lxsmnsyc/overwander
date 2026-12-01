@@ -396,33 +396,61 @@ function drawWing(request: FloorRequest, draw: WingDraw): Floor | null {
     roles.push('stash');
   }
 
-  // The entry takes a random leaf and the exit the free leaf farthest from it; kept leaves are only for the theme's rooms
-  const order = shuffle(rng, Array.from(leaves.keys()));
+  // The entry takes a random leaf; kept leaves are only for the theme's rooms
   const taken = new Set<number>(reserved);
   const picked: number[] = [];
-  for (const leaf of order) {
+  for (const leaf of shuffle(rng, Array.from(leaves.keys()))) {
     if (!taken.has(leaf)) {
       picked.push(leaf);
       taken.add(leaf);
       break;
     }
   }
-  let far = -1;
-  for (const leaf of order) {
-    const farther =
-      far < 0 ||
-      measureApart(leaves[picked[0]], leaves[leaf]) > measureApart(leaves[picked[0]], leaves[far]);
-    if (!taken.has(leaf) && farther) {
-      far = leaf;
-    }
-  }
-  if (picked.length === 0 || far < 0) {
+  if (picked.length === 0) {
     return null;
   }
-  taken.add(far);
-  picked.push(far);
 
-  // The theme's rooms take the kept leaves, or leaves that hold its size; the dead ends any free leaf
+  // The rooms stand in the leaves nearest the entry, so the corridors between them are short; the pool holds the kept leaves
+  // and the nearest free ones, enough of them that the theme's rooms still find leaves that hold their size
+  const entryLeaf = leaves[picked[0]];
+  const near: number[] = [];
+  const apart = new Map<number, number>();
+  for (let leaf = 0; leaf < leaves.length; leaf++) {
+    if (!taken.has(leaf)) {
+      near.push(leaf);
+      apart.set(leaf, measureApart(entryLeaf, leaves[leaf]));
+    }
+  }
+  near.sort((one, two) => (apart.get(one) ?? 0) - (apart.get(two) ?? 0) || one - two);
+  const pool = [...reserved];
+  const wantFree = roles.length - 1 - reserved.length;
+  const wantHolding = puzzleCount - reserved.length;
+  let free = 0;
+  let holding = 0;
+  for (const leaf of near) {
+    if (free >= wantFree && holding >= wantHolding) {
+      break;
+    }
+    pool.push(leaf);
+    free++;
+    holding += canHoldPuzzle(leaves[leaf], size) ? 1 : 0;
+  }
+
+  // The exit is the pool's leaf nearest the entry that no theme room needs
+  const spare: number[] = [];
+  for (const leaf of pool) {
+    if (!reserved.includes(leaf) && (holding > wantHolding || !canHoldPuzzle(leaves[leaf], size))) {
+      spare.push(leaf);
+    }
+  }
+  if (spare.length === 0) {
+    return null;
+  }
+  const exitLeaf = spare[0];
+  taken.add(exitLeaf);
+  picked.push(exitLeaf);
+
+  // The theme's rooms take the kept leaves, or leaves that hold its size; the dead ends the nearest free leaf
   let kept = 0;
   for (const role of roles.slice(2)) {
     let found = -1;
@@ -430,7 +458,7 @@ function drawWing(request: FloorRequest, draw: WingDraw): Floor | null {
       found = reserved[kept];
       kept++;
     } else {
-      for (const leaf of order) {
+      for (const leaf of pool) {
         if (!taken.has(leaf) && (role !== 'puzzle' || canHoldPuzzle(leaves[leaf], size))) {
           found = leaf;
           break;
@@ -444,13 +472,20 @@ function drawWing(request: FloorRequest, draw: WingDraw): Floor | null {
     picked.push(found);
   }
 
-  // Rooms in their leaves, laid into the cells, then the floor cut down to them
+  // Rooms in their leaves, each on the side of its leaf toward the middle of the rooms, laid into the cells, then the floor cut down to them
+  let sumX = 0;
+  let sumY = 0;
+  for (const leaf of picked) {
+    sumX += leaves[leaf].x + leaves[leaf].w / 2;
+    sumY += leaves[leaf].y + leaves[leaf].h / 2;
+  }
+  const centre = { x: sumX / picked.length, y: sumY / picked.length };
   let width = blockWidth * 2;
   let tiles: Uint8Array = new Uint8Array(width * blockHeight * 2);
   const rooms: FloorRoom[] = [];
   for (let id = 0; id < roles.length; id++) {
     const role = WING_ROLES[roles[id]];
-    const placed = placeRoom(rng, leaves[picked[id]], role, fine, size);
+    const placed = placeRoom(rng, leaves[picked[id]], role, fine, size, centre);
     rooms.push({ id, ...placed.cells, role });
     fillRect(tiles, width, placed.cells, FloorTile.Floor);
   }

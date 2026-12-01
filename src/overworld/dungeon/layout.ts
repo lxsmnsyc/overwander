@@ -187,18 +187,27 @@ export function placeRoom(
   role: FloorRoom['role'],
   fine: boolean,
   puzzleSize: RoomSize = PUZZLE_ROOM,
+  anchor?: { x: number; y: number },
 ): PlacedRoom {
-  const sizes = role === 'puzzle' ? puzzleSize : PLAIN_ROOM;
+  let sizes = role === 'puzzle' ? puzzleSize : PLAIN_ROOM;
+  // A room anchored toward its neighbours is also drawn larger, up to four cells past its largest size
+  if (anchor) {
+    sizes = [sizes[1] + 3, sizes[1] + 8, sizes[3] + 3, sizes[3] + 8];
+  }
   const [w, trimX] = rollSide(rng, sizes[0], sizes[1], leaf.w - 2, fine);
   const [h, trimY] = rollSide(rng, sizes[2], sizes[3], leaf.h - 2, fine);
   const bw = (w + trimX) / 2;
   const bh = (h + trimY) / 2;
-  const blocks = {
-    x: leaf.x + 1 + Math.floor(rng.random() * (leaf.w - 2 - bw + 1)),
-    y: leaf.y + 1 + Math.floor(rng.random() * (leaf.h - 2 - bh + 1)),
-    w: bw,
-    h: bh,
-  };
+  const slackX = leaf.w - 2 - bw;
+  const slackY = leaf.h - 2 - bh;
+  let x = leaf.x + 1 + Math.floor(rng.random() * (slackX + 1));
+  let y = leaf.y + 1 + Math.floor(rng.random() * (slackY + 1));
+  // With an anchor the room stands on the side of its leaf nearest that point (blocks), so rooms drawn toward one point stand close
+  if (anchor) {
+    x = leaf.x + 1 + (anchor.x * 2 > leaf.x * 2 + leaf.w ? slackX : 0);
+    y = leaf.y + 1 + (anchor.y * 2 > leaf.y * 2 + leaf.h ? slackY : 0);
+  }
+  const blocks = { x, y, w: bw, h: bh };
 
   // A trimmed line comes off either side at random
   const shiftX = trimX > 0 && rng.random() < 0.5 ? 1 : 0;

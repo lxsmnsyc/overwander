@@ -254,6 +254,38 @@ describe('the barriers puzzle theme', () => {
     }
   }, 600_000);
 
+  it('keeps at most a third of the shortest way in corridors, the rooms standing close together', () => {
+    const spec = getPuzzle(PuzzleTheme.Barriers);
+
+    for (let depth = 0; depth < 8; depth++) {
+      let share = 0;
+
+      for (let seed = 0; seed < 15; seed++) {
+        const floor = drawWingFloor(depth, seed);
+        const [{ built }] = floor.puzzles;
+        let state = built.start;
+        let outside = 0;
+        const moves = spec.solve(built) ?? [];
+
+        expect(moves.length, `depth ${depth} seed ${seed}`).toBeGreaterThan(0);
+
+        // A move is in a corridor when it ends outside every room of the floor
+        for (const move of moves) {
+          state = spec.step(built, state, move).state;
+          const x = state.player % floor.width;
+          const y = Math.floor(state.player / floor.width);
+          const inside = floor.rooms.some(
+            (room) => x >= room.x && y >= room.y && x < room.x + room.w && y < room.y + room.h,
+          );
+
+          outside += inside ? 0 : 1;
+        }
+        share += outside / moves.length;
+      }
+      expect(share / 15, `depth ${depth}`).toBeLessThanOrEqual(1 / 3);
+    }
+  });
+
   it('draws hideout floors as a wing of barrier rooms that solves', () => {
     for (let seed = 0; seed < 20; seed++) {
       const floor = generateFloor({

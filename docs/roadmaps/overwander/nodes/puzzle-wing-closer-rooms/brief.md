@@ -1,7 +1,7 @@
 ---
 id: puzzle-wing-closer-rooms
 title: Wing rooms placed closer together
-status: todo
+status: active
 priority: could
 type: feature
 outline: false

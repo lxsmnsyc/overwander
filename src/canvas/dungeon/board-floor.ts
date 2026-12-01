@@ -34,6 +34,7 @@ import {
   readSpinnerTurns,
 } from '../../overworld/dungeon/puzzles/conveyors';
 import { isExitOpen, readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
+import { findClueRocks } from '../../overworld/dungeon/puzzles/clues';
 import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
 import { readStoneRoom, readStoneState } from '../../overworld/dungeon/puzzles/stones';
 import { type FloorLook, getFoeSheet, isRock } from './look';
@@ -480,6 +481,17 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
     if (puzzle.theme === PuzzleTheme.Stones) {
       for (const stone of readStoneState(puzzle.built, state).stones) {
         const seat = seatOf(stone);
+
+        if (seat != null) {
+          board.decorations.set(seat, Decoration.LooseBoulder);
+        }
+      }
+      continue;
+    }
+    // A clue room's rocks never move: each stays a loose boulder where the room was drawn
+    if (puzzle.theme === PuzzleTheme.Clues) {
+      for (const cell of findClueRocks(puzzle.built)) {
+        const seat = seatOf(cell);
 
         if (seat != null) {
           board.decorations.set(seat, Decoration.LooseBoulder);

@@ -103,11 +103,11 @@ export const VICTORY_ROAD_THEMES: readonly PuzzleTheme[] = [2, 9, 1];
 export const VICTORY_ROAD_FIRST: readonly PuzzleTheme[] = [2, 10];
 
 /**
- * A legendary lair's puzzle themes, Ice, Cracked and Dark, which each
+ * A legendary lair's puzzle themes, Ice, Cracked, Dark and Clues, which each
  * lair floor draws from. Written as the enum's numbers for the reason
  * `VICTORY_ROAD_THEMES` is. A test pins each to its name
  */
-export const LAIR_THEMES: readonly PuzzleTheme[] = [1, 7, 8];
+export const LAIR_THEMES: readonly PuzzleTheme[] = [1, 7, 8, 11];
 
 /**
  * A hideout's puzzle themes, Pads, Conveyors and Barriers, which each

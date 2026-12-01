@@ -249,7 +249,12 @@ describe('the lair plan', () => {
         }
       }
     }
-    expect([...LAIR_THEMES]).toEqual([PuzzleTheme.Ice, PuzzleTheme.Cracked, PuzzleTheme.Dark]);
+    expect([...LAIR_THEMES]).toEqual([
+      PuzzleTheme.Ice,
+      PuzzleTheme.Cracked,
+      PuzzleTheme.Dark,
+      PuzzleTheme.Clues,
+    ]);
   });
 
   it('draws each floor with its theme, a horde on the stairs and no stairs on the last', () => {

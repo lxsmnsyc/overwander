@@ -29,6 +29,7 @@ const THEMES: (PuzzleTheme | null)[] = [
   PuzzleTheme.Dark,
   PuzzleTheme.Ledges,
   PuzzleTheme.Stones,
+  PuzzleTheme.Clues,
 ];
 
 const KINDS = [HIDEOUT, LAIR, ELITE_FOUR, TRAIL, SUMMIT];
@@ -46,6 +47,7 @@ const DIGESTS: Record<string, string> = {
   '8': '3db631150eb2e7ba',
   '9': 'b85de8c748564dbc',
   '10': '5bad366c705d984e',
+  '11': '7c946aa89cc994cf',
 };
 
 /** The floor as text, byte for byte, so two floors compare equal only when they are the same */

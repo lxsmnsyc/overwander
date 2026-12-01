@@ -31,9 +31,16 @@ import {
   getPuzzle,
   getPuzzleSize,
   getPuzzleThemes,
+  isWing,
   registerPuzzle,
 } from '../../../../src/overworld/dungeon/puzzles/index';
 import { readLedgeRoom } from '../../../../src/overworld/dungeon/puzzles/ledges';
+import {
+  findClueExit,
+  getClueRocks,
+  readClueChain,
+  readClueLinks,
+} from '../../../../src/overworld/dungeon/puzzles/clues';
 import { readStoneState } from '../../../../src/overworld/dungeon/puzzles/stones';
 import { createSizedTestPuzzle, createWingTestPuzzle } from './fixture-themes';
 
@@ -65,6 +72,7 @@ const NAMES: Partial<Record<number, string>> = {
   [PuzzleTheme.Dark]: 'dark',
   [PuzzleTheme.Ledges]: 'ledges',
   [PuzzleTheme.Stones]: 'stones',
+  [PuzzleTheme.Clues]: 'clues',
   100: 'test-sized',
   101: 'test-wing',
 };
@@ -289,7 +297,7 @@ function drawSample(
   }
 
   // Pads, each pair joined by a dashed curve; the pairs the solution lands on are drawn bold, the rest faint
-  const links = readNumbers(built.extra, 'links');
+  const links = built.theme === PuzzleTheme.Clues ? [] : readNumbers(built.extra, 'links');
   const chain = new Set<number>();
   const chainMoves = spec.solve(built);
   if (chainMoves) {
@@ -315,6 +323,63 @@ function drawSample(
       parts.push(
         `<circle cx="${cx}" cy="${cy}" r="${half * 0.7}" fill="#8a4fd0" stroke="#e5d3ff" stroke-width="2"/>`,
       );
+    }
+  }
+
+  // A clue wing: each rock, and every exit labelled with where it leads
+  if (built.theme === PuzzleTheme.Clues && isWing(room)) {
+    const clues = readClueChain(built);
+    const table = readClueLinks(built);
+    const compass = ['N', 'E', 'S', 'W'];
+
+    for (const [index, clue] of clues.rooms.entries()) {
+      const wingRoom = room.rooms[clue.room];
+      const last = index + 1 === clues.rooms.length;
+
+      for (const cell of clue.rocks) {
+        const [cx, cy] = getCentre(cell);
+        parts.push(
+          `<circle cx="${cx}" cy="${cy}" r="${half * 0.78}" fill="#8d6e63" stroke="#4e342e" stroke-width="2"/>`,
+        );
+      }
+      parts.push(
+        `<text x="${(wingRoom.x + 0.3) * size}" y="${(wingRoom.y - 0.3) * size}" font-size="${size * 0.9}" font-weight="700" fill="#f4e8d0">room ${index + 1}: ${getClueRocks(clue.right)} rocks = ${compass[clue.right]}</text>`,
+      );
+      for (const direction of [0, 1, 2, 3] as const) {
+        const pad = findClueExit(wingRoom, direction, width);
+        let where = '1';
+
+        if (direction === clue.right) {
+          where = last ? 'OUT' : String(index + 2);
+        } else if (direction === (clue.right + 2) % 4) {
+          where = room.rooms[clue.end].role;
+        }
+        const [px, py] = getCentre(pad);
+        parts.push(
+          `<text x="${px}" y="${py + size * 0.3}" font-size="${size * 0.8}" font-weight="700" text-anchor="middle" fill="#fff" stroke="#3b1d6e" stroke-width="3" paint-order="stroke">${where}</text>`,
+        );
+      }
+    }
+    // Each landing cell as a small dot
+    for (const landing of table.values()) {
+      const [lx, ly] = getCentre(landing);
+      parts.push(`<circle cx="${lx}" cy="${ly}" r="${half * 0.3}" fill="#e67e22" stroke="#fff"/>`);
+    }
+
+    // The lobby's pad leads to room 1, and a dead end's pad leads back
+    for (const pad of table.keys()) {
+      const px = pad % width;
+      const py = Math.floor(pad / width);
+      const host = room.rooms.find(
+        (one) => px >= one.x && px < one.x + one.w && py >= one.y && py < one.y + one.h,
+      );
+
+      if (host?.role === 'entry' || host?.role === 'stash' || host?.role === 'fight') {
+        const [cx, cy] = getCentre(pad);
+        parts.push(
+          `<text x="${cx}" y="${cy + size * 0.3}" font-size="${size * 0.8}" font-weight="700" text-anchor="middle" fill="#fff" stroke="#3b1d6e" stroke-width="3" paint-order="stroke">${host.role === 'entry' ? '1' : 'back'}</text>`,
+        );
+      }
     }
   }
 
@@ -529,6 +594,24 @@ describe.skipIf(OUT === '')('puzzle renders', () => {
       await sharp(Buffer.from(svg), { density: 144 })
         .png()
         .toFile(join(OUT, `${name}.png`));
+
+      // A clue wing also gets one floor at depth 3, drawn large enough to read each label
+      if (theme === PuzzleTheme.Clues) {
+        const spec = getPuzzle(theme);
+        const floor = generateFloor({
+          seedKey: `render:${theme}`,
+          floor: 3,
+          kind: 1,
+          theme,
+          foes: FIGHTS,
+        });
+        const [puzzle] = floor.puzzles;
+        const big = drawSample(spec, puzzle.built, floor.height, 'depth 3', 28, floor);
+
+        await sharp(Buffer.from(composeSheet(`${name}, depth 3`, [big])), { density: 96 })
+          .png()
+          .toFile(join(OUT, `${name}-depth3.png`));
+      }
     });
   }
 });

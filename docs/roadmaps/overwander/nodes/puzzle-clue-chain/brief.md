@@ -1,7 +1,7 @@
 ---
 id: puzzle-clue-chain
 title: Clue rooms after the Lost Cave
-status: active
+status: done
 priority: could
 type: feature
 outline: false
@@ -11,6 +11,7 @@ spike: false
 gate: false
 added: 2026-11-29
 risk: low
+spent: 329206
 verify: pnpm exec vitest run test/overworld/dungeon/puzzles/clues
 owns:
   - src/overworld/dungeon/puzzles/clues.ts src/canvas/dungeon/painters/clues.ts test/overworld/dungeon/puzzles/clues*
@@ -37,8 +38,8 @@ The Lost Cave and the Dotted Hole. A floor-level theme: a chain of rooms, each w
 
 ## Acceptance
 
-- [ ] Every room's rock count matches its right exit; the opposite exit leads to a stash room.
-- [ ] A wrong exit puts the walker back in the first room.
-- [ ] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 200 seeds per depth 0 to 7.
-- [ ] Renders shown and approved by the maintainer.
-- [ ] Typecheck and oxlint on touched files pass; the theme's tests pass.
+- [x] Every room's rock count matches its right exit; the opposite exit leads to the room's own dead end (stash or fight). Every clue room has four exits, two of them back to the start (maintainer, 2026-12-01).
+- [x] A wrong exit puts the walker back in the first room.
+- [x] No reachable state is cut off from both doorways (from either doorway), and the theme passes `expectPuzzleContract` over 50 seeds per depth 0 to 7 (cut from 200 by the maintainer, 2026-11-30); a floor-level theme, so `expectWingContract`.
+- [x] Renders shown and approved by the maintainer.
+- [x] Typecheck and oxlint on touched files pass; the theme's tests pass.

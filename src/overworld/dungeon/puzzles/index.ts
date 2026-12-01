@@ -20,6 +20,7 @@ export const enum PuzzleTheme {
   Dark = 8,
   Ledges = 9,
   Stones = 10,
+  Clues = 11,
 } // append-only
 
 /** Where the walker stands and the theme's own state, serialisable. */
@@ -101,6 +102,12 @@ export interface PuzzleWing extends PuzzleRoom {
 export interface PuzzleWingSpec {
   /** How many `puzzle` rooms the theme wants beyond the entry, the exit and the dead ends, at a depth. */
   rooms(depth: number): number;
+  /**
+   * How many dead ends (stash and fight rooms together) the theme wants at a depth. The floor adds
+   * stash rooms to the room fights until it has that many, trainer ends or not. Left out, the
+   * floor's own count.
+   */
+  deadEnds?(depth: number): number;
   /**
    * Fills the wing's rooms and joins them with the theme's moves, so the walk from `entry` reaches
    * `exit` and every `keep` cell only through them. The built room's `room` is the wing.

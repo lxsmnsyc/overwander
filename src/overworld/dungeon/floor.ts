@@ -379,7 +379,12 @@ function drawWing(request: FloorRequest, draw: WingDraw): Floor | null {
   // The rooms the wing needs: the entry, the exit, the theme's rooms and a dead end per fight and stash
   const { ends, fights } = pickFoes(request);
   const branches = rollInt(rng, shape.branches[0], shape.branches[1]);
-  const stashCount = request.branchEnds === 'trainers' ? 0 : Math.max(1, branches - fights.length);
+  const wanted = draw.wing.deadEnds?.(request.floor);
+  let stashCount = request.branchEnds === 'trainers' ? 0 : Math.max(1, branches - fights.length);
+  // A theme that names its dead ends gets that many, the room fights counted, trainer ends or not
+  if (wanted != null) {
+    stashCount = Math.max(1, wanted - fights.length);
+  }
   const roles: WingRole[] = ['entry', 'exit'];
   for (let count = 0; count < puzzleCount; count++) {
     roles.push('puzzle');

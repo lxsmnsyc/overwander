@@ -1,6 +1,6 @@
 ---
 name: dungeon-puzzle
-version: 9
+version: 10
 status: frozen
 defined_by: dungeon-floors
 ---
@@ -17,7 +17,7 @@ The seam between the floor generator and each puzzle theme. dungeon-floors defin
 // src/overworld/dungeon/puzzles/index.ts
 export const enum PuzzleTheme {
   Plain = 0, Ice = 1, Boulders = 2, Gates = 3, Pads = 4, Conveyors = 5,
-  Barriers = 6, Cracked = 7, Dark = 8, Ledges = 9, Stones = 10,
+  Barriers = 6, Cracked = 7, Dark = 8, Ledges = 9, Stones = 10, Clues = 11,
 } // append-only
 
 export interface PuzzleState { player: number; extra: unknown } // cell index and theme-owned state, serialisable
@@ -59,6 +59,8 @@ export interface PuzzleWing extends PuzzleRoom { rooms: WingRoom[] } // rect = w
 export interface PuzzleWingSpec {
   /** How many `puzzle` rooms the theme wants beyond the entry, the exit and the dead ends. */
   rooms(depth: number): number;
+  /** Dead ends (stash and fight rooms together) the theme wants at a depth. Left out, the floor's own count. */
+  deadEnds?(depth: number): number;
   /** Fills the wing's rooms and joins them with the theme's moves; the built room's `room` is the wing. */
   build(rng: AleaRNG, wing: PuzzleWing, depth: number, tiles: Uint8Array, width: number): BuiltRoom;
 }
@@ -128,6 +130,7 @@ Painters draw on a 2D canvas over the board's chunk view, after it. The overlay 
 - `step` never throws on a wall. It returns the same state.
 - **Size.** A theme with `size` gets one puzzle room per floor, a gate on the main path. Before the partition, the layout takes out a leaf that holds the largest room and a block of rock round it (`partitionAround` in `layout.ts`); the path runs through that leaf and no branch puzzle is added. A theme without `size` is laid out as before, draw for draw. A size whose largest room (in whole blocks, with a block of rock each side) does not fit the first floor's 30 by 24 blocks, so more than 56 by 44 cells, makes `registerPuzzle` and the registry's load throw.
 - **Wing.** A theme with `wing` lays out the whole floor (`drawWing` in `floor.ts`): rooms in the partition's leaves with rock between them and no corridors. Room 0 is the entry (`entry`, floor role `entry`), room 1 the exit (`exit`, role `guard`), then `wing.rooms(depth)` theme rooms (`puzzle`), one dead end per room fight (`fight`, role `branch`) and the stashes (`stash`, role `branch`; at least one, none with `branchEnds: 'trainers'`). The foes and stashes are placed before the theme builds: the entry in the middle of room 0, the stairs in the corner of room 1 farthest from it, the guard one cell in front (sight 0), the boss on the stairs' corner on the last floor, each fight in the middle of its room (sight 0), each stash in a corner. Each room's `keep` lists those cells. The theme leaves them as plain floor and joins the rooms so `entry` reaches `exit` and every kept cell only through its moves; a stash or fight room joins exactly one other room. `Floor.puzzles` holds one gate puzzle whose `built.room` is the wing, its rectangle the whole floor, `entry` the floor's entry and `exit` the stairs (or the boss's cell). `solve`, `step` and `band` work on it as on a room.
+- **Wing dead ends (v10).** A wing theme with `deadEnds` gets that many dead end rooms: the room fights, then stash rooms for the rest (at least one), with trainer ends or not. Without it the floor's own count applies (stashes from the branch count, none with `branchEnds: 'trainers'`).
 - **Wing room sizes.** A wing theme without `size` puts its rooms in plain partition leaves, which hold rooms of at most 14 cells a side (`LEAF_STOP` 9 blocks less the rock), at `PUZZLE_ROOM`. A wing theme with `size` gets a leaf kept whole for each of its `wing.rooms(depth)` rooms (`partitionAround(rng, w, h, size, count)`), each cut from the largest piece of the floor left, so its rooms reach the size. The limit is what the floor shape can hold: on the first floor's 30 by 24 blocks, two or three rooms of 20 cells a side, with leaves left over for the entry, the exit and the dead ends. A draw that cannot place them all is drawn again and, past `FLOOR_TRIES`, becomes the maze; `expectWingContract` fails with a message naming the fallback.
 - **The walker on a wing.** `createFloorWalk` starts inside the puzzle whose rectangle holds the floor's entry, with the theme's starting state, and a walker found inside a wing without its state walks it afresh. Inside a wing the theme's `step` drives every move. A move that would land on an unbeaten foe is held; a horde, room fight or guard there engages (`contact`). The partner trail stands on plain floor behind the walker inside a wing. The store sets off the stairs and stashes inside a wing as it does outside puzzle rooms (`isWingAt` in `src/game/dungeon/rules.ts`).
 
@@ -157,3 +160,4 @@ It also exports `expectWingContract(spec, seeds = 40)` for floor-level themes: a
 - v7 (2026-11-30): theme 7 is Sootopolis thin ice (name kept): `cracked.ts` exports `ThinIce`, `readThinIce`, `countThinIce`, `isExitOpen` and `findStrandingTurns`, and drops `hasCrackedTrap`; its `built.extra` is `ThinIce | null`; its size is [9, 13, 9, 13] and its band ignores depth. `puzzle-tree.ts` adds `drawMaskedPath`, `canCoverOpen` and exports `canCoverBetween`; `drawDensePath` draws as before. Additive for every other theme. Built by puzzle-thin-ice.
 - v8 (2026-11-30): `Stop = 21` appended to `FloorTile`; theme 5 (conveyors) is a field of arrows with stop tiles, size [15, 20, 15, 20]: a step onto an arrow rides until rock, the rim, a stop or a doorway, and only stops and doorways are footing. `isLaneRidden` is removed; `CONVEYORS_REGRET` is 3; new exports are listed in the puzzle-conveyor-chain outcome. Additive for every other theme. Built by puzzle-conveyor-chain.
 - v9 (2026-12-01): `Stones = 10` appended to `PuzzleTheme`; `Stone = 22` and `Hole = 23` appended to `FloorTile`. Theme 10 is sliding stones: size [15, 18, 15, 18], `built.extra` is `{ holes }`, the walker's `extra` is `{ stones, filled }`; a push slides a stone to rock, the rim, a doorway or another stone, or into an open hole, which it fills. `getRoadTheme(floor, seedKey?)` draws Boulders or Stones for Victory Road's first floor. Additive for every other theme. Built by puzzle-sliding-stones.
+- v10 (2026-12-01): `Clues = 11` appended to `PuzzleTheme`; `PuzzleWingSpec.deadEnds?(depth)` lets a wing theme name how many dead ends its floor draws. Theme 11 is the clue chain: size [10, 12, 9, 10], clue rooms with four pad exits, rocks as a clock face naming the right exit, a dead end behind each opposite exit, `built.extra` is `{ rooms, links }`. `Stone` tiles also stand in a clue wing as rocks that never move. Lairs list it in `LAIR_THEMES`, so every existing lair seed draws its floor themes again. Additive for every other theme. Built by puzzle-clue-chain.

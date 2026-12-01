@@ -1,5 +1,26 @@
 # overwander
 
+## 4.55.0
+
+### Minor Changes
+
+- 2acaad2: Starting a battle now closes a shutter over the world: the two halves meet, hold a beat on the button, and open on the field. With reduce motion on, it is a short fade instead.
+- 0a278bd: - Dungeon floors gain ice, cracked, dark, warp pad, conveyor and barrier switch rooms, and side branches with Cut, Rock Smash and Surf blocks and a key for a locked door.
+  - The Companion Trail's partner walks one step behind the player on every floor.
+  - Past level 100 the Endless Stair's aces grow in held items and training instead of levels.
+  - Explorable legendary lairs: a gate beside the lair leads to cave floors of wild hordes that leave items, and a legendary with the Guardian ability to catch at the end.
+  - Syndicate hideouts: a Team Rocket cell sometimes holds a hideout of puzzle floors with the boss at the end, and from 1 December 2026 a stop no longer fields the boss.
+  - Conveyor rooms gain spinners that turn each time they are stepped on.
+  - A dungeon fight left by a reload still counts as fled; a replay test shows it could be rebuilt instead, which a later change may use.
+- 050e996: - The League tower, the Summit, the Companion Trail, the Endless Stair and the Battle Frontier are dungeons climbed with a locked party.
+  - A dungeon cleared this window shows as cleared on the board.
+  - A mark, a title or a symbol won for the first time in a dungeon shows as a toast, as in the single fights.
+
+### Patch Changes
+
+- 06cd437: The countdown before a battle now starts as soon as the field is drawn, instead of after a loading screen. Each pokemon appears as its sprite arrives, and the fight still waits for all of them before it starts.
+- 149f4df: Server calls whose arguments plain JSON cannot carry, such as dates, maps and sets, now reach the server instead of failing in the browser.
+
 ## 4.54.0
 
 ### Minor Changes

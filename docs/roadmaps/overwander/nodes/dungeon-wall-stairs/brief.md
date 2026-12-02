@@ -1,7 +1,7 @@
 ---
 id: dungeon-wall-stairs
 title: Floor exits as stairs set into the wall
-status: active
+status: done
 priority: should
 type: feature
 outline: false

@@ -4,7 +4,7 @@ import { Errored, Loading, type ParentProps, createEffect, onSettled } from 'sol
 import { HydrationScript, type JSX, httpStatus } from '@solidjs/web';
 import { fileRoutes } from '@solidjs/router/fs';
 import { pageRoutes } from 'virtual:file-routes';
-import AuthProvider from './auth/context';
+import AuthProvider, { SignedIn } from './auth/context';
 import ensureBattleData from './data/battle-data';
 import ensureLearnSets from './data/learnset-data';
 import registerWorldData from './data/world';
@@ -157,8 +157,10 @@ export default function App(): JSX.Element {
                   it would say so over a battle too */}
               <ToastProvider>
                 <Loading>{props.children}</Loading>
-                {/* Every form and conversation, wherever it was opened from */}
-                <FormHost />
+                {/* Every form and conversation, wherever it was opened from,
+                    under the signed-in player when there is one, since a
+                    form opened from the game reads them */}
+                <SignedIn fallback={<FormHost />}>{() => <FormHost />}</SignedIn>
                 {/* What the game says to everybody sits over every
                     page, the sign-in included: "down for maintenance"
                     is most use to somebody who cannot get in */}

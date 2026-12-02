@@ -1,4 +1,5 @@
 import type { CellPlacing } from '../overworld/chunk-view';
+import type { MotionView } from '../../game/dungeon/motion';
 import type { DungeonWalk } from '../../game/dungeon/store';
 import type { FloorBoard } from './board-floor';
 import paintOverlay, { type OverlayPlacer } from './draw';
@@ -22,6 +23,8 @@ export interface FloorOverlayProps {
   /** What the chunk view hands up, or null until it has */
   placing: CellPlacing | null;
   calling: string | null;
+  /** What a step is playing out, for the effects over cells */
+  motion?: MotionView | null;
 }
 
 export interface FloorOverlay {
@@ -91,7 +94,14 @@ export default function createFloorOverlay(
     };
 
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    marked = paintOverlay(context, { walk, board, placer, calling: props.calling, clock: now });
+    marked = paintOverlay(context, {
+      walk,
+      board,
+      placer,
+      calling: props.calling,
+      clock: now,
+      effects: props.motion?.effects,
+    });
   }
 
   frameId = requestAnimationFrame(tick);

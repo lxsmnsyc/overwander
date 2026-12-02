@@ -42,6 +42,13 @@ export const enum DemoFloor {
   Ledges = 6,
   Gates = 7,
   Trail = 8,
+  Ice = 9,
+  Cracked = 10,
+  Pads = 11,
+  Conveyors = 12,
+  Currents = 13,
+  Barriers = 14,
+  Stones = 15,
 }
 
 export const DEMO_FLOOR_OPTIONS: { value: DemoFloor; label: string }[] = [
@@ -51,6 +58,13 @@ export const DEMO_FLOOR_OPTIONS: { value: DemoFloor; label: string }[] = [
   { value: DemoFloor.Puzzle, label: 'Boulder rooms' },
   { value: DemoFloor.Ledges, label: 'Ledge rooms' },
   { value: DemoFloor.Gates, label: 'Gate rooms' },
+  { value: DemoFloor.Ice, label: 'Ice rooms' },
+  { value: DemoFloor.Cracked, label: 'Thin ice rooms' },
+  { value: DemoFloor.Pads, label: 'Warp pad rooms' },
+  { value: DemoFloor.Conveyors, label: 'Conveyor rooms' },
+  { value: DemoFloor.Currents, label: 'Current rooms' },
+  { value: DemoFloor.Barriers, label: 'Barrier rooms' },
+  { value: DemoFloor.Stones, label: 'Sliding stone rooms' },
   { value: DemoFloor.Lair, label: 'Lair floor' },
   { value: DemoFloor.Hideout, label: 'Hideout floor' },
   { value: DemoFloor.Trail, label: 'Companion Trail floor' },
@@ -158,10 +172,18 @@ const PUZZLE_FLOORS = new Map<DemoFloor, { theme: PuzzleTheme; floor: number }>(
   [DemoFloor.Puzzle, { theme: PuzzleTheme.Boulders, floor: 0 }],
   [DemoFloor.Ledges, { theme: PuzzleTheme.Ledges, floor: 1 }],
   [DemoFloor.Gates, { theme: PuzzleTheme.Gates, floor: 2 }],
+  // The themes that move the walker or a piece, shown for their motion
+  [DemoFloor.Ice, { theme: PuzzleTheme.Ice, floor: 2 }],
+  [DemoFloor.Cracked, { theme: PuzzleTheme.Cracked, floor: 2 }],
+  [DemoFloor.Pads, { theme: PuzzleTheme.Pads, floor: 2 }],
+  [DemoFloor.Conveyors, { theme: PuzzleTheme.Conveyors, floor: 2 }],
+  [DemoFloor.Currents, { theme: PuzzleTheme.Currents, floor: 2 }],
+  [DemoFloor.Barriers, { theme: PuzzleTheme.Barriers, floor: 2 }],
+  [DemoFloor.Stones, { theme: PuzzleTheme.Stones, floor: 1 }],
 ]);
 
 /** The score of a room that shows its theme as well as the demo asks */
-const FULL_SHOW: Record<number, number> = {
+const FULL_SHOW: Partial<Record<number, number>> = {
   [PuzzleTheme.Boulders]: 3,
   [PuzzleTheme.Ledges]: 3,
   [PuzzleTheme.Gates]: 2,
@@ -196,7 +218,11 @@ function scoreShowRoom(puzzle: FloorPuzzle): number {
     }
     return ramps.length === 0 ? 0 : 1 + (across ? 2 : 0);
   }
-  return readGateRoom(built).gates.length;
+  if (puzzle.theme === PuzzleTheme.Gates) {
+    return readGateRoom(built).gates.length;
+  }
+  // The other themes show well in any room of theirs
+  return 1;
 }
 
 /** The show floors drawn so far, by theme, so a pick draws its seeds once a page */
@@ -220,7 +246,7 @@ function drawShowFloor(theme: { theme: PuzzleTheme; floor: number }): Floor {
   let best: Floor | null = null;
   let bestScore = -1;
 
-  for (let seed = 0; seed < SHOW_SEEDS && bestScore < FULL_SHOW[theme.theme]; seed++) {
+  for (let seed = 0; seed < SHOW_SEEDS && bestScore < (FULL_SHOW[theme.theme] ?? 1); seed++) {
     const floor = generateFloor({
       seedKey: `demo-puzzle-${seed}`,
       floor: theme.floor,

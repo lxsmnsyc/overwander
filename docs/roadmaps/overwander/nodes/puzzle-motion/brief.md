@@ -36,8 +36,8 @@ Puzzles were built for their rules, not their look. A pushed boulder jumps to it
 ## Acceptance
 
 - [ ] Write `review.md` in this node: for each puzzle theme (ice, thin ice, cracked floor, dark, warp pads, conveyors, currents, barriers, sliding stones, boulders, ledges, clues), what moves, what it looks like now, and what it should look like. Show it to the maintainer before building.
-- [ ] Boulders and sliding stones slide cell by cell when pushed, with a push pose on the walker.
-- [ ] Ice, conveyors and currents carry the walker cell by cell at a forced pace, with a sliding pose and no input taken until it stops.
-- [ ] Warp pads, cracking floor and switching barriers each get a short effect.
+- [x] Boulders and sliding stones slide cell by cell when pushed, with a push pose on the walker.
+- [x] Ice, conveyors and currents carry the walker cell by cell at a forced pace, with a sliding pose and no input taken until it stops.
+- [x] Warp pads, cracking floor and switching barriers each get a short effect.
 - [ ] Recordings of each theme shown to the maintainer.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Typecheck and oxlint on touched files pass.

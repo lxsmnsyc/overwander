@@ -1,8 +1,10 @@
 import { BOARD_CELLS, type ProjectedPoint } from '../overworld/board';
+import type { MotionEffect } from '../../game/dungeon/motion';
 import type { FloorTile } from '../../data/overworld/dungeon-floors';
 import { readRoomState } from '../../game/dungeon/rules';
 import type { DungeonWalk } from '../../game/dungeon/store';
 import type { FloorBoard } from './board-floor';
+import paintEffects from './effects';
 import { getPainter, isBoardTile } from './painters';
 
 /**
@@ -33,6 +35,9 @@ export interface OverlayFrame {
   /** A foe whose challenge is up */
   calling: string | null;
   clock: number;
+  /** The short effects playing over cells, timed on the wall clock `now` reads */
+  effects?: readonly MotionEffect[];
+  now?: number;
 }
 
 /** How wide a quad is drawn across its near edge */
@@ -126,6 +131,18 @@ export default function paintOverlay(
       });
       drawn = true;
     }
+  }
+
+  // A pad's flash, a tile cracking, a barrier on its way up or down
+  if (frame.effects != null && frame.effects.length > 0) {
+    const played = paintEffects(target, frame.effects, {
+      board,
+      placer,
+      width: floor.width,
+      now: frame.now ?? Date.now(),
+    });
+
+    drawn = drawn || played;
   }
 
   // The mark over a calling foe

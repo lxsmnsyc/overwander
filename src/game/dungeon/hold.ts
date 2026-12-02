@@ -10,8 +10,16 @@ import type { DungeonStore } from './store';
  * A held direction steps again every pace, newest key first. A pressed
  * cell is walked to along the route the store reads off the floor's own
  * rules, one step a pace, and given up when a step goes nowhere (a foe,
- * a door) or a key is pressed
+ * a door) or a key is pressed.
+ *
+ * A forced move (an ice slide, a belt, a push) plays out cell by cell
+ * and takes no input until it stops: the walk waits it out before its
+ * next step, and a press or a pressed cell that arrives meanwhile is let
+ * go. A key still down when it stops goes on
  */
+
+/** How long a walk waits before it asks again whether a forced move has stopped */
+const WAIT_PACE = 30;
 
 export interface HeldWalk {
   /** A direction went down: step now, then every pace while it is held */
@@ -25,7 +33,7 @@ export interface HeldWalk {
 }
 
 export default function createHeldWalk(
-  store: Pick<DungeonStore, 'walk' | 'step' | 'route'>,
+  store: Pick<DungeonStore, 'walk' | 'step' | 'route' | 'moving'>,
   pace: number = STEP_PACE,
 ): HeldWalk {
   let held: Direction[] = [];
@@ -49,6 +57,12 @@ export default function createHeldWalk(
 
     if (current == null) {
       stop();
+      return;
+    }
+
+    // The next step waits for the carry or the push to stop
+    if (store.moving()) {
+      pacing = setTimeout(onward, WAIT_PACE);
       return;
     }
 
@@ -81,6 +95,11 @@ export default function createHeldWalk(
   }
 
   function press(direction: Direction): void {
+    // No input is taken while the walker is carried
+    if (store.moving()) {
+      return;
+    }
+
     const others: Direction[] = [];
 
     for (const one of held) {
@@ -110,6 +129,9 @@ export default function createHeldWalk(
   }
 
   function headFor(cell: number): void {
+    if (store.moving()) {
+      return;
+    }
     held = [];
     route = store.route(cell);
     begin();

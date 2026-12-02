@@ -11,6 +11,7 @@ import { findKeyBiome, findLairLegend, rollLairHorde } from '../../overworld/dun
 import { findKeyPartner, getPartnerNpc } from '../../overworld/npcs/partners';
 import type { DungeonWalk } from '../../game/dungeon/store';
 import { findPuzzleAt, readRoomState } from '../../game/dungeon/rules';
+import type { MotionPose, MotionView } from '../../game/dungeon/motion';
 import type { BoardGround, CellMark } from '../../overworld/board/ground';
 import { isBlockKind, mapDoorCells } from '../../overworld/dungeon/doors/index';
 import type { Floor, FloorDoor, FloorFoe } from '../../overworld/dungeon/floor';
@@ -156,6 +157,8 @@ export interface FloorBoard {
   decorations: Map<number, Decoration>;
   /** The partner walking behind the player, in the board's cells, on a Companion Trail only */
   follower: { at: [number, number]; sheet: string } | null;
+  /** How the walker is drawn while a slide, a push or a hop plays, or null for walking */
+  pose: MotionPose | null;
 }
 
 /** The world facing a floor direction is, as an index into `SPRITE_DIRECTIONS` */
@@ -389,11 +392,21 @@ function findPuzzleMark(
   return findBarrierMark(set === 0 ? 'a' : 'b', open.get(index) === set ? 'open' : 'shut');
 }
 
-/** Read a walk into what the board draws */
-export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
+/**
+ * Read a walk into what the board draws. While a motion plays (`shown`),
+ * the walker is drawn on the cell it has got to, a pushed piece where it
+ * has slid to, and a tile that is cracking whole: the walk itself is the
+ * rules' answer and does not change
+ */
+export function readFloorBoard(
+  walk: DungeonWalk,
+  look: FloorLook,
+  shown: MotionView | null = null,
+): FloorBoard {
   const { floor } = walk;
-  const atX = walk.cell % floor.width;
-  const atY = Math.floor(walk.cell / floor.width);
+  const standing = shown?.cell ?? walk.cell;
+  const atX = standing % floor.width;
+  const atY = Math.floor(standing / floor.width);
   const originX = atX - BOARD_CENTER;
   const originY = atY - BOARD_CENTER;
   /** A board cell's index for a floor cell, or null off the board */
@@ -411,6 +424,14 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
   const trench = look.ground === Biome.Volcano ? Biome.Mountain : Biome.Volcano;
   const marks = readBoulderMarks(walk);
   const cracks = readBrokenTiles(walk);
+
+  // A tile still cracking stands whole until it gives way
+  if (shown != null && shown.cracking.size > 0) {
+    for (const held of shown.cracking) {
+      cracks.broken.delete(held);
+    }
+    cracks.name += `w${[...shown.cracking].join(',')}`;
+  }
   const barriers = readOpenBarriers(walk);
   const spinners = readSpinnerRooms(walk);
   const doorAt = mapDoorCells(floor.doors);
@@ -473,6 +494,7 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
     foes: new Map(),
     decorations: new Map(),
     follower: null,
+    pose: shown?.pose ?? null,
   };
 
   // Each boulder where the walker's pushes left it, or where it starts in a room they are not in
@@ -514,6 +536,19 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
       if (seat != null) {
         board.decorations.set(seat, Decoration.LooseBoulder);
       }
+    }
+  }
+
+  // A pushed piece is where it has slid to, and not yet where the rules left it
+  if (shown?.piece != null) {
+    const resting = seatOf(shown.piece.hide);
+    const sliding = shown.piece.cell == null ? null : seatOf(shown.piece.cell);
+
+    if (resting != null) {
+      board.decorations.delete(resting);
+    }
+    if (sliding != null) {
+      board.decorations.set(sliding, Decoration.LooseBoulder);
     }
   }
 
@@ -559,7 +594,7 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
       board.foes.set(foe.id, seat);
     }
   }
-  placeFollower(walk, board);
+  placeFollower(walk, board, shown?.behind ?? walk.behind);
   return board;
 }
 
@@ -567,7 +602,7 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
  * The Companion Trail's partner, who walks the cell the player last
  * left. Nobody follows on any other kind of run
  */
-function placeFollower(walk: DungeonWalk, board: FloorBoard): void {
+function placeFollower(walk: DungeonWalk, board: FloorBoard, behind: number): void {
   const { floor, run } = walk;
 
   if (run.ref.kind !== DungeonKind.CompanionTrail) {
@@ -581,7 +616,7 @@ function placeFollower(walk: DungeonWalk, board: FloorBoard): void {
     return;
   }
   board.follower = {
-    at: [board.place + (walk.behind % floor.width), Math.floor(walk.behind / floor.width)],
+    at: [board.place + (behind % floor.width), Math.floor(behind / floor.width)],
     sheet: getPartnerNpc(partner).sheet,
   };
 }

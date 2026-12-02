@@ -103,6 +103,7 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
   const toast = useToast();
   const walk = createStoreSignal(props.store.walk);
   const busy = createStoreSignal(props.store.busy);
+  const motion = createStoreSignal(props.store.motion);
   /** The walk last shown, so the floor fades out over where the player stood */
   const [kept, setKept] = createSignal<DungeonWalk | null>(null);
   /** The foe whose challenge is up */
@@ -250,6 +251,7 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
           <>
             <FloorCanvas
               walk={current()}
+              motion={motion()}
               charset={props.charset}
               calling={calling()}
               onPress={(x, y) => {

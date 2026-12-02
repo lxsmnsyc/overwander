@@ -9,6 +9,7 @@ import {
   hasDarkRoom,
 } from '../../../canvas/dungeon/look';
 import Weather from '../../../data/overworld/weather';
+import type { MotionView } from '../../../game/dungeon/motion';
 import type { DungeonWalk } from '../../../game/dungeon/store';
 import { createLoad } from '../../app/create-load';
 import ChunkCanvas, { type CellPlacing } from '../chunk-canvas';
@@ -40,6 +41,8 @@ const NOTHING_SET = new Set<number>();
 
 export default function FloorCanvas(props: {
   walk: DungeonWalk;
+  /** What the walker and the pieces are showing while a step plays out, or null at rest */
+  motion?: MotionView | null;
   charset: string;
   calling: string | null;
   onPress: (x: number, y: number) => void;
@@ -53,7 +56,9 @@ export default function FloorCanvas(props: {
   const look = createMemo((): FloorLook =>
     getFloorLook(props.walk.run.ref.kind, props.walk.floor, sight.latest() ?? undefined),
   );
-  const board = createMemo((): FloorBoard => readFloorBoard(props.walk, look()));
+  const board = createMemo((): FloorBoard =>
+    readFloorBoard(props.walk, look(), props.motion ?? null),
+  );
   const [placing, setPlacing] = createSignal<CellPlacing | null>(null);
 
   onSettled(() => {
@@ -74,6 +79,9 @@ export default function FloorCanvas(props: {
       },
       get calling() {
         return props.calling;
+      },
+      get motion() {
+        return props.motion ?? null;
       },
     });
 
@@ -124,6 +132,7 @@ export default function FloorCanvas(props: {
         auras={NOTHING}
         decorations={board().decorations}
         follower={board().follower}
+        pose={board().pose}
         spawns={board().spawns}
         goal={null}
         label={label}

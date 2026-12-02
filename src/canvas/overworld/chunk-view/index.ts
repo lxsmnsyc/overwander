@@ -241,6 +241,10 @@ function inQuad(point: { x: number; y: number }, corners: { x: number; y: number
   return inside;
 }
 
+/** How far a pushing player leans into the way they go, and how high a hop lifts them, as shares of their height */
+const LEAN_SHARE = 0.07;
+const HOP_SHARE = 0.3;
+
 export { type RiddenCoat, type SpawnCoat, isTurningPress, slideGain };
 
 /**
@@ -348,6 +352,13 @@ export interface ChunkCanvasProps {
    * out, nothing is drawn
    */
   follower?: { at: [number, number]; sheet: string } | null;
+  /**
+   * How the player is drawn while they cross a cell: `slide` holds the
+   * standing pose (carried, not walking), `push` leans them into the
+   * way they go as the walk plays, and `hop` holds the pose and lifts
+   * them in an arc over the move. Left out or null, they walk
+   */
+  pose?: 'slide' | 'push' | 'hop' | null;
   /**
    * Leave off the board's own furniture: the compass marks, the ring
    * round the player's cell, and the haze at the rim. A dungeon floor
@@ -1261,7 +1272,9 @@ export default function createChunkView(
    */
   const slide = { x: props.at[0], y: props.at[1] };
   /** Where the last step went to, and how long it was: 1, or √2 diagonally */
-  const stepped = { x: props.at[0], y: props.at[1], stride: 1 };
+  const stepped = { x: props.at[0], y: props.at[1], stride: 1, reach: 1 };
+  /** How far the player is drawn off their cell: a hop's lift and a push's lean, in fractions of their height */
+  const gait = { lift: 0, leanX: 0, leanY: 0 };
   /**
    * How high the ground under the player stands, eased the way their
    * step is. The picture is centred on it, so walking up a terrace
@@ -4291,8 +4304,13 @@ export default function createChunkView(
           if (!shade(walker.shadowOf(spot.x, spot.y, thrown))) {
             walker.drawShadow(context, spot.x, spot.y, thrown);
           }
-          if (!place(walker.quadOf(spot.x, spot.y, walking))) {
-            walker.draw(context, spot.x, spot.y, walking);
+          // A hop lifts them off the ground, which keeps its shadow; a push leans them toward the way
+          const tall = walker.sourceFrameHeight * walking.scale;
+          const upX = spot.x + gait.leanX * tall * LEAN_SHARE;
+          const upY = spot.y - gait.lift * tall * HOP_SHARE + gait.leanY * tall * LEAN_SHARE;
+
+          if (!place(walker.quadOf(upX, upY, walking))) {
+            walker.draw(context, upX, upY, walking);
           }
         }
         // Everything from here is nearer the camera than they are,
@@ -4614,7 +4632,8 @@ export default function createChunkView(
 
     if (goalX !== stepped.x || goalY !== stepped.y) {
       // Anything longer than a diagonal is a jump, which snaps anyway
-      stepped.stride = Math.min(Math.hypot(goalX - stepped.x, goalY - stepped.y), Math.SQRT2);
+      stepped.reach = Math.hypot(goalX - stepped.x, goalY - stepped.y);
+      stepped.stride = Math.min(stepped.reach, Math.SQRT2);
       stepped.x = goalX;
       stepped.y = goalY;
     }
@@ -4637,17 +4656,33 @@ export default function createChunkView(
       // turned them to face it
       heading = facingToward(0, 0, props.facing[0], props.facing[1]);
       walker?.stop();
+      gait.lift = 0;
+      gait.leanX = 0;
+      gait.leanY = 0;
     } else if (span > 0) {
       const gain = slideGain(span, elapsed, stepped.stride);
+      const pose = props.pose ?? null;
 
       heading = facingToward(slide.x, slide.y, goalX, goalY);
       slide.x += (dx / span) * gain;
       slide.y += (dy / span) * gain;
-      walker?.advanceBy(gain * CELL_STRIDE);
+      if (pose === 'slide' || pose === 'hop') {
+        // Carried or in the air: the standing pose, not a walk
+        walker?.stop();
+      } else {
+        walker?.advanceBy(gain * CELL_STRIDE);
+      }
       strideUntil = clock + SLIDE_PACE * stepped.stride;
+      // A hop's arc over the whole move, and a push's lean into the way they go
+      gait.lift = pose === 'hop' ? Math.sin(Math.PI * Math.max(0, 1 - span / stepped.reach)) : 0;
+      gait.leanX = pose === 'push' ? dx / span : 0;
+      gait.leanY = pose === 'push' ? dy / span : 0;
     } else {
       heading = facingToward(0, 0, props.facing[0], props.facing[1]);
       walker?.stop();
+      gait.lift = 0;
+      gait.leanX = 0;
+      gait.leanY = 0;
     }
     if (heading !== facing) {
       dirty = true;

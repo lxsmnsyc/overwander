@@ -28,6 +28,7 @@ import { findKeyPartner } from '../../overworld/npcs/partners';
 import { type FightRental, findFightRental } from './entry';
 import type { ActiveBattle } from '../session/types';
 import { type Store, createStore } from '../store';
+import createMotionPlayer, { type MotionView, readMotion } from './motion';
 import {
   type FloorOpenings,
   type FloorWalk,
@@ -147,6 +148,13 @@ export interface DungeonStore {
   ) => Promise<'cleared' | 'locked' | 'busy' | 'barred' | 'failed' | null>;
   /** After a reload: read the run again and stand on its floor's entry. Resolves whether one is live */
   resume: (ref: DungeonRef) => Promise<boolean>;
+  /**
+   * What the board draws of the walker and the pieces while a step plays out (a slide, a push,
+   * a hop, a warp), or null when nothing moves. The walk is the rules' answer, whole at once
+   */
+  motion: Store<MotionView | null>;
+  /** Whether the walker is being carried or pushing: a step is refused until it stops */
+  moving: () => boolean;
   /** One step, or a turn toward a cell that cannot be walked */
   step: (direction: Direction) => DungeonStep;
   /**
@@ -184,6 +192,7 @@ function readBeaten(run: DungeonRunRecord): ReadonlySet<string> {
 export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
   const walk = createStore<DungeonWalk | null>(null);
   const busy = createStore(false);
+  const player = createMotionPlayer();
   /** The run whose clear call failed twice, asked again on the next action or resume */
   let pendingClear: string | null = null;
   /** Whether the last drop was refused and said so, so a retry stays quiet */
@@ -203,6 +212,8 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
   }
 
   function enter(run: DungeonRunRecord): void {
+    player.clear();
+
     const clearing = deps.fieldMoves?.(run) ?? NO_FIELD_MOVES;
 
     walk.set({
@@ -236,6 +247,7 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
   }
 
   function close(run: DungeonRunRecord): void {
+    player.clear();
     walk.set(null);
     deps.closed(run);
   }
@@ -483,7 +495,8 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
 
     const current = walk.get();
 
-    if (current == null || busy.get() || current.fighting != null) {
+    // A forced move takes no input until it stops
+    if (current == null || busy.get() || current.fighting != null || player.moving()) {
       return STOOD;
     }
 
@@ -496,8 +509,15 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
       start(fall(next));
     } else if (result.contact != null) {
       start(engage(next, result.contact, false));
-    } else if (result.moved) {
-      arrive(next);
+    } else if (result.moved || result.changed.length > 0) {
+      const motion = readMotion(current, next, direction);
+
+      if (motion != null) {
+        player.play(motion);
+      }
+      if (result.moved) {
+        arrive(next);
+      }
     }
     return { moved: result.moved, changed: result.changed };
   }
@@ -746,5 +766,19 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     }
   }
 
-  return { walk, busy, enter, open, resume, step, route, reach, leave, fought, release };
+  return {
+    walk,
+    busy,
+    motion: player.view,
+    moving: player.moving,
+    enter,
+    open,
+    resume,
+    step,
+    route,
+    reach,
+    leave,
+    fought,
+    release,
+  };
 }

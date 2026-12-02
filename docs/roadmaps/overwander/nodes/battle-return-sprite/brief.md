@@ -32,6 +32,6 @@ When a battle in a dungeon ends, the player is drawn as the default Red sprite e
 
 ## Acceptance
 
-- [ ] The walker is drawn in the equipped charset after every battle, in dungeons and on the overworld.
-- [ ] Sweep every place that draws the player after a scene change (battle end, floor change, run end) for the same default.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] The walker is drawn in the equipped charset after every battle, in dungeons and on the overworld.
+- [x] Sweep every place that draws the player after a scene change (battle end, floor change, run end) for the same default.
+- [x] Typecheck and oxlint on touched files pass.

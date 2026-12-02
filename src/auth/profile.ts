@@ -145,6 +145,19 @@ export const getProfileBatched = batchedQuery(
   { limit: 50 },
 );
 
+/** The charset each player was last seen wearing, by uid */
+const seenSprites = new Map<string, string>();
+
+/**
+ * The charset a player was last seen wearing, or the default before any
+ * answer. A board that remounts after a battle starts from this rather
+ * than from the default, so the walker is not drawn as Red while the
+ * profile is read again
+ */
+export function getSeenSprite(uid: string): string {
+  return seenSprites.get(uid) ?? DEFAULT_CHARSET;
+}
+
 /**
  * Follow the profile as it changes. Gold moves whenever the player
  * earns or spends, and the balance should not wait for a reload
@@ -155,7 +168,13 @@ export function watchProfile(uid: string, onChange: (profile: Profile | null) =>
     PROFILE_TABLE,
     `id=eq.${uid}`,
     async () => getProfileBatched(uid),
-    onChange,
+    (profile) => {
+      // Kept for the next board to mount, which starts before this answers
+      if (profile != null) {
+        seenSprites.set(uid, profile.sprite);
+      }
+      onChange(profile);
+    },
     asProfile,
   );
 }

@@ -28,7 +28,7 @@ import LRUMap from '../../../core/lru-map';
 import { type Direction, actionOf, forTheGame } from '../../app/keys';
 import settings from '../../app/settings';
 import { DEFAULT_CHARSET } from '../../../data/overworld/charsets';
-import { watchProfile } from '../../../auth/profile';
+import { getSeenSprite, watchProfile } from '../../../auth/profile';
 import { getLocalOffset } from '../../../model/local-time';
 import { localNow, serverNow } from '../../../auth/clock';
 import { type RaidView, isRaidLandmark } from '../../../auth/raids';
@@ -140,7 +140,7 @@ export default function OverworldBoard(props: {
    * is earned. Watched rather than read once: changing it in the
    * profile should change who is standing on the chunk behind it
    */
-  const [charset, setCharset] = createSignal(DEFAULT_CHARSET);
+  const [charset, setCharset] = createSignal(getSeenSprite(untrack(me).uid));
 
   createEffect(
     () => me().uid,

@@ -18,6 +18,7 @@ hud_level: 'Nv{level}'
 hud_out: debilitado
 hud_leave: Salir
 hud_waiting: Esperando al servidor
+transit_entering: Entrando
 
 entry_open: 'Un intento nuevo. Lleva hasta {max} Pokémon: se quedan en el intento hasta que acabe y solo tus propias medicinas los curan.'
 entry_resume: 'Tu intento sigue abierto en la planta {floor}.'

@@ -1,13 +1,15 @@
-import { Show, createEffect, createSignal, onSettled } from 'solid-js';
+import { Show, createEffect, createSignal, onCleanup, onSettled } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { Direction as FloorDirection } from '../../../data/overworld/dungeon-floors';
 import type { DungeonEntry } from '../../../game/dungeon/entry';
 import type { EncounterRecord } from '../../../model/encounter-record';
 import type { DungeonStore, DungeonWalk } from '../../../game/dungeon/store';
 import createHeldWalk from '../../../game/dungeon/hold';
+import createTransit from '../../../game/dungeon/transit';
+import type { Floor } from '../../../overworld/dungeon/floor';
 import type { ActiveBattle } from '../../../game/session/types';
 import type { Store } from '../../../game/store';
-import { RUN_PARTY_LIMIT } from '../../../model/dungeon-record';
+import { DungeonKind, RUN_PARTY_LIMIT } from '../../../model/dungeon-record';
 import { CAVERN } from '../../../canvas/sky';
 import { type Direction, actionOf, forTheGame } from '../../app/keys';
 import settings from '../../app/settings';
@@ -18,6 +20,7 @@ import sayItems from '../../items/say-items';
 import { useToast } from '../../styled';
 import FloorCanvas from './FloorCanvas';
 import DungeonHud from './Hud';
+import DungeonTransition from './Transition';
 import { askEngage, askLeave, describeNotice, enterDungeon, showResult, showStairs } from './flows';
 import type { PartyMember } from './hud-text';
 import readLockedParty from './party';
@@ -106,6 +109,14 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
   const motion = createStoreSignal(props.store.motion);
   /** The walk last shown, so the floor fades out over where the player stood */
   const [kept, setKept] = createSignal<DungeonWalk | null>(null);
+  const transit = createTransit();
+  const card = createStoreSignal(transit.state);
+  /** The walk shown until the card has closed over a change of floor, so the old floor stays under it */
+  const [held, setHeld] = createSignal<DungeonWalk | null>(null);
+  /** The floor, its number and the walk last seen, to tell a new floor from a step on the same one */
+  let lastFloor: Floor | null = null;
+  let lastNumber = 0;
+  let lastWalk: DungeonWalk | null = null;
   /** The foe whose challenge is up */
   const [calling, setCalling] = createSignal<string | null>(null);
   /** Let go of any held arrow, set once the keys are listened to */
@@ -174,7 +185,34 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
     };
   });
 
-  const shown = (): DungeonWalk | null => walk() ?? kept();
+  // A card covers each new floor: entering and every change of floor
+  createEffect(walk, (now) => {
+    if (now == null) {
+      lastFloor = null;
+      lastWalk = null;
+      transit.cancel();
+      return;
+    }
+    if (now.floor !== lastFloor) {
+      const from = lastFloor == null ? null : lastNumber;
+
+      setHeld(lastWalk);
+      lastFloor = now.floor;
+      lastNumber = now.run.floor + 1;
+      stopKeys();
+      transit.begin({ entering: from == null, floor: now.run.floor + 1, from });
+    }
+    lastWalk = now;
+  });
+
+  onCleanup(() => {
+    transit.dispose();
+  });
+
+  /** The card is still closing, so the floor behind it is the old one, or none on entering */
+  const covering = (): boolean => card()?.phase === 'closing';
+  const shownKind = (): DungeonKind => (walk() ?? kept())?.run.ref.kind ?? DungeonKind.EliteFour;
+  const shown = (): DungeonWalk | null => (covering() ? held() : (walk() ?? kept()));
 
   const leave = (): void => {
     stopKeys();
@@ -197,7 +235,7 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
     const walking = createHeldWalk(props.store);
 
     const down = (event: KeyboardEvent): void => {
-      if (props.store.walk.get() == null || !forTheGame(event)) {
+      if (props.store.walk.get() == null || transit.state.get() != null || !forTheGame(event)) {
         return;
       }
 
@@ -240,45 +278,54 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
   });
 
   return (
-    <div
-      class={`motion-crossfade absolute inset-0 transition-opacity duration-300
+    <>
+      <div
+        class={`motion-crossfade absolute inset-0 transition-opacity duration-300
         ${walk() == null ? 'pointer-events-none' : ''}`}
-      style={{ opacity: walk() == null ? 0 : 1, 'background-color': CAVERN.colour }}
-      aria-hidden={walk() == null ? 'true' : undefined}
-    >
-      <Show when={shown()}>
-        {(current) => (
-          <>
-            <FloorCanvas
-              walk={current()}
-              motion={motion()}
-              charset={props.charset}
-              calling={calling()}
-              onPress={(x, y) => {
-                const direction = findDirectionTo(current(), x, y);
+        style={{
+          opacity: walk() == null || (covering() && card()?.entering === true) ? 0 : 1,
+          'background-color': CAVERN.colour,
+        }}
+        aria-hidden={walk() == null ? 'true' : undefined}
+      >
+        <Show when={shown()}>
+          {(current) => (
+            <>
+              <FloorCanvas
+                walk={current()}
+                motion={motion()}
+                charset={props.charset}
+                calling={calling()}
+                onDrawn={transit.ready}
+                onPress={(x, y) => {
+                  const direction = findDirectionTo(current(), x, y);
 
-                if (direction == null) {
-                  return;
-                }
-                // A cell beside the player is a step (or a reach); a far one is walked to
-                if (isBeside(current(), x, y)) {
-                  head(direction);
-                } else {
-                  stopKeys();
-                  headFor(y * current().floor.width + x);
-                }
-              }}
-            />
-            <DungeonHud
-              walk={current()}
-              busy={busy()}
-              readParty={props.readParty ?? readLockedParty}
-              refresh={props.refresh ?? 0}
-              onLeave={leave}
-            />
-          </>
-        )}
+                  if (direction == null) {
+                    return;
+                  }
+                  // A cell beside the player is a step (or a reach); a far one is walked to
+                  if (isBeside(current(), x, y)) {
+                    head(direction);
+                  } else {
+                    stopKeys();
+                    headFor(y * current().floor.width + x);
+                  }
+                }}
+              />
+              <DungeonHud
+                walk={current()}
+                busy={busy()}
+                readParty={props.readParty ?? readLockedParty}
+                refresh={props.refresh ?? 0}
+                onLeave={leave}
+              />
+            </>
+          )}
+        </Show>
+      </div>
+      <Show when={card()}>
+        {(state) => <DungeonTransition state={state()} kind={shownKind()} />}
       </Show>
-    </div>
+    </>
   );
 }

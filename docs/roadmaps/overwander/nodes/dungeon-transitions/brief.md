@@ -32,8 +32,8 @@ Entering a dungeon and taking the stairs cut straight to the next floor. They ne
 
 ## Acceptance
 
-- [ ] Entering shows a full-screen transition with the dungeon's name and kind before the first floor; taking stairs shows the floor number going to the next.
-- [ ] The transition covers the floor's load, so no half-drawn floor shows.
-- [ ] Reduce motion swaps the animation for a fade.
+- [x] Entering shows a full-screen transition with the dungeon's name and kind before the first floor; taking stairs shows the floor number going to the next.
+- [x] The transition covers the floor's load, so no half-drawn floor shows.
+- [x] Reduce motion swaps the animation for a fade.
 - [ ] A mockup approved by the maintainer before it is built.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Typecheck and oxlint on touched files pass.

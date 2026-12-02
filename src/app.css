@@ -706,3 +706,67 @@
     transform: translateY(0) scale(1);
   }
 }
+
+/**
+ * The dungeon transition card (`src/components/overworld/dungeon/Transition.tsx`).
+ * It wipes down over the screen, its lines rise in behind it, and it
+ * lifts away. Under reduce motion the distances are nothing and
+ * `--shutter-fade` is 0, so each part only fades
+ */
+@keyframes transit-in {
+  from {
+    opacity: var(--shutter-fade, 1);
+    clip-path: inset(0 0 100% 0);
+  }
+
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes transit-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--motion-slide)));
+  }
+}
+
+@keyframes transit-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-slide));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes transit-drop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--motion-slide)));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes transit-meter {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}

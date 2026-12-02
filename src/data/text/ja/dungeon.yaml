@@ -16,6 +16,7 @@ hud_level: 'Lv{level}'
 hud_out: ひんし
 hud_leave: でる
 hud_waiting: サーバーの へんじを まっている
+transit_entering: はいります
 
 entry_open: 'あたらしい ちょうせん。 ポケモンを {max}ひきまで つれていける。 おわるまで ほかでは つかえず、 かいふくは じぶんの どうぐだけ。'
 entry_resume: 'まだ {floor}かいで ちょうせんの とちゅうだ。'

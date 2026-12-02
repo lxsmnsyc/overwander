@@ -46,6 +46,8 @@ export default function FloorCanvas(props: {
   charset: string;
   calling: string | null;
   onPress: (x: number, y: number) => void;
+  /** The board has been drawn from the walk it was last handed */
+  onDrawn?: () => void;
 }): JSX.Element {
   let overlayCanvas: HTMLCanvasElement | undefined;
   // Read only on a floor with a dark room: two cells until it lands, five once a light is among them
@@ -141,6 +143,7 @@ export default function FloorCanvas(props: {
         }}
         onPlaced={(_spotOf, found) => {
           setPlacing(found ?? null);
+          props.onDrawn?.();
         }}
       />
       <canvas

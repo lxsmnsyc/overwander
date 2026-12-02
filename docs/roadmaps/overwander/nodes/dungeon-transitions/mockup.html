@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dungeon transitions, mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Nunito:wght@400;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --parchment: #0b1020; --paper: #141c33; --line: #2e3d5e; --line-soft: #1d2742;
+    --tide: #4a8bf0; --gold: #f7c969; --ink: #e9f0fb; --muted: #9aa8c0;
+    --settle: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.56,.64,1); --exit: cubic-bezier(.5,0,.75,0);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #05070f; color: var(--ink); font: 15px Nunito, ui-rounded, system-ui, sans-serif; }
+  h1, h2 { font-family: Fredoka, ui-rounded, system-ui, sans-serif; font-weight: 600; margin: 0 0 8px; }
+  p.note { color: var(--muted); max-width: 70ch; margin: 0 0 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; margin-bottom: 32px; }
+  .frame { position: relative; overflow: hidden; border: 2px solid var(--line); border-radius: 18px; background: #0f1a14; }
+  .desktop { width: 960px; height: 540px; }
+  .phone { width: 300px; height: 540px; }
+  .caption { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 6px; }
+
+  /* The card: covers everything, opaque. */
+  .card {
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+    background:
+      repeating-linear-gradient(135deg, rgba(74,139,240,.05) 0 2px, transparent 2px 28px),
+      radial-gradient(ellipse at 50% 42%, #1b2748 0%, var(--parchment) 70%);
+  }
+  .stack { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px; }
+  .pill {
+    font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+    background: var(--tide); color: #fff; border-radius: 999px; padding: 4px 14px;
+    box-shadow: 0 3px 0 #1f4f9f;
+  }
+  .disc {
+    display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%;
+    background: var(--paper); border: 2px solid var(--line); box-shadow: 0 6px 0 #070b16, 0 18px 28px -10px rgba(0,0,0,.6);
+  }
+  .disc svg { width: 52px; height: 52px; stroke: var(--gold); fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .name { font-family: Fredoka, ui-rounded, system-ui, sans-serif; font-weight: 600; font-size: 40px; line-height: 1.1; margin: 0; }
+  .rule { width: 160px; height: 4px; border-radius: 2px; background: var(--gold); }
+  .floor { font-family: Fredoka, ui-rounded, system-ui, sans-serif; font-weight: 600; font-size: 22px; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .meter { width: 120px; height: 6px; border-radius: 3px; background: var(--line-soft); overflow: hidden; margin-top: 12px; }
+  .meter i { display: block; height: 100%; width: 40%; background: var(--tide); border-radius: 3px; }
+
+  /* Stairs */
+  .small { display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 800; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+  .small svg { width: 20px; height: 20px; stroke: var(--gold); fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .was { font-family: Fredoka, ui-rounded, system-ui, sans-serif; font-weight: 600; font-size: 28px; color: var(--muted); opacity: .55; font-variant-numeric: tabular-nums; }
+  .to { font-family: Fredoka, ui-rounded, system-ui, sans-serif; font-weight: 600; font-size: 72px; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .to b { color: var(--gold); }
+  .chev { width: 28px; height: 28px; stroke: var(--tide); fill: none; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+
+  .phone .name { font-size: 30px; }
+  .phone .to { font-size: 56px; }
+
+  /* Timeline */
+  .timeline { display: flex; gap: 0; width: 960px; border: 2px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 8px; }
+  .timeline div { padding: 10px 12px; font-size: 13px; border-right: 2px solid var(--line); background: var(--paper); }
+  .timeline div:last-child { border-right: 0; }
+  .timeline b { display: block; color: var(--gold); font-family: Fredoka, ui-rounded, system-ui, sans-serif; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Dungeon transitions</h1>
+<p class="note">Full-screen card in the Field Kit night palette. It is opaque from the first frame, so the floor underneath is never seen half drawn. One card per entry and per stairs change.</p>
+
+<div class="timeline">
+  <div style="flex:240"><b>0 to 240 ms</b>cover: wash wipes down (settle), content rises in on a 30 ms stagger</div>
+  <div style="flex:560"><b>hold, at least 900 ms entry, 700 ms stairs</b>floor loads behind the card; stays until the floor has drawn, never past 5 s</div>
+  <div style="flex:392"><b>392 ms</b>reveal: card fades and lifts away on the exit curve</div>
+</div>
+<p class="note">Reduce motion: no wipe or rise, the card fades in and out in 120 ms and the hold is unchanged.</p>
+
+<h2>Entry</h2>
+<div class="row">
+  <div><p class="caption">Desktop</p><div class="frame desktop"><div class="card"><div class="stack">
+    <span class="pill">Entering</span>
+    <span class="disc"><svg viewBox="0 0 24 24"><path d="M4.5 16.5 3 7.5l4.875 3.75L12 4.5l4.125 6.75L21 7.5l-1.5 9h-15Z"/><path d="M4.5 20.25h15"/></svg></span>
+    <p class="name">League Tower</p>
+    <span class="rule"></span>
+    <span class="floor">Floor 1</span>
+    <span class="meter"><i></i></span>
+  </div></div></div></div>
+  <div><p class="caption">Phone</p><div class="frame phone"><div class="card"><div class="stack">
+    <span class="pill">Entering</span>
+    <span class="disc"><svg viewBox="0 0 24 24"><path d="M4.5 16.5 3 7.5l4.875 3.75L12 4.5l4.125 6.75L21 7.5l-1.5 9h-15Z"/><path d="M4.5 20.25h15"/></svg></span>
+    <p class="name">League Tower</p>
+    <span class="rule" style="width:120px"></span>
+    <span class="floor">Floor 1</span>
+    <span class="meter"><i></i></span>
+  </div></div></div></div>
+</div>
+
+<h2>Stairs</h2>
+<div class="row">
+  <div><p class="caption">Desktop</p><div class="frame desktop"><div class="card"><div class="stack">
+    <span class="small"><svg viewBox="0 0 24 24"><path d="M3 20.25h4.5v-4.5H12v-4.5h4.5V6.75H21"/><path d="M15.75 3h5.25v5.25"/></svg>Endless Stair</span>
+    <span class="was">Floor 3</span>
+    <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+    <span class="to"><b>Floor 4</b></span>
+    <span class="rule"></span>
+    <span class="meter"><i></i></span>
+  </div></div></div></div>
+  <div><p class="caption">Phone</p><div class="frame phone"><div class="card"><div class="stack">
+    <span class="small"><svg viewBox="0 0 24 24"><path d="M3 20.25h4.5v-4.5H12v-4.5h4.5V6.75H21"/><path d="M15.75 3h5.25v5.25"/></svg>Endless Stair</span>
+    <span class="was">Floor 3</span>
+    <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+    <span class="to"><b>Floor 4</b></span>
+    <span class="rule" style="width:120px"></span>
+    <span class="meter"><i></i></span>
+  </div></div></div></div>
+</div>
+<p class="note">On stairs the old floor number sits dim above and the new one lands large below (it drops in from above on the spring curve, the old one lifts out). Entry uses the kind's emblem from the gate set, drawn from the same path data.</p>
+</body>
+</html>

@@ -24,6 +24,7 @@ const KEYS = [
   'hud_out',
   'hud_leave',
   'hud_waiting',
+  'transit_entering',
   'entry_open',
   'entry_resume',
   'entry_cleared',

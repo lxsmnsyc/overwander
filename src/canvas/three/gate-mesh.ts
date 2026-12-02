@@ -10,6 +10,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   NearestFilter,
+  type Object3D,
   PlaneGeometry,
   RepeatWrapping,
   SRGBColorSpace,
@@ -17,7 +18,19 @@ import {
   type Texture,
 } from 'three';
 import type { Colour } from '../gl/colour';
-import { HOLOGRAM_PIXELS, paintHologram } from '../gate/emblem';
+import { MEDALLION_PIXELS, paintMedallion } from '../gate/emblem';
+import {
+  HALO_ALPHA,
+  HALO_PIXELS,
+  HALO_SPAN,
+  POOL_ALPHA,
+  POOL_REACH,
+  RAYS_ALPHA,
+  RAYS_PIXELS,
+  RAYS_SPAN,
+  paintHalo,
+  paintRays,
+} from '../gate/glow';
 import {
   GATE_STEP_SHADES,
   GATE_STONE,
@@ -30,6 +43,7 @@ import {
   getEmblemBob,
   getGateLight,
   getGateShade,
+  getRayTurn,
 } from '../gate/parts';
 import { type GateState, type GateStyle, getGateStyle } from '../gate/registry';
 import { BRICK, SLAB, type StoneTile, readStoneTile } from '../gate/stone';
@@ -448,6 +462,12 @@ const FADING_ORDER = 2;
 /** The glass, the night's wash among it, is drawn at render order 3, so a lifted emblem comes after it */
 const LIFT_ORDER = 4;
 
+/** The light a lit emblem throws is drawn after the glass, and before the lifted emblem itself */
+const LIGHT_ORDER = 3.5;
+
+/** What each piece of a lit emblem's light is called in the scene, for finding it */
+export const GATE_LIGHT = 'gate-light';
+
 /** What the lifted emblem is called in the scene, for finding it */
 export const EMBLEM_LIFT = 'gate-emblem-lift';
 
@@ -512,6 +532,65 @@ function createDisc(pixels: number, edge: number): DataTexture {
   return createPixels(bytes, pixels, pixels, false);
 }
 
+/** A smooth round patch, opaque in the middle and fading to nothing at its edge */
+function createSoft(): CanvasTexture {
+  const canvas = document.createElement('canvas');
+
+  canvas.width = 64;
+  canvas.height = 64;
+
+  const paint = canvas.getContext('2d');
+
+  if (paint != null) {
+    const fade = paint.createRadialGradient(32, 32, 0, 32, 32, 32);
+
+    fade.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    fade.addColorStop(0.5, 'rgba(255, 255, 255, 0.55)');
+    fade.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    paint.fillStyle = fade;
+    paint.fillRect(0, 0, 64, 64);
+  }
+
+  const texture = new CanvasTexture(canvas);
+
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** The material of a light drawn as added glow, over everything and hiding nothing */
+function createLightLook(map: Texture): MeshBasicMaterial {
+  return new MeshBasicMaterial({
+    map,
+    transparent: true,
+    blending: AdditiveBlending,
+    depthTest: false,
+    depthWrite: false,
+  });
+}
+
+/** A painted light as a smooth texture */
+function createLight(
+  paintLight: (target: CanvasRenderingContext2D, colour: string) => void,
+  size: number,
+  colour: string,
+): CanvasTexture {
+  const canvas = document.createElement('canvas');
+
+  canvas.width = size;
+  canvas.height = size;
+
+  const paint = canvas.getContext('2d');
+
+  if (paint != null) {
+    paintLight(paint, colour);
+  }
+
+  const texture = new CanvasTexture(canvas);
+
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
 /** The beam as a trapezoid standing on the upright, its top narrower than its foot */
 function createBeamShape(parts: GateParts): BufferGeometry {
   const beam = parts.beam;
@@ -557,8 +636,14 @@ interface Model {
   brick: BufferGeometry;
   slab: BufferGeometry;
   paint: BufferGeometry;
-  hologram: CanvasTexture;
+  medallion: CanvasTexture;
+  /** The lit emblem's halo and rays, painted in its own light, or null while it is dark */
+  halo: CanvasTexture | null;
+  rays: CanvasTexture | null;
   emblem: PlaneGeometry;
+  haloShape: PlaneGeometry;
+  raysShape: PlaneGeometry;
+  poolShape: PlaneGeometry;
   beam: BufferGeometry;
   pool: PlaneGeometry;
   shadow: PlaneGeometry;
@@ -577,6 +662,13 @@ interface Standing {
   beam: Mesh | null;
   beamLook: MeshBasicMaterial | null;
   pool: MeshBasicMaterial | null;
+  /** The light a lit emblem throws, each drawn after the glass */
+  halo: Mesh | null;
+  haloLook: MeshBasicMaterial | null;
+  rays: Mesh | null;
+  raysLook: MeshBasicMaterial | null;
+  cast: MeshBasicMaterial | null;
+  lights: Object3D[];
 }
 
 /** The textures every gate shares, made the first time a gate is drawn */
@@ -586,6 +678,8 @@ interface Shared {
   fade: Texture;
   pool: Texture;
   shadow: Texture;
+  /** A smooth round patch, for the light and the shade a lit emblem casts down */
+  soft: Texture;
 }
 
 export default function createGateMeshes(scene: Scene): GateMeshes {
@@ -600,6 +694,7 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       fade: createFade(),
       pool: createDisc(16, 0.6),
       shadow: createDisc(16, 0.75),
+      soft: createSoft(),
     };
     return shared;
   }
@@ -612,26 +707,26 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       return known;
     }
 
-    // The solid parts, then the hologram painted for this state
+    // The solid parts, then the medallion painted for this state
     const parts = gateParts(style, state);
     const shapes = buildModel(parts);
     const canvas = document.createElement('canvas');
 
-    canvas.width = HOLOGRAM_PIXELS;
-    canvas.height = HOLOGRAM_PIXELS;
+    canvas.width = MEDALLION_PIXELS;
+    canvas.height = MEDALLION_PIXELS;
 
     const paint = canvas.getContext('2d');
     const look = getGateStyle(style);
 
     if (paint != null) {
-      paintHologram(paint, parts.emblem, look.emblem, look.trim);
+      paintMedallion(paint, parts.emblem, look.emblem, look.trim);
     }
-    const hologram = new CanvasTexture(canvas);
+    const medallion = new CanvasTexture(canvas);
 
-    hologram.colorSpace = SRGBColorSpace;
-    hologram.magFilter = NearestFilter;
-    hologram.minFilter = NearestFilter;
-    hologram.generateMipmaps = false;
+    medallion.colorSpace = SRGBColorSpace;
+    medallion.magFilter = NearestFilter;
+    medallion.minFilter = NearestFilter;
+    medallion.generateMipmaps = false;
 
     // The flat pieces: the pool lies on the stairwell's mouth, the shadow on the ground
     const pool = new PlaneGeometry((parts.beam?.pool ?? 0) * 2, (parts.beam?.pool ?? 0) * 2);
@@ -640,6 +735,12 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
     pool.rotateX(-Math.PI / 2);
     shadow.rotateX(-Math.PI / 2);
 
+    // The light a lit emblem throws, in its own colour
+    const lit = parts.emblem.glow;
+    const poolShape = new PlaneGeometry(POOL_REACH * 2, POOL_REACH * 2);
+
+    poolShape.rotateX(-Math.PI / 2);
+
     const model: Model = {
       parts,
       shapes,
@@ -647,8 +748,13 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       brick: shapes.brick.build(),
       slab: shapes.slab.build(),
       paint: shapes.paint.build(),
-      hologram,
+      medallion,
+      halo: lit == null ? null : createLight(paintHalo, HALO_PIXELS, lit),
+      rays: lit == null ? null : createLight(paintRays, RAYS_PIXELS, lit),
       emblem: new PlaneGeometry(parts.emblem.size, parts.emblem.size),
+      haloShape: new PlaneGeometry(parts.emblem.size * HALO_SPAN, parts.emblem.size * HALO_SPAN),
+      raysShape: new PlaneGeometry(parts.emblem.size * RAYS_SPAN, parts.emblem.size * RAYS_SPAN),
+      poolShape,
       beam: createBeamShape(parts),
       pool,
       shadow,
@@ -694,11 +800,10 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
     shadow.frustumCulled = false;
     group.add(shadow);
 
-    // The emblem, a see-through hologram that hides nothing behind it
+    // The emblem, cut out of its medallion by alpha
     const emblemLook = new MeshBasicMaterial({
-      map: model.hologram,
-      transparent: true,
-      depthWrite: false,
+      map: model.medallion,
+      alphaTest: 0.5,
       side: DoubleSide,
     });
     const emblem = new Mesh(model.emblem, emblemLook);
@@ -713,7 +818,7 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
 
     if (model.parts.emblem.glow != null) {
       liftLook = new MeshBasicMaterial({
-        map: model.hologram,
+        map: model.medallion,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -762,8 +867,50 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       pool.frustumCulled = false;
       group.add(pool);
     }
+
+    // The light a lit emblem throws: rays and a halo square to the screen, and a pool on the dais
+    const lights: Object3D[] = [];
+    let halo: Mesh | null = null;
+    let haloLook: MeshBasicMaterial | null = null;
+    let rays: Mesh | null = null;
+    let raysLook: MeshBasicMaterial | null = null;
+    let cast: MeshBasicMaterial | null = null;
+
+    if (model.halo != null && model.rays != null) {
+      haloLook = createLightLook(model.halo);
+      halo = new Mesh(model.haloShape, haloLook);
+      raysLook = createLightLook(model.rays);
+      rays = new Mesh(model.raysShape, raysLook);
+      cast = new MeshBasicMaterial({
+        map: textures.soft,
+        color: model.parts.emblem.glow ?? '#ffffff',
+        transparent: true,
+        blending: AdditiveBlending,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -8,
+      });
+
+      const spill = new Mesh(model.poolShape, cast);
+
+      spill.position.y = model.parts.dais[1].y1 + 0.006;
+      for (const light of [rays, halo, spill]) {
+        light.name = GATE_LIGHT;
+        light.frustumCulled = false;
+        light.renderOrder = LIGHT_ORDER;
+        group.add(light);
+        lights.push(light);
+      }
+    }
     scene.add(group);
     return {
+      halo,
+      haloLook,
+      rays,
+      raysLook,
+      cast,
+      lights,
       group,
       stone,
       shadow: shade,
@@ -829,22 +976,42 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       } else {
         one.emblemLook.color.setRGB(1, 1, 1);
       }
-      // Always blended, so its fade is its opacity alone
-      one.emblemLook.opacity = gate.alpha;
+      fadeMaterial(one.emblemLook, gate.alpha);
+      // The cut-out is tested against the faded alpha, so it is lowered with it
+      one.emblemLook.alphaTest = 0.5 * gate.alpha;
       one.shadow.opacity = SHADOW_ALPHA * gate.alpha;
 
       // While it fades the whole gate is drawn after the sprites, so they show through it
       const order = gate.alpha < 1 ? FADING_ORDER : 0;
 
       for (const part of one.group.children) {
+        if (one.lights.includes(part)) {
+          continue;
+        }
         part.renderOrder = part === one.lifted ? LIFT_ORDER : order;
       }
 
       // The emblem faces the camera: turned with it, and leaned back as far as the board is
       one.emblem.rotation.set(-view.lean, view.yaw, 0, 'YXZ');
-      // And a lit one floats, rising and falling on the beam's pulse
+      // A lit one floats, rising and falling on the beam's pulse
       one.emblem.position.y =
         model.parts.emblem.y + (model.parts.emblem.glow == null ? 0 : getEmblemBob(clock));
+
+      // Its light follows it, the halo and rays square to the screen as it is
+      if (one.halo != null && one.haloLook != null) {
+        one.halo.position.copy(one.emblem.position);
+        one.halo.rotation.copy(one.emblem.rotation);
+        one.haloLook.opacity = HALO_ALPHA * pulse * gate.alpha;
+        pulsing = true;
+      }
+      if (one.rays != null && one.raysLook != null) {
+        one.rays.position.copy(one.emblem.position);
+        one.rays.rotation.set(-view.lean, view.yaw, getRayTurn(clock), 'YXZ');
+        one.raysLook.opacity = RAYS_ALPHA * pulse * gate.alpha;
+      }
+      if (one.cast != null) {
+        one.cast.opacity = POOL_ALPHA * pulse * gate.alpha;
+      }
 
       // Lifted over the night as far as the gate is solid
       if (one.lifted != null && one.liftLook != null) {
@@ -892,6 +1059,9 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
         one.liftLook?.dispose();
         one.beamLook?.dispose();
         one.pool?.dispose();
+        one.haloLook?.dispose();
+        one.raysLook?.dispose();
+        one.cast?.dispose();
       }
     }
     standing.clear();
@@ -899,8 +1069,13 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       model.brick.dispose();
       model.slab.dispose();
       model.paint.dispose();
-      model.hologram.dispose();
+      model.medallion.dispose();
       model.emblem.dispose();
+      model.halo?.dispose();
+      model.rays?.dispose();
+      model.haloShape.dispose();
+      model.raysShape.dispose();
+      model.poolShape.dispose();
       model.beam.dispose();
       model.pool.dispose();
       model.shadow.dispose();
@@ -912,6 +1087,7 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       shared.fade.dispose();
       shared.pool.dispose();
       shared.shadow.dispose();
+      shared.soft.dispose();
       shared = null;
     }
   }

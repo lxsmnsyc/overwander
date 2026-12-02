@@ -57,9 +57,8 @@ export interface GatePlacedCap {
 
 /**
  * The emblem, a square that always faces the camera. The renderer draws a
- * hologram in it: the art alone, in light, with no plate behind it. Its
- * lines are `ink`, the haze round them is `haze`, and the whole is drawn
- * at `strength`, so the sky and the frame show through it
+ * medallion in it: a disc in `back` with a `rim`, a ring of `glow` round it
+ * when lit, and the art inside
  */
 export interface GateEmblemPart {
   /** Its middle */
@@ -72,11 +71,9 @@ export interface GateEmblemPart {
   art: 'style' | 'padlock';
   /** Drawn in greys, for a gate cleared this window */
   grey: boolean;
-  ink: string;
-  haze: string;
-  /** How solid the hologram is drawn, 0 to 1 */
-  strength: number;
-  /** The light a lit emblem gives off, or null while it is dark */
+  back: string;
+  rim: string;
+  /** The ring of light round a lit emblem, or null */
   glow: string | null;
 }
 
@@ -161,7 +158,7 @@ export const GATE_SPAN = EMBLEM_SIZE;
 /** The greys a cleared gate's caps and emblem go */
 const GREY = '#9a9a9a';
 const GREY_BACK = '#7d7d7d';
-const GREY_INK = '#d6d6d6';
+const RIM = '#f4efe0';
 
 /** Two `#rrggbb` colours mixed, `share` of the way from the first to the second */
 export function mixColour(from: string, to: string, share: number): string {
@@ -322,9 +319,8 @@ export function gateParts(style: GateStyle, state: GateState): GateParts {
     size: EMBLEM_SIZE,
     art: state === GateState.Locked ? 'padlock' : 'style',
     grey: cleared,
-    ink: cleared ? GREY_INK : mixColour(look.trim, '#ffffff', open ? 0.6 : 0.35),
-    haze: cleared ? GREY_BACK : look.trim,
-    strength: getHologramStrength(open, cleared),
+    back: cleared ? GREY_BACK : look.trim,
+    rim: RIM,
     glow: open ? glow : null,
   };
 
@@ -416,14 +412,6 @@ export function getGateShade(
   return Math.min(GATE_SHADE_TOP, shade + Math.max(0, ny) * SLOPE_LIFT);
 }
 
-/** How solid an open, a locked and a cleared gate's hologram is drawn */
-function getHologramStrength(open: boolean, cleared: boolean): number {
-  if (open) {
-    return 0.9;
-  }
-  return cleared ? 0.45 : 0.65;
-}
-
 /** How many sprite ticks one step of the beam's pulse holds: every second tick, 12 steps a second */
 const PULSE_TICKS = 2;
 
@@ -440,7 +428,7 @@ export function getBeamPulse(clock: number): number {
   return 0.85 + 0.15 * Math.sin((step / PULSE_STEPS) * Math.PI * 2);
 }
 
-/** How far a lit hologram rises and falls over its rest, in cells */
+/** How far a lit emblem rises and falls over its rest, in cells */
 const BOB_REACH = 0.06;
 
 /**
@@ -452,4 +440,12 @@ export function getEmblemBob(clock: number): number {
   const step = Math.floor(clock / (SPRITE_TICK * PULSE_TICKS)) % PULSE_STEPS;
 
   return BOB_REACH * Math.sin((step / PULSE_STEPS) * Math.PI * 2);
+}
+
+/** How far the light's rays turn in one step of the beam's pulse, in radians */
+const RAY_TURN = 0.012;
+
+/** How far the rays behind a lit emblem have turned at this moment of the board's clock */
+export function getRayTurn(clock: number): number {
+  return Math.floor(clock / (SPRITE_TICK * PULSE_TICKS)) * RAY_TURN;
 }

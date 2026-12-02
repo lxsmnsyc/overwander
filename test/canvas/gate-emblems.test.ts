@@ -222,13 +222,19 @@ describe('the emblem icons', () => {
 });
 
 describe('both boards', () => {
-  /** A canvas whose context takes every call the hologram makes */
+  /** A canvas whose context takes every call the medallion makes */
   function createCanvas(): unknown {
     const { context } = createRecorder();
     const paint = Object.assign(context, {
       clearRect() {},
       fillRect() {},
       drawImage() {},
+      createRadialGradient: () => ({ addColorStop() {} }),
+      arc() {},
+      beginPath() {},
+      closePath() {},
+      moveTo() {},
+      fill() {},
       getImageData: (_x: number, _y: number, width: number, height: number) => ({
         data: new Uint8ClampedArray(width * height * 4),
       }),
@@ -246,7 +252,7 @@ describe('both boards', () => {
     expect(made).toEqual(expect.arrayContaining([...EMBLEM_PATHS.padlock]));
   }
 
-  it('strokes the icons into the scene holograms', () => {
+  it('strokes the icons into the scene medallions', () => {
     vi.stubGlobal('document', { createElement: createCanvas });
 
     const scene = new Scene();
@@ -263,10 +269,10 @@ describe('both boards', () => {
     meshes.dispose();
   });
 
-  it('strokes the icons into the canvas fallback holograms', () => {
+  it('strokes the icons into the canvas fallback medallions', () => {
     vi.stubGlobal('document', { createElement: createCanvas });
 
-    // No case before this one paints on the fallback, so none of its holograms are kept yet
+    // No case before this one paints on the fallback, so none of its medallions are kept yet
     const { context } = createRecorder();
     const board = Object.assign(context, {
       beginPath() {},

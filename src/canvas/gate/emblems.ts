@@ -8,13 +8,13 @@ import type { GateEmblem } from './registry';
  * (`src/components/icons.tsx`): path data on a 24 unit square, stroked with
  * round caps and joins at one weight, so the emblems and the padlock
  * read as one set with each other and with the rest of the game. Both
- * boards paint them through `paintHologram`, from this module, so the
+ * boards paint them through `paintMedallion`, from this module, so the
  * WebGL scene and the canvas fallback show the same thing.
  *
- * Each is stroked in white over a shadow of the same stroke in the trim's
- * dark. The hologram keeps only the light of what is painted, so the white
- * stroke becomes its lines and the shadow drops out. A cleared gate's form
- * is the same paths in greys.
+ * Each is stroked in white on the trim the medallion's disc is filled with,
+ * over a shadow of the same stroke in the trim's dark, so it reads against a
+ * light trim such as the League's gold. A cleared gate's form is the same
+ * paths in greys.
  */
 
 /** The square the path data is written on, as the interface's icons are */

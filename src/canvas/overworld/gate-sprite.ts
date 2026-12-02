@@ -1,5 +1,17 @@
 import type { Painter } from '../gl/quad-batch';
-import { HOLOGRAM_PIXELS, paintHologram } from '../gate/emblem';
+import { MEDALLION_PIXELS, paintMedallion } from '../gate/emblem';
+import {
+  HALO_ALPHA,
+  HALO_PIXELS,
+  HALO_SPAN,
+  POOL_REACH,
+  RAYS_ALPHA,
+  RAYS_PIXELS,
+  RAYS_SPAN,
+  POOL_ALPHA as SPILL_ALPHA,
+  paintHalo,
+  paintRays,
+} from '../gate/glow';
 import {
   GATE_SHADE_TOP,
   GATE_STEP_SHADES,
@@ -14,6 +26,7 @@ import {
   getEmblemBob,
   getGateLight,
   getGateShade,
+  getRayTurn,
 } from '../gate/parts';
 import { type BoardGate, getGateStyle } from '../gate/registry';
 import { BRICK, SLAB, type StoneTile } from '../gate/stone';
@@ -131,24 +144,24 @@ function getTintedTile(tile: StoneTile, tint: Rgb): HTMLCanvasElement {
   return canvas;
 }
 
-/** The hologram of each style and state, painted once */
-const holograms = new Map<string, HTMLCanvasElement>();
+/** The medallion of each style and state, painted once */
+const medallions = new Map<string, HTMLCanvasElement>();
 
-function getHologram(gate: BoardGate, parts: GateParts): HTMLCanvasElement {
+function getMedallion(gate: BoardGate, parts: GateParts): HTMLCanvasElement {
   const key = `${gate.style}|${gate.state}`;
-  const known = holograms.get(key);
+  const known = medallions.get(key);
 
   if (known != null) {
     return known;
   }
-  const canvas = createCanvas(HOLOGRAM_PIXELS, HOLOGRAM_PIXELS);
+  const canvas = createCanvas(MEDALLION_PIXELS, MEDALLION_PIXELS);
   const paint = canvas.getContext('2d');
   const look = getGateStyle(gate.style);
 
   if (paint != null) {
-    paintHologram(paint, parts.emblem, look.emblem, look.trim);
+    paintMedallion(paint, parts.emblem, look.emblem, look.trim);
   }
-  holograms.set(key, canvas);
+  medallions.set(key, canvas);
   return canvas;
 }
 
@@ -589,14 +602,30 @@ function drawPool(pen: Pen, parts: GateParts): void {
   pen.target.restore();
 }
 
-/** The box the emblem's hologram is drawn in, square to the screen at its full size, where it has floated to */
+/** The light a lit emblem lets fall on the dais */
+function drawSpill(pen: Pen, parts: GateParts): void {
+  const glow = parts.emblem.glow;
+
+  if (glow == null || pen.view.flat) {
+    return;
+  }
+  const top = parts.dais[1].y1 + 0.006;
+  const pulse = getBeamPulse(pen.view.clock);
+
+  pen.target.save();
+  pen.target.globalCompositeOperation = 'lighter';
+  drawRound(pen, top, POOL_REACH, 0.15, readRgb(glow), SPILL_ALPHA * pulse);
+  pen.target.restore();
+}
+
+/** The box the emblem's medallion is drawn in, square to the screen at its full size */
 export function getEmblemRect(
   gate: BoardGate,
   view: GateView,
   parts: GateParts = gateParts(gate.style, gate.state),
 ): GateRect {
   const emblem = parts.emblem;
-  // A lit hologram floats on the beam's pulse; seen from above it lies still
+  // A lit emblem floats on the beam's pulse; seen from above it lies still
   const bob = emblem.glow == null || view.flat ? 0 : getEmblemBob(view.clock);
   const middle = view.project(emblem.x, emblem.z, emblem.y + bob);
   const size = emblem.size * view.cell;
@@ -635,6 +664,7 @@ export function paintGate(
   // Down the stairwell, and the light pooled on its mouth
   drawStairwell(pen, parts);
   drawPool(pen, parts);
+  drawSpill(pen, parts);
 
   // The frame, back to front: each pillar with its cap, each lintel with
   // its band, and the beam in the middle of them. A lintel is drawn
@@ -683,7 +713,7 @@ export function paintGate(
   // The emblem over it all, square to the screen
   const rect = getEmblemRect(gate, view, parts);
 
-  target.drawImage(getHologram(gate, parts), rect.left, rect.top, rect.width, rect.height);
+  target.drawImage(getMedallion(gate, parts), rect.left, rect.top, rect.width, rect.height);
   target.restore();
   target.imageSmoothingEnabled = smoothing;
 }
@@ -733,15 +763,107 @@ export function measureGate(
   return { left, top: high, width: right - left, height: low - high };
 }
 
+/** The quad batch has no added light, only screen, which lifts a bright ground less, so its light is drawn stronger */
+const SCREEN_BOOST = 1.8;
+
+/** The painted halo and rays of each light, kept */
+const lights = new Map<string, HTMLCanvasElement>();
+
+function getLight(kind: 'halo' | 'rays', colour: string): HTMLCanvasElement {
+  const key = `${kind}|${colour}`;
+  const known = lights.get(key);
+
+  if (known != null) {
+    return known;
+  }
+  const size = kind === 'halo' ? HALO_PIXELS : RAYS_PIXELS;
+  const canvas = createCanvas(size, size);
+  const paint = canvas.getContext('2d');
+
+  if (paint != null) {
+    if (kind === 'halo') {
+      paintHalo(paint, colour);
+    } else {
+      paintRays(paint, colour);
+    }
+  }
+  lights.set(key, canvas);
+  return canvas;
+}
+
+/**
+ * The light a lit emblem throws, added over the board: rays turning behind
+ * it and a halo round it. Drawn after the night's
+ * wash, so it stands out of the dark as a light does
+ */
+export function drawGateLight(
+  context: CanvasRenderingContext2D,
+  batch: Painter | null,
+  stamped: StampedGate,
+): void {
+  const { glow, emblem, clock, alpha } = stamped;
+
+  if (glow == null) {
+    return;
+  }
+  const pulse = getBeamPulse(clock);
+  const middleX = emblem.left + emblem.width / 2;
+  const middleY = emblem.top + emblem.height / 2;
+  const layers: { kind: 'halo' | 'rays'; span: number; strength: number; turn: number }[] = [
+    { kind: 'rays', span: RAYS_SPAN, strength: RAYS_ALPHA, turn: getRayTurn(clock) },
+    { kind: 'halo', span: HALO_SPAN, strength: HALO_ALPHA, turn: 0 },
+  ];
+  for (const layer of layers) {
+    const picture = getLight(layer.kind, glow);
+    const half = (emblem.width * layer.span) / 2;
+    const strength = layer.strength * pulse * alpha;
+
+    if (batch == null) {
+      context.save();
+      context.globalCompositeOperation = 'lighter';
+      context.globalAlpha = strength;
+      context.translate(middleX, middleY);
+      context.rotate(layer.turn);
+      context.drawImage(picture, -half, -half, half * 2, half * 2);
+      context.restore();
+      continue;
+    }
+    const corners: { x: number; y: number }[] = [];
+    const cos = Math.cos(layer.turn);
+    const sin = Math.sin(layer.turn);
+
+    for (const [x, y] of [
+      [-half, -half],
+      [half, -half],
+      [half, half],
+      [-half, half],
+    ]) {
+      corners.push({ x: middleX + x * cos - y * sin, y: middleY + x * sin + y * cos });
+    }
+    batch.quad(
+      picture,
+      { x: 0, y: 0, width: picture.width, height: picture.height },
+      corners,
+      Math.min(1, strength * SCREEN_BOOST),
+      undefined,
+      'smooth',
+      'screen',
+    );
+  }
+}
+
 /** A gate stamped this frame, for lifting its emblem over the night */
 export interface StampedGate {
   /** The board cell it stands on */
   index: number;
   gate: BoardGate;
-  /** Where its hologram was drawn, the hologram itself, and how solid the gate was drawn */
+  /** Where its medallion was drawn, the medallion itself, and how solid the gate was drawn */
   emblem: GateRect;
-  hologram: HTMLCanvasElement;
+  medallion: HTMLCanvasElement;
   alpha: number;
+  /** The light it throws, or null while it is dark, and the clock it was drawn at */
+  glow: string | null;
+  clock: number;
 }
 
 /** How far past the gate's own box its picture is cut, in CSS pixels, so no edge is clipped */
@@ -872,7 +994,15 @@ export function createGateStamps(): GateStamps {
         alpha,
       );
     }
-    return { index, gate, emblem, hologram: getHologram(gate, parts), alpha };
+    return {
+      index,
+      gate,
+      emblem,
+      medallion: getMedallion(gate, parts),
+      alpha,
+      glow: parts.emblem.glow,
+      clock: view.clock,
+    };
   }
 
   function forget(kept: ReadonlySet<number>): void {

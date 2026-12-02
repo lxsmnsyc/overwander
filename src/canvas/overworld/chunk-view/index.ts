@@ -69,6 +69,7 @@ import {
   type GateView,
   type StampedGate,
   createGateStamps,
+  drawGateLight,
 } from '../../../canvas/overworld/gate-sprite';
 import QuadBatch, { type Painter } from '../../../canvas/gl/quad-batch';
 import Bakery, { type Baked } from '../../../canvas/bakery';
@@ -4445,6 +4446,11 @@ export default function createChunkView(
     // by as much as the night took
     const night = props.underground ? 0 : getAmbient(worldTime(), props.latitude).depth;
 
+    // An open gate's emblem throws light, added over the wash by day and by night
+    for (const stamped of stampedGates) {
+      drawGateLight(context, batch, stamped);
+    }
+
     if (night > 0) {
       for (const { middle, beacon } of glowing) {
         const picture =
@@ -4468,7 +4474,7 @@ export default function createChunkView(
       }
 
       // So is an open gate's emblem, as the scene leaves it out of the night
-      for (const { gate, emblem, hologram, alpha } of stampedGates) {
+      for (const { gate, emblem, medallion, alpha } of stampedGates) {
         if (gate.state !== GateState.Open) {
           continue;
         }
@@ -4479,13 +4485,13 @@ export default function createChunkView(
           context.save();
           context.globalAlpha = lift;
           context.imageSmoothingEnabled = false;
-          context.drawImage(hologram, emblem.left, emblem.top, emblem.width, emblem.height);
+          context.drawImage(medallion, emblem.left, emblem.top, emblem.width, emblem.height);
           context.restore();
           continue;
         }
         batch.quad(
-          hologram,
-          { x: 0, y: 0, width: hologram.width, height: hologram.height },
+          medallion,
+          { x: 0, y: 0, width: medallion.width, height: medallion.height },
           [
             { x: emblem.left, y: emblem.top },
             { x: emblem.left + emblem.width, y: emblem.top },

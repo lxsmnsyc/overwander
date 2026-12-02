@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type GateBox, gateParts, getBeamPulse } from '../../src/canvas/gate/parts';
+import {
+  type GateBox,
+  gateParts,
+  getBeamPulse,
+  getEmblemBob,
+  getRayTurn,
+} from '../../src/canvas/gate/parts';
 import {
   GateState,
   GateStyle,
@@ -9,8 +15,8 @@ import {
 } from '../../src/canvas/gate/registry';
 import registerDemoGateStyles from '../../src/canvas/gate/demo-styles';
 import { SPRITE_TICK } from '../../src/canvas/sprites/sheet';
-import { type Mesh, type MeshBasicMaterial, Scene } from 'three';
-import createGateMeshes, { EMBLEM_LIFT } from '../../src/canvas/three/gate-mesh';
+import { AdditiveBlending, type Mesh, type MeshBasicMaterial, Scene } from 'three';
+import createGateMeshes, { EMBLEM_LIFT, GATE_LIGHT } from '../../src/canvas/three/gate-mesh';
 
 const STATES = [GateState.Open, GateState.Cleared, GateState.Locked];
 const GREY = '#9a9a9a';
@@ -175,8 +181,32 @@ describe('getBeamPulse', () => {
   });
 });
 
+describe('the emblem floating and its rays turning', () => {
+  it('bobs on the beam pulse steps and stays within a few hundredths of a cell', () => {
+    for (let step = 0; step < 30; step += 1) {
+      const start = step * SPRITE_TICK * 2;
+
+      expect(getEmblemBob(start + 1)).toBe(getEmblemBob(start + SPRITE_TICK * 2 - 1));
+    }
+    for (let clock = 0; clock < 5000; clock += 7) {
+      expect(Math.abs(getEmblemBob(clock))).toBeLessThanOrEqual(0.06);
+    }
+  });
+
+  it('turns the rays on, never back, a step at a time', () => {
+    let last = getRayTurn(0);
+
+    for (let step = 1; step < 60; step += 1) {
+      const turn = getRayTurn(step * SPRITE_TICK * 2 + 1);
+
+      expect(turn).toBeGreaterThan(last);
+      last = turn;
+    }
+  });
+});
+
 describe('the gate in the scene at night', () => {
-  /** A canvas that takes every call and draws nothing, for the hologram */
+  /** A canvas that takes every call and draws nothing, for the medallion and the light */
   function createBlank(): unknown {
     const paint = {
       clearRect() {},
@@ -187,6 +217,12 @@ describe('the gate in the scene at night', () => {
       scale() {},
       translate() {},
       stroke() {},
+      createRadialGradient: () => ({ addColorStop() {} }),
+      beginPath() {},
+      moveTo() {},
+      arc() {},
+      closePath() {},
+      fill() {},
       getImageData: (_x: number, _y: number, width: number, height: number) => ({
         data: new Uint8ClampedArray(width * height * 4),
       }),
@@ -241,6 +277,23 @@ describe('the gate in the scene at night', () => {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     expect((lifts[0].material as MeshBasicMaterial).opacity).toBeCloseTo(0.4);
     expect(lifts[0].renderOrder).toBeGreaterThan(3);
+
+    // Only the open gate throws light: rays, a halo and a pool, drawn after the glass and before the lift
+    const lights: Mesh[] = [];
+
+    scene.traverse((part) => {
+      if (part.name === GATE_LIGHT) {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        lights.push(part as Mesh);
+      }
+    });
+    expect(lights).toHaveLength(3);
+    for (const light of lights) {
+      expect(light.renderOrder).toBeGreaterThan(3);
+      expect(light.renderOrder).toBeLessThan(lifts[0].renderOrder);
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      expect((light.material as MeshBasicMaterial).blending).toBe(AdditiveBlending);
+    }
 
     // By day there is nothing to lift it over
     meshes.place(

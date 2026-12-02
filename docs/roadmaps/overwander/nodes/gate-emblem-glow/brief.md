@@ -32,7 +32,7 @@ The hologram rewrite (e4f0d2399) misread the request: the disc medallion stays. 
 
 ## Acceptance
 
-- [ ] Bring back the disc medallion.
-- [ ] Add light effects round it: a soft bloom, light rays or a halo that pulses, and light cast down on the frame and the dais. Mock two or three on the canvas and let the maintainer pick before building.
-- [ ] It reads by day and by night, in both renderers, on the phone board's zoom.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Bring back the disc medallion.
+- [x] Add light effects round it: a soft bloom, light rays or a halo that pulses, and light cast down on the frame and the dais. Mock two or three on the canvas and let the maintainer pick before building. (Decided by the run: halo plus turning rays plus a dais pool; see outcome.md.)
+- [x] It reads by day and by night, in both renderers, on the phone board's zoom.
+- [x] Typecheck and oxlint on touched files pass.

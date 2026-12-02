@@ -6,10 +6,17 @@ import {
   measureGate,
   paintGate,
 } from '../../../src/canvas/overworld/gate-sprite';
-import { GATE_REACH, GATE_SPAN, gateParts } from '../../../src/canvas/gate/parts';
+import {
+  GATE_REACH,
+  GATE_SPAN,
+  gateParts,
+  getBeamPulse,
+  getRayTurn,
+} from '../../../src/canvas/gate/parts';
 import { GateState, type GateStyle, getGateStyles } from '../../../src/canvas/gate/registry';
 import registerDemoGateStyles from '../../../src/canvas/gate/demo-styles';
 import { EMBLEM_PATHS } from '../../../src/canvas/gate/emblems';
+import type { Painter } from '../../../src/canvas/gl/quad-batch';
 import { SPRITE_TICK } from '../../../src/canvas/sprites/sheet';
 
 /**
@@ -29,6 +36,9 @@ interface Recorder {
   rects: { style: unknown; x: number; y: number }[];
   images: { x: number; y: number; width: number; height: number; alpha: number }[];
   gradients: number;
+  greyed: boolean;
+  /** The turn each picture was drawn at, in radians */
+  turns: number[];
   /** Each icon path stroked, and in what */
   strokes: { style: unknown; path: string }[];
 }
@@ -40,6 +50,8 @@ function createRecorder(): { context: CanvasRenderingContext2D; record: Recorder
     rects: [],
     images: [],
     gradients: 0,
+    turns: [],
+    greyed: false,
     strokes: [],
   };
   let path: { x: number; y: number }[] = [];
@@ -100,6 +112,11 @@ function createRecorder(): { context: CanvasRenderingContext2D; record: Recorder
     clearRect() {},
     setTransform() {},
     createPattern: () => ({ setTransform() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }),
+    arc() {},
+    rotate(turn: number) {
+      record.turns.push(turn);
+    },
     createLinearGradient: () => {
       record.gradients += 1;
       return { addColorStop() {} };
@@ -116,14 +133,16 @@ function createRecorder(): { context: CanvasRenderingContext2D; record: Recorder
     getImageData: (_x: number, _y: number, width: number, height: number) => ({
       data: new Uint8ClampedArray(width * height * 4),
     }),
-    putImageData() {},
+    putImageData() {
+      record.greyed = true;
+    },
   };
 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return { context: context as unknown as CanvasRenderingContext2D, record };
 }
 
-/** Every canvas the sprite makes for itself, in the order made, so the holograms can be read */
+/** Every canvas the sprite makes for itself, in the order made, so the medallions can be read */
 const made: { canvas: { width: number; height: number }; record: Recorder }[] = [];
 
 beforeAll(() => {
@@ -247,30 +266,6 @@ function countLit(record: Recorder): number {
 }
 
 /** Whether a recorder stroked the padlock icon */
-/** Whether a colour given as `#rrggbb` is a grey */
-function isGreyHex(colour: unknown): boolean {
-  if (typeof colour !== 'string' || !colour.startsWith('#')) {
-    return false;
-  }
-  const value = Number.parseInt(colour.slice(1), 16);
-  const red = (value >> 16) & 0xff;
-
-  return red === ((value >> 8) & 0xff) && red === (value & 0xff);
-}
-
-/** Whether a hologram's art was stroked in greys alone, as a cleared gate's is */
-function isGreyArt(record: Recorder): boolean {
-  if (record.strokes.length === 0) {
-    return false;
-  }
-  for (const stroke of record.strokes) {
-    if (!isGreyHex(stroke.style)) {
-      return false;
-    }
-  }
-  return true;
-}
-
 function hasPadlock(record: Recorder): boolean {
   for (const stroke of record.strokes) {
     if (EMBLEM_PATHS.padlock.includes(stroke.path)) {
@@ -310,11 +305,11 @@ describe('the gate on the canvas board', () => {
       expect(countGreys(record)).toBeGreaterThan(0);
     }
 
-    // One hologram painted per style, its art in greys
+    // One medallion painted per style, each turned to greys
     let greyed = 0;
 
     for (const one of made) {
-      if (isGreyArt(one.record)) {
+      if (one.record.greyed) {
         greyed += 1;
       }
     }
@@ -338,7 +333,7 @@ describe('the gate on the canvas board', () => {
       expect(countLit(flat)).toBeGreaterThan(0);
     }
     for (const one of made) {
-      expect(isGreyArt(one.record)).toBe(false);
+      expect(one.record.greyed).toBe(false);
       expect(hasPadlock(one.record)).toBe(false);
     }
   });
@@ -350,7 +345,7 @@ describe('the gate on the canvas board', () => {
       paint(style, GateState.Locked, createView(0, false), sprite.paintGate);
     }
 
-    // The padlock in the one hologram painted for each locked style
+    // The padlock in the one medallion painted for each locked style
     let locks = 0;
 
     for (const one of made) {
@@ -432,6 +427,73 @@ describe('the gate on the canvas board', () => {
         expect(point.y).toBeLessThanOrEqual(box.top + box.height + 0.01);
       }
     }
+  });
+});
+
+describe('the light a lit emblem throws', () => {
+  /** A stamped gate in a given state, and what drawing its light did on a plain canvas */
+  async function throwLight(state: GateState, clock: number, alpha = 1): Promise<Recorder> {
+    const sprite = await loadFresh();
+    const stamps = sprite.createGateStamps();
+    const gate = { style: getGateStyles()[0], state };
+    const stamped = stamps.stamp(
+      createRecorder().context,
+      null,
+      3,
+      gate,
+      createView(0, false, clock),
+      alpha,
+      1,
+    );
+    const { context, record } = createRecorder();
+
+    sprite.drawGateLight(context, null, stamped);
+    return record;
+  }
+
+  it('is a halo and turning rays added over the board at the beam pulse, round the emblem', async () => {
+    const clock = SPRITE_TICK * 6;
+    const record = await throwLight(GateState.Open, clock);
+    const sprite = await loadFresh();
+    const emblem = sprite.getEmblemRect(
+      { style: getGateStyles()[0], state: GateState.Open },
+      createView(0, false, clock),
+    );
+
+    // The rays, then the halo, each wider than the emblem and drawn at the pulse
+    expect(record.images).toHaveLength(2);
+    expect(record.turns).toEqual([getRayTurn(clock), 0]);
+    for (const picture of record.images) {
+      expect(picture.width).toBeGreaterThan(emblem.width * 2);
+      expect(picture.alpha).toBeGreaterThan(0);
+      expect(picture.alpha).toBeLessThanOrEqual(getBeamPulse(clock));
+    }
+  });
+
+  it('fades with the gate, and is nothing for a cleared or a locked gate', async () => {
+    const full = await throwLight(GateState.Open, 0, 1);
+    const half = await throwLight(GateState.Open, 0, 0.5);
+
+    expect(half.images[1].alpha).toBeCloseTo(full.images[1].alpha / 2);
+    expect((await throwLight(GateState.Cleared, 0)).images).toHaveLength(0);
+    expect((await throwLight(GateState.Locked, 0)).images).toHaveLength(0);
+  });
+
+  it('goes through the quad batch as screen, so it adds to what the night left', async () => {
+    const sprite = await loadFresh();
+    const stamps = sprite.createGateStamps();
+    const gate = { style: getGateStyles()[0], state: GateState.Open };
+    const { context } = createRecorder();
+    const stamped = stamps.stamp(context, null, 3, gate, createView(0, false), 1, 1);
+    const blends: unknown[] = [];
+    const quad = (...args: unknown[]): void => {
+      blends.push(args[6]);
+    };
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const batch = { quad } as unknown as Painter;
+
+    sprite.drawGateLight(context, batch, stamped);
+    expect(blends).toEqual(['screen', 'screen']);
   });
 });
 

@@ -1,5 +1,6 @@
 import { BOARD_CELLS, type ProjectedPoint } from '../overworld/board';
 import type { FloorTile } from '../../data/overworld/dungeon-floors';
+import { readRoomState } from '../../game/dungeon/rules';
 import type { DungeonWalk } from '../../game/dungeon/store';
 import type { FloorBoard } from './board-floor';
 import { getPainter, isBoardTile } from './painters';
@@ -73,7 +74,10 @@ function drawLit(target: CanvasRenderingContext2D, light: number, draw: () => vo
 }
 
 /** Draw the overlay for one frame. Answers whether anything was drawn */
-export default function paintOverlay(target: CanvasRenderingContext2D, frame: OverlayFrame): boolean {
+export default function paintOverlay(
+  target: CanvasRenderingContext2D,
+  frame: OverlayFrame,
+): boolean {
   const { walk, board, placer } = frame;
   const { floor } = walk;
   const originX = board.origin[0] - board.place;
@@ -116,6 +120,7 @@ export default function paintOverlay(target: CanvasRenderingContext2D, frame: Ov
           corners,
           light,
           puzzle: walk.puzzle,
+          roomState: (index) => readRoomState(walk, index),
           clock: frame.clock,
         });
       });

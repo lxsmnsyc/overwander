@@ -10,7 +10,7 @@ import type { Species } from '../../data/ids/species';
 import { findKeyBiome, findLairLegend, rollLairHorde } from '../../overworld/dungeon/lair';
 import { findKeyPartner, getPartnerNpc } from '../../overworld/npcs/partners';
 import type { DungeonWalk } from '../../game/dungeon/store';
-import { findPuzzleAt } from '../../game/dungeon/rules';
+import { findPuzzleAt, readRoomState } from '../../game/dungeon/rules';
 import type { BoardGround, CellMark } from '../../overworld/board/ground';
 import { isBlockKind, mapDoorCells } from '../../overworld/dungeon/doors/index';
 import type { Floor, FloorDoor, FloorFoe } from '../../overworld/dungeon/floor';
@@ -181,10 +181,7 @@ function readBoulderMarks(walk: DungeonWalk): {
   for (const [index, puzzle] of walk.floor.puzzles.entries()) {
     // A stone room's holes are the boulder rooms' pits, open or filled
     if (puzzle.theme === PuzzleTheme.Stones && puzzle.built.extra != null) {
-      const stones = readStoneState(
-        puzzle.built,
-        walk.puzzle?.index === index ? walk.puzzle.state : null,
-      );
+      const stones = readStoneState(puzzle.built, readRoomState(walk, index));
 
       for (const hole of readStoneRoom(puzzle.built).holes) {
         looks.set(hole, stones.filled.includes(hole) ? 'pit-filled' : 'pit');
@@ -197,10 +194,7 @@ function readBoulderMarks(walk: DungeonWalk): {
     }
 
     const layout = readBoulderRoom(puzzle.built);
-    const state = readBoulderState(
-      puzzle.built,
-      walk.puzzle?.index === index ? walk.puzzle.state : null,
-    );
+    const state = readBoulderState(puzzle.built, readRoomState(walk, index));
     const shut = isBarrierShut(layout, state.boulders);
 
     for (const pit of layout.pits) {
@@ -225,11 +219,11 @@ function readBoulderMarks(walk: DungeonWalk): {
 }
 
 /**
- * The thin ice tiles that are broken now, in the room the walker stands
- * in and nowhere else (a room not walked is whole), and the exit doorways
- * of thin ice rooms still shut: every room's but the walker's own, once
- * its tiles have all cracked. Named as a whole, so the board repaints its
- * floor when a tile breaks or an exit opens
+ * The thin ice tiles that are broken now, in every thin ice room as this
+ * visit has left it (a room not walked is whole), and the exit doorways
+ * of thin ice rooms still shut: every room's whose tiles have not all
+ * cracked. Named as a whole, so the board repaints its floor when a tile
+ * breaks or an exit opens
  */
 function readBrokenTiles(walk: DungeonWalk): {
   broken: Set<number>;
@@ -238,28 +232,30 @@ function readBrokenTiles(walk: DungeonWalk): {
 } {
   const broken = new Set<number>();
   const sealed = new Set<number>();
-  const here = walk.puzzle;
+  const names: string[] = [];
 
-  if (here != null && walk.floor.puzzles[here.index]?.theme === PuzzleTheme.Cracked) {
-    for (const cell of readCrackedState(here.state).broken) {
+  for (const [index, puzzle] of walk.floor.puzzles.entries()) {
+    if (puzzle.theme !== PuzzleTheme.Cracked) {
+      continue;
+    }
+
+    const state = readRoomState(walk, index);
+    const cracked = state == null ? [] : readCrackedState(state).broken;
+
+    for (const cell of cracked) {
       broken.add(cell);
     }
-  }
-  for (const [index, puzzle] of walk.floor.puzzles.entries()) {
-    const open = here?.index === index && isExitOpen(puzzle.built, [...broken]);
-
-    if (puzzle.theme === PuzzleTheme.Cracked && !open) {
+    if (!isExitOpen(puzzle.built, [...cracked])) {
       sealed.add(puzzle.built.room.exit);
+    }
+    if (cracked.length > 0) {
+      names.push(`${index}:${cracked.join(',')}`);
     }
   }
   if (broken.size === 0 && sealed.size === 0) {
     return { broken, sealed, name: '' };
   }
-  return {
-    broken,
-    sealed,
-    name: `c${here?.index}:${[...broken].join(',')}:${[...sealed].join(',')}`,
-  };
+  return { broken, sealed, name: `c${names.join('|')}:${[...sealed].join(',')}` };
 }
 
 /**
@@ -276,7 +272,7 @@ function readOpenBarriers(walk: DungeonWalk): { open: Map<number, 0 | 1>; name: 
       continue;
     }
 
-    const held = readBarrierState(walk.puzzle?.index === index ? walk.puzzle.state : null).open;
+    const held = readBarrierState(readRoomState(walk, index)).open;
 
     open.set(index, held);
     names.push(`${index}:${held}`);
@@ -298,7 +294,7 @@ function readSpinnerRooms(walk: DungeonWalk): { turns: Map<number, number>; name
       continue;
     }
 
-    const held = readSpinnerTurns(walk.puzzle?.index === index ? walk.puzzle.state : null);
+    const held = readSpinnerTurns(readRoomState(walk, index));
 
     turns.set(index, held);
     if (held !== 0) {
@@ -485,7 +481,7 @@ export function readFloorBoard(walk: DungeonWalk, look: FloorLook): FloorBoard {
       continue;
     }
 
-    const state = walk.puzzle?.index === index ? walk.puzzle.state : null;
+    const state = readRoomState(walk, index);
 
     // A stone is a loose boulder wherever the walker's pushes left it
     if (puzzle.theme === PuzzleTheme.Stones) {

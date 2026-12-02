@@ -161,7 +161,7 @@ describe('stepFloor', () => {
     );
   });
 
-  it('starts a puzzle room afresh on each entry and forgets it on leaving', () => {
+  it('starts a puzzle room afresh on its first entry and keeps it on leaving', () => {
     registerPuzzle(createCountingPuzzle());
 
     const floor = puzzleFixture();
@@ -176,12 +176,17 @@ describe('stepFloor', () => {
 
     expect(moved.puzzle?.state.extra).toBe(2);
 
-    // Out through the doorway and straight back in
+    // Out through the doorway and straight back in: the room stands as it was left
     const left = stepFloor(moved, 3, NOTHING_OPEN).walk;
 
     expect(left.puzzle).toBeNull();
     expect(left.cell).toBe(cellAt(12, 4));
-    expect(stepFloor(left, 1, NOTHING_OPEN).walk.puzzle?.state.extra).toBe(0);
+    expect(stepFloor(left, 1, NOTHING_OPEN).walk.puzzle?.state.extra).toBe(2);
+
+    // A new walk of the floor keeps no room
+    const fresh = walkFrom(floor, cellAt(12, 4));
+
+    expect(stepFloor(fresh, 1, NOTHING_OPEN).walk.puzzle?.state.extra).toBe(0);
   });
 
   it('enters a puzzle room only at a doorway', () => {

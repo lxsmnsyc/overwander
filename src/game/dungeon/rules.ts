@@ -48,8 +48,15 @@ export interface FloorWalk {
    * entry itself where that is rock) on a new floor
    */
   behind: number;
-  /** Null outside puzzle rooms. Leaving a room drops its state */
+  /** Null outside puzzle rooms */
   puzzle: InPuzzle | null;
+  /**
+   * The state of each room the walker has left, by room index, kept for
+   * this visit to the floor so a room walked back into stands as it was
+   * left. A fresh floor walk keeps none, so leaving the floor by the
+   * stairs and returning starts every room afresh
+   */
+  kept: ReadonlyMap<number, PuzzleState>;
   /** Lock ids whose key this visit picked up */
   keys: ReadonlySet<string>;
 }
@@ -114,8 +121,24 @@ export function createFloorWalk(floor: Floor): FloorWalk {
     facing: 0,
     behind: findCellBehind(floor, floor.entry, 0),
     puzzle,
+    kept: new Map(),
     keys: new Set(),
   };
+}
+
+/**
+ * The state of the room at `index` as this visit has left it: the walker's
+ * own while they stand in it, the one kept when they left, or null for a
+ * room never walked (which its theme reads as built)
+ */
+export function readRoomState(
+  walk: Pick<FloorWalk, 'puzzle' | 'kept'>,
+  index: number,
+): PuzzleState | null {
+  if (walk.puzzle?.index === index) {
+    return walk.puzzle.state;
+  }
+  return walk.kept.get(index) ?? null;
 }
 
 /** Whether the puzzle at `index` is a floor-level theme's wing, which covers the whole floor */
@@ -312,7 +335,7 @@ function stepInPuzzle(
     };
   }
 
-  // A doorway cell steps out onto the corridor, and the room is forgotten
+  // A doorway cell steps out onto the corridor, and the room is kept
   const { room } = puzzle.built;
   const at = inside.state.player;
   const to = findNextCell(walk.floor, at, direction);
@@ -324,7 +347,15 @@ function stepInPuzzle(
     findPuzzleAt(walk.floor, to) !== inside.index &&
     canStand(walk, to, openings)
   ) {
-    return { walk: standOn(turned, to, direction), moved: true, changed: [], contact: null };
+    // The room is kept as it stands, for the walker to come back to
+    const kept = new Map(walk.kept).set(inside.index, inside.state);
+
+    return {
+      walk: standOn({ ...turned, kept }, to, direction),
+      moved: true,
+      changed: [],
+      contact: null,
+    };
   }
   return { walk: turned, moved: false, changed: [], contact: null };
 }
@@ -332,8 +363,8 @@ function stepInPuzzle(
 /**
  * One step of the walker. Outside a puzzle room it goes through the
  * floor's own rules: rock, doors and foes. Inside one it
- * defers to the theme's `step`. Stepping into a room starts its
- * puzzle afresh, so a room left and walked back into is reset
+ * defers to the theme's `step`. A room left is kept for the visit, so
+ * walking back into it finds it as it was left
  */
 export function stepFloor(
   walk: FloorWalk,
@@ -386,7 +417,11 @@ function stepWalker(walk: FloorWalk, direction: Direction, openings: FloorOpenin
       return held;
     }
 
-    const state: PuzzleState = { player: to, extra: built.start.extra };
+    // A room walked before stands as it was left; the walker is at the doorway they came in by
+    const state: PuzzleState = {
+      player: to,
+      extra: walk.kept.get(index)?.extra ?? built.start.extra,
+    };
 
     return {
       walk: { ...turned, cell: to, puzzle: { index, state } },

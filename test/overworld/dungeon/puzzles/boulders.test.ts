@@ -157,7 +157,7 @@ describe('the boulder puzzle theme', () => {
     expect(spec.step(built, open, 1).state.player).toBe(3 * width + 6);
   });
 
-  it('is rebuilt as it started when the walker leaves and comes back', () => {
+  it('keeps the room as left when the walker leaves and comes back, and rebuilds it on a new visit', () => {
     const floor = generateFloor({
       seedKey: 'boulder-reset',
       floor: 0,
@@ -200,10 +200,19 @@ describe('the boulder puzzle theme', () => {
 
     expect(out.walk.puzzle).toBeNull();
 
-    // Walking back in starts the room again from how it was built
+    // Walking back in finds the room as the walker left it
     const back = stepFloor(out.walk, turnBack(outward), openings);
 
-    expect(back.walk.puzzle?.state.extra).toEqual(built.start.extra);
+    expect(back.walk.puzzle?.state.extra).toEqual(moved);
+
+    // A new visit to the floor starts the room from how it was built
+    const fresh = stepFloor(
+      { ...createFloorWalk(floor), cell: out.walk.cell },
+      turnBack(outward),
+      openings,
+    );
+
+    expect(fresh.walk.puzzle?.state.extra).toEqual(built.start.extra);
 
     // And the same seed builds the same room
     const again = generateFloor({

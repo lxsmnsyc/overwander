@@ -61,7 +61,7 @@ function findGate(at: PaintedCell): { arms: number[]; turn: number } | null {
     }
 
     const { gates } = readGateRoom(puzzle.built);
-    const state = readGateState(puzzle.built, at.puzzle?.index === index ? at.puzzle.state : null);
+    const state = readGateState(puzzle.built, at.roomState(index));
 
     for (const [gate, placed] of gates.entries()) {
       if (placed.pivot === cell) {

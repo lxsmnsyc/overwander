@@ -2,6 +2,7 @@ import type { ProjectedPoint } from '../overworld/board';
 import { FloorTile } from '../../data/overworld/dungeon-floors';
 import type { Floor } from '../../overworld/dungeon/floor';
 import type { InPuzzle } from '../../game/dungeon/rules';
+import type { PuzzleState } from '../../overworld/dungeon/puzzles/index';
 
 /**
  * How the tiles a puzzle room adds are drawn on a floor.
@@ -48,6 +49,8 @@ export interface PaintedCell {
   light: number;
   /** The room the walker stands in and its theme's state, null outside one */
   puzzle: InPuzzle | null;
+  /** The state of the room at an index as this visit left it: the walker's own or the one kept, null for a room not walked */
+  roomState: (index: number) => PuzzleState | null;
   /** Milliseconds, for anything that moves (an arrow's pulse, a pad's glow) */
   clock: number;
 }

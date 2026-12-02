@@ -534,7 +534,7 @@ describe('createDungeonStore', () => {
     expect(harness.notices).not.toContain('taken');
   });
 
-  it('resets a puzzle room walked back into', async () => {
+  it('keeps a puzzle room walked back into, and resets it on a new visit to the floor', async () => {
     registerPuzzle(createCountingPuzzle());
 
     const { store } = setUp(puzzleFixture);
@@ -547,6 +547,11 @@ describe('createDungeonStore', () => {
     expect(store.walk.get()?.puzzle?.state.extra).toBe(2);
 
     await walkSteps(store, [3, 1]);
+    expect(store.walk.get()?.puzzle?.state.extra).toBe(2);
+
+    // Back on the floor from its entry (the stairs): every room starts afresh
+    expect(await store.resume(REF)).toBe(true);
+    await walkSteps(store, [...EAST, 1, 1, 1, 1]);
     expect(store.walk.get()?.puzzle?.state.extra).toBe(0);
   });
 

@@ -4,7 +4,9 @@ import { FloorTile, generateFloor } from '../../../../src/overworld/dungeon/floo
 import { DungeonKind } from '../../../../src/model/dungeon-record';
 import {
   type LedgeRoom,
+  isLedgePuzzle,
   listLedgeMoves,
+  measureLedgeRoom,
   readLedgeGround,
   readLedgeRoom,
 } from '../../../../src/overworld/dungeon/puzzles/ledges';
@@ -13,6 +15,7 @@ import {
   PuzzleTheme,
   getPuzzle,
 } from '../../../../src/overworld/dungeon/puzzles/index';
+import { findThinIslands } from '../../../../src/overworld/dungeon/walls';
 import expectPuzzleContract from './contract';
 
 /** A room in rock with its doorways on opposite sides, as the contract test lays one */
@@ -75,13 +78,40 @@ function floodRoom(built: BuiltRoom, from: number): Set<number> {
   return reached;
 }
 
+/** A room of its own size, doorways in the middle of opposite sides, set in rock */
+function buildSized(
+  seed: string,
+  depth: number,
+  w: number,
+  h: number,
+  across: boolean,
+): { built: BuiltRoom; height: number } {
+  const width = w + 4;
+  const height = h + 4;
+  const tiles = new Uint8Array(width * height);
+  const middleX = 2 + (w >> 1);
+  const middleY = 2 + (h >> 1);
+  const room = across
+    ? { x: 2, y: 2, w, h, entry: middleY * width + 2, exit: middleY * width + 1 + w }
+    : { x: 2, y: 2, w, h, entry: 2 * width + middleX, exit: (1 + h) * width + middleX };
+
+  for (let y = room.y; y < room.y + room.h; y++) {
+    tiles.fill(FloorTile.Floor, y * width + room.x, y * width + room.x + room.w);
+  }
+  return {
+    built: getPuzzle(PuzzleTheme.Ledges).build(new AleaRNG(seed), room, depth, tiles, width),
+    height,
+  };
+}
+
 describe('the ledge puzzle theme', () => {
   it('is registered by the glob over puzzles/*.ts', () => {
     expect(getPuzzle(PuzzleTheme.Ledges).theme).toBe(PuzzleTheme.Ledges);
   });
 
   it('keeps the puzzle contract', () => {
-    expectPuzzleContract(getPuzzle(PuzzleTheme.Ledges));
+    // Fewer seeds than the default: each room is grown by a search
+    expectPuzzleContract(getPuzzle(PuzzleTheme.Ledges), 40);
   }, 120_000);
 
   it('drops into a trench, and every cell reached leads to the exit or back to the entry', () => {
@@ -103,6 +133,47 @@ describe('the ledge puzzle theme', () => {
     }
     expect(trenches).toBeGreaterThan(300);
   });
+
+  it('is a puzzle: twice the straight way, a drop away first, a dead end that costs a walk back', () => {
+    const shapes = [
+      [11, 7, true],
+      [8, 7, true],
+      [9, 9, false],
+      [10, 8, false],
+    ] as const;
+
+    for (const [w, h, across] of shapes) {
+      for (let depth = 0; depth < 8; depth++) {
+        for (let seed = 0; seed < 30; seed++) {
+          const where = `${w}x${h} depth ${depth} seed ${seed}`;
+          const { built, height } = buildSized(`ledge:${seed}`, depth, w, h, across);
+          const measure = measureLedgeRoom(built);
+          const moves = getPuzzle(PuzzleTheme.Ledges).solve(built);
+
+          // Solvable, and the solver's way is the measured one
+          expect(measure, where).not.toBeNull();
+          expect(moves?.length, where).toBe(measure?.length);
+          expect(measure?.length, where).toBeGreaterThanOrEqual(2 * (measure?.straight ?? 0));
+          expect(measure?.away, where).toBeGreaterThanOrEqual(1);
+          expect(measure?.deadEnds, where).toBeGreaterThanOrEqual(1);
+          expect(
+            isLedgePuzzle(measure ?? { length: 0, straight: 1, away: 0, deadEnds: 0 }),
+            where,
+          ).toBe(true);
+
+          // No cell can strand the walker: each leads to a doorway, and the room has no thin island
+          const { entry, exit } = built.room;
+
+          for (const cell of floodRoom(built, entry)) {
+            const onward = floodRoom(built, cell);
+
+            expect(onward.has(exit) || onward.has(entry), `${where} cell ${cell}`).toBe(true);
+          }
+          expect(findThinIslands(built.tiles, built.width, height), where).toEqual([]);
+        }
+      }
+    }
+  }, 120_000);
 
   it('hops a ledge down and never climbs it back', () => {
     const spec = getPuzzle(PuzzleTheme.Ledges);

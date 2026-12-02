@@ -3,17 +3,12 @@ import { type Direction, FloorTile, isTile } from '../../../data/overworld/dunge
 import type { Floor } from '../floor';
 import {
   clearRoom,
-  enterByExit,
   expandSteps,
-  findDoorwayGuard,
   getRoomCell,
   getRoomIndex,
   hasKeys,
   readDirections,
-  restoreRoom,
   rollBelow,
-  saveRoom,
-  scatterRock,
   searchGrid,
 } from '../grid-search';
 import {
@@ -26,11 +21,20 @@ import {
 } from './index';
 
 /**
- * Ledges, after Victory Road. A trench a level down crosses the room
- * between its doorways. The rim of the ground above it is a ledge: the
- * walker hops down over it into the trench, and cannot climb back. Ramps
- * on the far rim are the only way up, so every cell the walker reaches
- * still leads on to the exit.
+ * Ledges, after the ledge mazes of Route 111 and Route 210. Pits a level
+ * or two down are dug into the room. The rim of the ground above a pit
+ * is a ledge: the walker hops down over it, and cannot climb back.
+ * Ramps are the only way up, and every pit has one, so every cell the
+ * walker reaches still leads to a doorway.
+ *
+ * The layout is grown from a flat room by reshaping it one rectangle at a
+ * time, keeping each change that leaves the room fair and nearer the
+ * brief: a shortest way at least twice the straight distance, a drop on
+ * it that leads away from the exit, and a tempting drop off it into a
+ * dead end that costs a walk back. Once it meets the brief, further
+ * changes only take away ledges and ramps, so the room reads as a few
+ * terraces. No rock is laid, so a room has no thin island for the wall
+ * mend to widen.
  *
  * The ground is terrace levels, as the overworld's is: a cell higher
  * than any cell round it is a face, drawn as the terrain's cliff, and a
@@ -58,10 +62,26 @@ export function readLedgeRoom(built: BuiltRoom): LedgeRoom {
   return built.extra;
 }
 
-/** How many layouts are drawn before the easiest one so far is kept */
-const ROOM_TRIES = 24;
+/** How many layouts are grown from flat before the closest is kept */
+const ROUNDS = 80;
+
+/** How many reshapes are tried on one layout */
+const STEPS = 500;
+
+/** What scoreLedgePuzzle gives a room that meets the whole brief */
+const FULL_SCORE = 3;
+
+/** How many reshapes are tried after a layout meets the brief, to tidy it */
+const TIDY_STEPS = 300;
 
 const DIRECTIONS: readonly Direction[] = [0, 1, 2, 3];
+
+const SIDES: readonly [number, number][] = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+];
 
 const AROUND: readonly [number, number][] = [
   [-1, -1],
@@ -281,114 +301,422 @@ function buildLedgeRoom(
   tiles: Uint8Array,
   width: number,
 ): BuiltRoom {
-  const [min, max] = getLedgeBand(depth);
-  let easiest: { built: BuiltRoom; saved: Uint8Array; gap: number } | null = null;
+  const [, max] = getLedgeBand(depth);
+  let best: { levels: number[]; ramps: number[]; score: number } | null = null;
 
-  for (let tries = 0; tries < ROOM_TRIES; tries++) {
-    // Each layout is drawn from an empty room and measured by the whole search
-    clearRoom(room, tiles, width);
+  // Layouts are drawn from a flat room and reshaped one patch at a time, a change kept
+  // when the room is still fair and no further from the brief. Once it meets the brief the
+  // reshapes go on to take away ledges and ramps, so the room reads as a few clear terraces
+  for (let round = 0; round < ROUNDS && !(best != null && best.score >= FULL_SCORE); round++) {
+    let levels: number[] = Array.from({ length: room.w * room.h }, () => 0);
+    let ramps: number[] = [];
+    let score = -1;
+    let tidy = Infinity;
+    let left = STEPS;
 
-    const built = drawLedgeLayout(rng, room, depth, tiles, width);
-    // Entered by either doorway, every cell reached leads to a way out
-    const found = built == null ? null : searchLedgeRoom(built, true);
-    const back = built == null ? null : searchLedgeRoom(enterByExit(built), true);
-    const length = built == null ? null : solveLedgeRoom(built)?.length;
+    for (let step = 0; step < left; step++) {
+      const next = reshapeLedges(rng, room, width, levels, ramps, score >= FULL_SCORE);
 
-    if (built == null || found?.open !== true || back?.open !== true || length == null) {
-      continue;
+      if (next == null) {
+        continue;
+      }
+
+      const grid = deriveLedgeGrid(room, next.levels, next.ramps);
+      const measure = isOpenGrid(grid, room, width) ? measureGrid(grid, room, width) : null;
+
+      if (measure == null || measure.length > max) {
+        continue;
+      }
+
+      const gained = scoreLedgePuzzle(measure);
+      const cost = countLedges(grid) + 3 * next.ramps.length;
+
+      if (gained > score || (gained === score && (score < FULL_SCORE || cost <= tidy))) {
+        if (gained >= FULL_SCORE && score < FULL_SCORE) {
+          left = step + TIDY_STEPS;
+        }
+        levels = next.levels;
+        ramps = next.ramps;
+        score = gained;
+        tidy = cost;
+      }
     }
-    if (length >= min && length <= max) {
-      return built;
-    }
-
-    // Outside the band, the nearest layout is kept for when every try misses
-    const gap = length < min ? min - length : length - max;
-
-    if (easiest == null || gap < easiest.gap) {
-      easiest = { built, saved: saveRoom(room, tiles, width), gap };
+    if (score >= 0 && (best == null || score > best.score)) {
+      best = { levels, ramps, score };
     }
   }
-  if (easiest == null) {
+  if (best == null) {
     return buildFlatRoom(room, tiles, width);
   }
-  restoreRoom(room, tiles, width, easiest.saved);
-  return easiest.built;
+  return layLedgeRoom(room, tiles, width, best.levels, best.ramps);
+}
+
+function countLedges(grid: LedgeGrid): number {
+  let count = 0;
+
+  for (const ledge of grid.ledge) {
+    count += ledge;
+  }
+  return count;
+}
+
+/** What a ledge room asks of the walker, read off its shortest way through */
+export interface LedgeMeasure {
+  /** Moves on the shortest way from the entry to the exit */
+  length: number;
+  /** The entry's straight (Manhattan) distance from the exit */
+  straight: number;
+  /** Drops on the shortest way that land farther from the exit than they left */
+  away: number;
+  /** Drops off the shortest way that land nearer the exit and cost a walk back to the way on */
+  deadEnds: number;
+}
+
+/** How many moves more than the cell it dropped from a dead end's landing must be from the exit */
+const DEAD_END_COST = 4;
+
+function measureApart(grid: LedgeGrid, from: number, to: number): number {
+  return (
+    Math.abs((from % grid.w) - (to % grid.w)) +
+    Math.abs(Math.floor(from / grid.w) - Math.floor(to / grid.w))
+  );
+}
+
+/** A ledge grid read straight from levels and ramps, with every face that is no ramp a ledge */
+function deriveLedgeGrid(
+  room: PuzzleRoom,
+  levels: readonly number[],
+  ramps: readonly number[],
+): LedgeGrid {
+  const size = room.w * room.h;
+  const grid: LedgeGrid = {
+    w: room.w,
+    h: room.h,
+    rock: new Uint8Array(size),
+    level: new Int8Array(levels),
+    ledge: new Uint8Array(size),
+    ramp: new Uint8Array(size),
+  };
+
+  for (const ramp of ramps) {
+    grid.ramp[ramp] = 1;
+  }
+  for (let at = 0; at < size; at++) {
+    grid.ledge[at] = grid.ramp[at] === 0 && isFace(room, levels, at) ? 1 : 0;
+  }
+  return grid;
 }
 
 /**
- * The rows (or columns) a trench may run along, as its first and last,
- * with a ledge and a row of ground on each side and the doorways on
- * opposite sides of it
+ * Whether every cell a walker reaches from either doorway still leads
+ * to one of them, so no drop can strand anyone
  */
-function findTrenchPlaces(span: number, entry: number, exit: number): [number, number][] {
-  const places: [number, number][] = [];
-  const low = Math.min(entry, exit);
-  const high = Math.max(entry, exit);
+function isOpenGrid(grid: LedgeGrid, room: PuzzleRoom, width: number): boolean {
+  const entry = getRoomIndex(room, width, room.entry);
+  const exit = getRoomIndex(room, width, room.exit);
+  const reached = new Set<number>([entry, exit]);
+  const order = [entry, exit];
+  const back = new Map<number, number[]>();
 
-  for (let first = 2; first < span; first++) {
-    for (let last = first + 1; last <= first + 2 && last + 2 < span; last++) {
-      if (low <= first - 2 && high >= last + 2) {
-        places.push([first, last]);
+  for (let head = 0; head < order.length; head++) {
+    for (const direction of DIRECTIONS) {
+      const to = moveLedges(grid, order[head], direction);
+
+      if (to === order[head]) {
+        continue;
+      }
+
+      const before = back.get(to) ?? [];
+
+      before.push(order[head]);
+      back.set(to, before);
+      if (!reached.has(to)) {
+        reached.add(to);
+        order.push(to);
       }
     }
   }
-  return places;
+
+  const leads = new Set<number>([entry, exit]);
+  const queue = [entry, exit];
+
+  for (let head = 0; head < queue.length; head++) {
+    for (const before of back.get(queue[head]) ?? []) {
+      if (!leads.has(before)) {
+        leads.add(before);
+        queue.push(before);
+      }
+    }
+  }
+  return leads.size === reached.size;
 }
 
-/** A layout of a trench, its ledges and ramps, or null when this draw cannot hold one */
-function drawLedgeLayout(
-  rng: AleaRNG,
-  room: PuzzleRoom,
-  depth: number,
-  tiles: Uint8Array,
-  width: number,
-): BuiltRoom | null {
-  const { entry, exit } = room;
-  const entryX = (entry % width) - room.x;
-  const entryY = Math.floor(entry / width) - room.y;
-  const exitX = (exit % width) - room.x;
-  const exitY = Math.floor(exit / width) - room.y;
+/**
+ * The shortest way through a ledge room measured against what the
+ * mainline ledge mazes ask: how long it is next to the straight
+ * distance, how many drops on it lead away from the exit, and how many
+ * tempting drops off it lead into a dead end. Null when the room does
+ * not solve
+ */
+function measureGrid(grid: LedgeGrid, room: PuzzleRoom, width: number): LedgeMeasure | null {
+  const exit = getRoomIndex(room, width, room.exit);
+  const start = getRoomIndex(room, width, room.entry);
+  const size = grid.w * grid.h;
 
-  // The trench runs across the room between the doorways, as rows or as columns
-  const rows = findTrenchPlaces(room.h, entryY, exitY);
-  const columns = findTrenchPlaces(room.w, entryX, exitX);
-  // Across the camera's view where the doorways allow it, so the near rim's cliff faces the camera
-  const across = rows.length > 0;
-  const places = across ? rows : columns;
+  // Every cell reached from the start, by distance, with the cells one move on from each
+  const from = new Int32Array(size).fill(-1);
+  const parent = new Int32Array(size).fill(-1);
+  const order: number[] = [start];
+  const moves = new Map<number, number[]>();
 
-  // Doorways too close along both ways leave room only for a basin beside the way through
-  const dug =
-    places.length === 0
-      ? digBasin(rng, room, width)
-      : digTrench(rng, room, width, depth, across, places[rollBelow(rng, places.length)]);
+  from[start] = 0;
+  for (let head = 0; head < order.length; head++) {
+    const cell = order[head];
+    const next: number[] = [];
 
-  if (dug == null) {
+    for (const direction of DIRECTIONS) {
+      const to = moveLedges(grid, cell, direction);
+
+      if (to === cell) {
+        continue;
+      }
+      next.push(to);
+      if (from[to] < 0) {
+        from[to] = from[cell] + 1;
+        parent[to] = cell;
+        order.push(to);
+      }
+    }
+    moves.set(cell, next);
+  }
+  if (from[exit] < 0) {
     return null;
   }
 
-  const { levels, ramps, rims } = dug;
+  // Each reached cell's distance to the exit, over the moves reversed
+  const back = new Map<number, number[]>();
 
-  // Rock to walk round, more deeper down, never on a doorway, the rims or beside a ramp
-  const kept = findDoorwayGuard(room, width);
+  for (const cell of order) {
+    for (const to of moves.get(cell) ?? []) {
+      const before = back.get(to) ?? [];
 
-  for (const ramp of ramps) {
-    for (const [dx, dy] of [[0, 0], ...AROUND]) {
-      kept.add(ramp + dy * width + dx);
+      before.push(cell);
+      back.set(to, before);
     }
   }
-  for (const rim of rims) {
-    kept.add(rim);
-  }
-  scatterRock(rng, room, tiles, width, rollBelow(rng, 2 + (depth >> 1)), kept);
 
-  // Every face that is not a ramp is a ledge
+  const toExit = new Int32Array(size).fill(-1);
+  const queue = [exit];
+
+  toExit[exit] = 0;
+  for (let head = 0; head < queue.length; head++) {
+    for (const before of back.get(queue[head]) ?? []) {
+      if (toExit[before] < 0) {
+        toExit[before] = toExit[queue[head]] + 1;
+        queue.push(before);
+      }
+    }
+  }
+
+  // The shortest way, cell by cell
+  const route: number[] = [];
+
+  for (let cell = exit; cell >= 0; cell = parent[cell]) {
+    route.push(cell);
+  }
+  route.reverse();
+
+  const way = new Set(route);
+  let away = 0;
+  let deadEnds = 0;
+
+  // A drop is a move of two cells in one line
+  for (let at = 1; at < route.length; at++) {
+    if (
+      measureApart(grid, route[at], route[at - 1]) >= 2 &&
+      measureApart(grid, route[at], exit) > measureApart(grid, route[at - 1], exit)
+    ) {
+      away++;
+    }
+  }
+  for (const cell of route) {
+    for (const to of moves.get(cell) ?? []) {
+      if (
+        measureApart(grid, cell, to) >= 2 &&
+        !way.has(to) &&
+        measureApart(grid, to, exit) < measureApart(grid, cell, exit) &&
+        toExit[to] >= toExit[cell] + DEAD_END_COST
+      ) {
+        deadEnds++;
+      }
+    }
+  }
+  return { length: from[exit], straight: measureApart(grid, start, exit), away, deadEnds };
+}
+
+/**
+ * A built ledge room measured: the shortest way through against the
+ * straight distance, the drops on it that lead away from the exit, and
+ * the tempting drops off it that lead into a dead end. Null when it
+ * does not solve
+ */
+export function measureLedgeRoom(built: BuiltRoom): LedgeMeasure | null {
+  return measureGrid(getLedgeGrid(built), built.room, built.width);
+}
+
+/** Whether a measured ledge room is the puzzle the brief asks for */
+export function isLedgePuzzle(measure: LedgeMeasure): boolean {
+  return measure.length >= 2 * measure.straight && measure.away >= 1 && measure.deadEnds >= 1;
+}
+
+/** How much of the brief a room meets: up to 1 each for the length, an away drop and a dead end, and a little for more length */
+function scoreLedgePuzzle(measure: LedgeMeasure): number {
+  const ratio = measure.length / (2 * measure.straight);
+
+  return (
+    Math.min(ratio, 1) +
+    Math.min(measure.away, 1) +
+    Math.min(measure.deadEnds, 1) +
+    (ratio < 1 ? 0 : 0)
+  );
+}
+
+/**
+ * A change to a layout: a rectangle dug into a pit, raised to ground or
+ * dug deeper, or a ramp moved, then every pit given a climb out. Null
+ * when the change leaves a pit with nowhere to set one
+ */
+function reshapeLedges(
+  rng: AleaRNG,
+  room: PuzzleRoom,
+  width: number,
+  levels: readonly number[],
+  ramps: readonly number[],
+  tidy: boolean,
+): { levels: number[]; ramps: number[] } | null {
+  const next = [...levels];
+  let kept = [...ramps];
+  const size = room.w * room.h;
+
+  if (rollBelow(rng, 4) === 0 && kept.length > 0) {
+    // A ramp is taken out, and the pit it served gets another below
+    kept.splice(rollBelow(rng, kept.length), 1);
+  } else {
+    const w = 1 + rollBelow(rng, 4);
+    const h = 1 + rollBelow(rng, 3);
+    const flip = rollBelow(rng, 2) === 0;
+    const x = rollBelow(rng, room.w - (flip ? h : w) + 1);
+    const y = rollBelow(rng, room.h - (flip ? w : h) + 1);
+    const level = tidy ? [0, 0, -1][rollBelow(rng, 3)] : [-1, -1, 0, -2][rollBelow(rng, 4)];
+
+    for (let cy = y; cy < y + (flip ? w : h); cy++) {
+      for (let cx = x; cx < x + (flip ? h : w); cx++) {
+        const at = cy * room.w + cx;
+
+        // Lowered cells stay two cells from each doorway, so the doorway itself is level ground
+        if (isNearDoor(room, width, cx, cy) && level < 0) {
+          continue;
+        }
+        // A deeper pit digs only into a pit
+        if (level >= 0 || next[at] > level) {
+          next[at] = level;
+        }
+      }
+    }
+  }
+
+  // Ramps still on a face with ground one side and a pit the other
+  const still: number[] = [];
+
+  for (const ramp of kept) {
+    if (isFace(room, next, ramp) && hasRampSides(room, next, ramp)) {
+      still.push(ramp);
+    }
+  }
+  kept = still;
+
+  // Each pit needs a climb out, taken from the faces that rim it
+  const seen = new Uint8Array(size);
+
+  for (let first = 0; first < size; first++) {
+    if (seen[first] === 1 || next[first] >= 0) {
+      continue;
+    }
+
+    const pit = [first];
+    const rims: number[] = [];
+    let served = false;
+
+    seen[first] = 1;
+    for (let head = 0; head < pit.length; head++) {
+      const x = pit[head] % room.w;
+      const y = Math.floor(pit[head] / room.w);
+
+      for (const [dx, dy] of SIDES) {
+        const nx = x + dx;
+        const ny = y + dy;
+
+        if (nx < 0 || ny < 0 || nx >= room.w || ny >= room.h) {
+          continue;
+        }
+
+        const near = ny * room.w + nx;
+
+        if (next[near] === next[first] && seen[near] === 0) {
+          seen[near] = 1;
+          pit.push(near);
+        } else if (
+          next[near] === next[first] + 1 &&
+          isFace(room, next, near) &&
+          hasRampSides(room, next, near)
+        ) {
+          served ||= kept.includes(near);
+          rims.push(near);
+        }
+      }
+    }
+    if (!served) {
+      if (rims.length === 0) {
+        return null;
+      }
+      kept.push(rims[rollBelow(rng, rims.length)]);
+    }
+  }
+  return { levels: next, ramps: kept };
+}
+
+/** Whether a room position is within two cells of a doorway */
+function isNearDoor(room: PuzzleRoom, width: number, x: number, y: number): boolean {
+  for (const door of [room.entry, room.exit]) {
+    const dx = (door % width) - room.x;
+    const dy = Math.floor(door / width) - room.y;
+
+    if (Math.max(Math.abs(x - dx), Math.abs(y - dy)) < 2) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** A layout laid into the floor: levels and ramps kept on the room, every other face a ledge */
+function layLedgeRoom(
+  room: PuzzleRoom,
+  tiles: Uint8Array,
+  width: number,
+  levels: number[],
+  ramps: number[],
+): BuiltRoom {
+  clearRoom(room, tiles, width);
+
+  const cells: number[] = [];
+
+  for (const ramp of ramps) {
+    cells.push(getRoomCell(room, width, ramp));
+  }
   for (let at = 0; at < room.w * room.h; at++) {
     const cell = getRoomCell(room, width, at);
 
-    if (isTile(tiles, cell, FloorTile.Wall) || ramps.includes(cell)) {
-      continue;
-    }
-    if (isFace(room, tiles, width, levels, at)) {
+    if (!cells.includes(cell) && isFace(room, levels, at)) {
       tiles[cell] = FloorTile.Ledge;
     }
   }
@@ -397,146 +725,44 @@ function drawLedgeLayout(
     room,
     tiles,
     width,
-    start: { player: entry, extra: null },
+    start: { player: room.entry, extra: null },
     doors: [],
-    extra: { levels, ramps } satisfies LedgeRoom,
+    extra: { levels, ramps: cells } satisfies LedgeRoom,
   };
 }
 
-/** A dug room: each cell's level by room index, the ramps, and the rim cells kept clear of rock */
-interface DugRoom {
-  levels: number[];
-  ramps: number[];
-  rims: number[];
-}
+/** Whether a face has ground at its own level on one side and the next level down opposite */
+function hasRampSides(room: PuzzleRoom, levels: readonly number[], at: number): boolean {
+  const x = at % room.w;
+  const y = Math.floor(at / room.w);
 
-/**
- * A trench across the room between the doorways, from `first` to `last`
- * along the cross axis, with its ramps on the far rim. Deeper down there
- * is one ramp, set far along from the exit
- */
-function digTrench(
-  rng: AleaRNG,
-  room: PuzzleRoom,
-  width: number,
-  depth: number,
-  across: boolean,
-  [first, last]: [number, number],
-): DugRoom {
-  const entryAt = across ? Math.floor(room.entry / width) - room.y : (room.entry % width) - room.x;
-  const exitAlong = across ? (room.exit % width) - room.x : Math.floor(room.exit / width) - room.y;
-  const downward = entryAt < first;
-  const index = (along: number, at: number): number =>
-    across ? at * room.w + along : along * room.w + at;
-  const length = across ? room.w : room.h;
-  const dug: DugRoom = { levels: [], ramps: [], rims: [] };
+  for (const [dx, dy] of SIDES) {
+    const ax = x + dx;
+    const ay = y + dy;
+    const bx = x - dx;
+    const by = y - dy;
 
-  for (let at = 0; at < room.w * room.h; at++) {
-    dug.levels.push(0);
-  }
-  for (let at = first; at <= last; at++) {
-    for (let along = 0; along < length; along++) {
-      dug.levels[index(along, at)] = -1;
-    }
-  }
-  for (let along = 0; along < length; along++) {
-    dug.rims.push(getRoomCell(room, width, index(along, first - 1)));
-    dug.rims.push(getRoomCell(room, width, index(along, last + 1)));
-  }
-
-  // Ramps on the far rim, so the near rim is ledges only and the way back is the way on
-  const far = downward ? last + 1 : first - 1;
-  const count = depth >= 4 ? 1 : 1 + rollBelow(rng, 2);
-
-  for (let tries = 0; tries < 12 && dug.ramps.length < count; tries++) {
-    const along = rollBelow(rng, length);
-    const reach = Math.abs(along - exitAlong) / length;
-
-    if (reach < Math.min(0.6, depth * 0.1) && tries < 8) {
+    if (
+      ax < 0 ||
+      ay < 0 ||
+      ax >= room.w ||
+      ay >= room.h ||
+      bx < 0 ||
+      by < 0 ||
+      bx >= room.w ||
+      by >= room.h
+    ) {
       continue;
     }
-
-    const cell = getRoomCell(room, width, index(along, far));
-
-    if (!dug.ramps.includes(cell)) {
-      dug.ramps.push(cell);
+    if (levels[ay * room.w + ax] === levels[at] && levels[by * room.w + bx] === levels[at] - 1) {
+      return true;
     }
   }
-  return dug;
+  return false;
 }
 
-/**
- * A basin a level down inside the room, two cells or more from either
- * doorway, ledges all round it and a ramp on one side. Null when none fits
- */
-function digBasin(rng: AleaRNG, room: PuzzleRoom, width: number): DugRoom | null {
-  const doors = [room.entry, room.exit];
-
-  for (let tries = 0; tries < 12; tries++) {
-    const w = 2 + rollBelow(rng, Math.max(1, room.w - 5));
-    const h = 2 + rollBelow(rng, Math.max(1, room.h - 5));
-    const x = 1 + rollBelow(rng, Math.max(1, room.w - w - 1));
-    const y = 1 + rollBelow(rng, Math.max(1, room.h - h - 1));
-
-    if (x + w >= room.w || y + h >= room.h) {
-      continue;
-    }
-
-    // No doorway on the basin's rim or a cell from it
-    let near = false;
-
-    for (const door of doors) {
-      const dx = (door % width) - room.x;
-      const dy = Math.floor(door / width) - room.y;
-
-      near ||= dx >= x - 2 && dx <= x + w + 1 && dy >= y - 2 && dy <= y + h + 1;
-    }
-    if (near) {
-      continue;
-    }
-
-    const dug: DugRoom = { levels: [], ramps: [], rims: [] };
-
-    for (let at = 0; at < room.w * room.h; at++) {
-      const ax = at % room.w;
-      const ay = Math.floor(at / room.w);
-      const inside = ax >= x && ax < x + w && ay >= y && ay < y + h;
-      const rim = ax >= x - 1 && ax <= x + w && ay >= y - 1 && ay <= y + h;
-
-      dug.levels.push(inside ? -1 : 0);
-      if (rim && !inside) {
-        dug.rims.push(getRoomCell(room, width, at));
-      }
-    }
-
-    // One ramp in the middle of a side, never a corner
-    const side = rollBelow(rng, 4);
-    let rampX = x + rollBelow(rng, w);
-    let rampY = y + rollBelow(rng, h);
-
-    if (side === 0) {
-      rampY = y - 1;
-    } else if (side === 2) {
-      rampY = y + h;
-    } else if (side === 1) {
-      rampX = x + w;
-    } else {
-      rampX = x - 1;
-    }
-    dug.ramps.push(getRoomCell(room, width, rampY * room.w + rampX));
-    return dug;
-  }
-  return null;
-}
-
-/** Whether a room cell stands higher than any open cell round it, diagonals counted */
-function isFace(
-  room: PuzzleRoom,
-  tiles: Uint8Array,
-  width: number,
-  levels: readonly number[],
-  at: number,
-): boolean {
+/** Whether a room cell stands higher than any cell round it, diagonals counted */
+function isFace(room: PuzzleRoom, levels: readonly number[], at: number): boolean {
   const x = at % room.w;
   const y = Math.floor(at / room.w);
 
@@ -547,13 +773,7 @@ function isFace(
     if (nx < 0 || ny < 0 || nx >= room.w || ny >= room.h) {
       continue;
     }
-
-    const near = ny * room.w + nx;
-
-    if (
-      !isTile(tiles, getRoomCell(room, width, near), FloorTile.Wall) &&
-      levels[near] < levels[at]
-    ) {
+    if (levels[ny * room.w + nx] < levels[at]) {
       return true;
     }
   }

@@ -9,7 +9,7 @@ import { PuzzleTheme } from '../../../src/overworld/dungeon/puzzles/index';
  * digests were taken before the puzzle groundwork changed the layout, and
  * retaken for the themes whose floors held a wall block under 3x3 when
  * dungeon-wall-minimum widened or opened it (every theme but Pads, Barriers and
- * Clues); a failure here means existing players would see a different floor.
+ * Clues), and for Ledges again when puzzle-ledges-rework redrew its rooms; a failure here means existing players would see a different floor.
  */
 
 const HIDEOUT = 1;
@@ -48,7 +48,7 @@ const DIGESTS: Record<string, string> = {
   '6': '919bfe6953761849',
   '7': 'ca59e6723f9d7d06',
   '8': '35e23c4f6874a8b0',
-  '9': 'dbffefdd2d9c1772',
+  '9': 'a653a731391a52bb',
   '10': 'dd401d23393a14c8',
   '11': 'fdacef0cdb8f4c20',
   '12': '32c5b7057140e997',

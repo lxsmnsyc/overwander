@@ -32,7 +32,7 @@ The ledge room is barely a puzzle: the way through is obvious.
 
 ## Acceptance
 
-- [ ] A ledge room forces at least one wrong-looking drop (a ledge that leads away first) and has a dead-end drop that costs a walk back.
-- [ ] The solver's shortest way is at least twice the straight distance on every sampled seed.
+- [x] A ledge room forces at least one wrong-looking drop (a ledge that leads away first) and has a dead-end drop that costs a walk back.
+- [x] The solver's shortest way is at least twice the straight distance on every sampled seed.
 - [ ] Renders shown and approved before landing (memory: puzzles follow mainline, render samples first).
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Typecheck and oxlint on touched files pass.

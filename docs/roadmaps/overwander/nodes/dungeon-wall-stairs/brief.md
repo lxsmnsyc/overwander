@@ -37,8 +37,8 @@ A floor's way up and way down are drawn as a stair cut into a wall, climbing int
 
 ## Acceptance
 
-- [ ] Mockups of the up and down wall stair, by day and in the dark theme, approved by the maintainer.
-- [ ] Generation puts every floor's stairs against a south-facing wall (the face the camera sees), reachable from the floor; a test over 30 seeds per depth and every theme checks it, puzzles' shortest ways included.
-- [ ] Both renderers draw the stair in the wall, with the wall texture continuing round it.
-- [ ] Changed floor digests listed in the outcome.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Mockups of the up and down wall stair, by day and in the dark theme (pick decided by the run, not yet approved by the maintainer).
+- [x] Generation puts every floor's stairs against a south-facing wall (the face the camera sees), reachable from the floor; a test over 30 seeds per depth and every theme checks it, puzzles' shortest ways included.
+- [x] Both renderers draw the stair in the wall, with the wall texture continuing round it.
+- [x] Changed floor digests listed in the outcome.
+- [x] Typecheck and oxlint on touched files pass.

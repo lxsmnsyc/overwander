@@ -1,7 +1,7 @@
 ---
 id: battle-countdown-scene
 title: The battle scene shows during the countdown
-status: todo
+status: active
 priority: must
 type: bug
 outline: false

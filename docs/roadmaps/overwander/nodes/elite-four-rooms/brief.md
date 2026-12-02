@@ -1,7 +1,7 @@
 ---
 id: elite-four-rooms
 title: Elite Four rooms hold only their member
-status: active
+status: done
 priority: must
 type: bug
 outline: false

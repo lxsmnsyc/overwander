@@ -1,47 +1,44 @@
 ---
 id: sprite-audit
-title: Audit every pokemon sheet
+title: Sync new and updated sheets from SpriteCollab
 status: todo
 priority: should
 type: feature
 outline: false
 milestone: later
-size: L
+size: M
 spike: false
 gate: false
 added: 2026-12-02
 risk: low
-verify: pnpm exec vitest run test/canvas
+verify: pnpm exec vitest run test/canvas test/data
 owns:
-  - scripts/sprites/audit.ts docs/sprites/audit.md test/canvas/sprite-audit*
-shared: []
+  - public/sprites/pokemon/ public/sprites/pokemon/coats.json docs/roadmaps/overwander/inbox.md
+shared:
+  - ../SpriteCollab (the fork, branch compact-sprites)
 provides: []
 depends_on: []
 ---
 
-# Audit every pokemon sheet
+# Sync new and updated sheets from SpriteCollab
 
 ## Goal
 
-Check every shipped species and form sheet under `public/sprites/pokemon/` and list what is wrong with each, so the art can be fixed or reported upstream.
+Find which sprites upstream PMDCollab/SpriteCollab has added or changed since the fork last merged it, bring them through the fork's `compact/` build, and import them into the game, so the game draws the newest art and any line waiting on art can be built.
 
 ## Context
 
-- Source: the maintainer, 2026-12-02. Scope is pokemon sheets only (not charsets, NPCs or tiles).
-- The `sprite-sheet-layout` skill holds the format and its rules; `../SpriteCollab/compact/README.md` is the authority on `sheet.json` and `frames.bin`; `src/canvas/sprites/sheet.ts` is the reader.
+- Source: the maintainer, 2026-12-02.
+- The fork is `../SpriteCollab`, branch `compact-sprites`, remotes `origin` (lxsmnsyc) and `upstream` (PMDCollab). Last upstream merge: 2002d82f2e, 2026-12-01. Its `CLAUDE.md` holds the rules there: never delete source folders without asking, edit `sprite/` and rebuild `compact/` unless a sheet is in `EDITS.md`, keep credits.
+- The game side is `pnpm import-sprites` then `pnpm compact-sprites` (`scripts/sprites/import.ts`), which also rewrites `coats.json` and the sprite credits.
+- The `sprite-sheet-layout` skill holds the sheet format.
 
 ## Acceptance
 
-- [ ] `scripts/sprites/audit.ts` reads every sheet and reports, per species and form:
-  - a missing clip of the bare six (`MINIMUM_CAST`), and of the other four (`COMMON_CAST`) as a lesser note;
-  - a clip missing a direction, or with frames of zero size;
-  - coats packed to a different layout than the regular one, or a missing shiny, or a female listed but not shipped;
-  - anchors absent where the clip needs them (shadow on every clip, hands and head on `Attack`), or far outside the box;
-  - frame boxes far larger than the pokemon's own size, which draw it small or offset;
-  - frame durations that play far faster or slower than the clip's peers (see the `sprite-fps` skill);
-  - a species or form the game registers with no sheet, and a sheet no species uses.
-- [ ] `docs/sprites/audit.md` lists the findings grouped by kind, with counts, worst cases first.
-- [ ] A contact sheet render of the worst twenty, shown to the maintainer.
-- [ ] Fixes that are this game's (a wrong path, a form pointed at the wrong sheet, a bad fps entry) are made; art gaps are listed for upstream and not patched.
-- [ ] A test runs the audit's hard checks (missing bare six, missing sheet, layout mismatch) so they cannot come back.
-- [ ] Typecheck and oxlint on touched files pass.
+- [ ] An audit table, in this node's `log.md`: every species and form upstream added or changed since the last merge, what changed (new form, new clip, new shiny or female coat, redrawn frames), and whether the game registers it.
+- [ ] Shown to the maintainer before merging upstream into the fork.
+- [ ] Upstream merged into `compact-sprites`; the changed forms rebuilt in `compact/`; any sheet in `EDITS.md` that upstream changed is checked by hand and its edit carried over or dropped with the maintainer's word; `GAPS.md` updated.
+- [ ] `pnpm import-sprites` and `pnpm compact-sprites` run; only the audited sheets change in `public/sprites/pokemon/`.
+- [ ] Lines in `inbox.md` ("Blocked on art") whose sheets landed are listed for the maintainer, to be turned into nodes.
+- [ ] Spot renders of the changed sheets in the game (sprite processor demo) shown to the maintainer.
+- [ ] Sprite and data tests pass.

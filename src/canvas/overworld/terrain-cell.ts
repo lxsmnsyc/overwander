@@ -56,6 +56,8 @@ interface Lay {
   step: number;
   /** How many quarters the art was picked turned, and is drawn turned back by */
   spin?: number;
+  /** Whether it is the side face of a wall, cut to the rock rows of the tile */
+  rock?: boolean;
 }
 
 /** The steps, in the order the ground is laid. */
@@ -94,7 +96,7 @@ function keyOf(lays: Lay[]): string {
           `${near.nw ? 1 : 0}${near.ne ? 1 : 0}${near.sw ? 1 : 0}${near.se ? 1 : 0}`;
 
     parts.push(
-      `${one.terrain.name}:${mask}:${one.whole ? 'w' : 'q'}:${one.over == null ? '' : one.over.join(',')}:${one.spin ?? 0}`,
+      `${one.terrain.name}:${mask}:${one.whole ? 'w' : 'q'}${one.rock === true ? 'r' : ''}:${one.over == null ? '' : one.over.join(',')}:${one.spin ?? 0}`,
     );
   }
   return parts.join('|');
@@ -292,15 +294,21 @@ export function layersAt(
 
     if (face != null && !enclosed(near)) {
       const spin = standing ? downhill(near) : 0;
+      // The side of a wall on the laid-back board shows rock from top to bottom: the
+      // grass lip, sand rim or snow cap of the tile belongs to the wall's top edge
+      const rock = standing && look.role(x, y) === 'wall';
+      const turnedNear = turned(near, spin);
 
       cliff = true;
       lays.push({
         terrain: face,
-        near: turned(near, spin),
+        // A wall's face is always the tile's bottom row, whatever the diagonals say
+        near: rock ? { ...turnedNear, n: true, s: false } : turnedNear,
         over: ground?.tone ?? null,
         whole: true,
         step: stepOf('cliffs'),
         spin,
+        rock,
       });
     }
   }
@@ -407,8 +415,14 @@ export default function terrainCell(
     return null;
   }
   for (const one of turnedLays) {
-    const art =
-      one.near == null ? one.terrain.fill() : one.terrain.tile(one.near, one.over, one.whole);
+    let art: HTMLCanvasElement;
+    if (one.near == null) {
+      art = one.terrain.fill();
+    } else if (one.rock === true) {
+      art = one.terrain.wall(one.near, one.over);
+    } else {
+      art = one.terrain.tile(one.near, one.over, one.whole);
+    }
 
     // Laid back by the quarter it was picked in, so a shore's rim lands on
     // the side the water actually is and a cliff's face on the low side

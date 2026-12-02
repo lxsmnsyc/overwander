@@ -8,6 +8,7 @@ const NAMES: Partial<Record<Biome, string>> = {
   [Biome.KelpForest]: 'kelp-forest',
   [Biome.PolarOcean]: 'polar-ocean',
   [Biome.Tundra]: 'tundra',
+  [Biome.Mountain]: 'mountain',
 };
 
 /** A pack with names and edges only, which is all the layering reads */
@@ -85,5 +86,55 @@ describe('laying ground beside the open sea', () => {
     expect(layersAt(pack, coast, 0, 0).map((lay) => lay.terrain.name)).toContain(
       'polar-ocean-blend',
     );
+  });
+});
+
+describe('the side of a wall on the laid-back board', () => {
+  /** A 5x5 block of rock one level up in a floor of the same country, bare as a dungeon's rock is */
+  const rock = (x: number, y: number): boolean => x >= 0 && x < 5 && y >= 0 && y < 5;
+  const wall = (): CellLook => ({
+    biome: () => Biome.Mountain,
+    role: (x, y) => (rock(x, y) ? 'wall' : 'ground'),
+    paved: () => false,
+    bare: (x, y) => rock(x, y),
+    level: (x, y) => (rock(x, y) ? 1 : 0),
+    seam: () => false,
+  });
+
+  it('is cut to the rock rows of the tile, whichever side of the rock the floor is on', () => {
+    // The cells along each edge of the block, and its corners
+    for (const [x, y] of [
+      [2, 0],
+      [2, 4],
+      [0, 2],
+      [4, 2],
+      [0, 0],
+      [4, 4],
+    ]) {
+      const face = layersAt(pack, wall(), x, y, true).filter((lay) => lay.rock === true);
+
+      expect(face, `${x},${y}`).toHaveLength(1);
+      // The tile asked for is always from the bottom row: the low side south, the rock north
+      expect(face[0].near?.n).toBe(true);
+      expect(face[0].near?.s).toBe(false);
+    }
+  });
+
+  it('keeps a step between two floors drawn as it was, lip and all', () => {
+    const step: CellLook = {
+      ...wall(),
+      role: () => 'ground',
+      bare: () => false,
+    };
+    const lays = layersAt(pack, step, 2, 0, true).filter((lay) => lay.step === 5);
+
+    expect(lays.length).toBeGreaterThan(0);
+    expect(lays.some((lay) => lay.rock === true)).toBe(false);
+  });
+
+  it('stays the plain ring on the flat board', () => {
+    const lays = layersAt(pack, wall(), 2, 0, false).filter((lay) => lay.step === 5);
+
+    expect(lays.some((lay) => lay.rock === true)).toBe(false);
   });
 });

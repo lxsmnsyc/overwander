@@ -298,6 +298,13 @@ function maskOf(near: Around): number {
   );
 }
 
+/**
+ * Rows at the top of a cliff ring's bottom tile that belong to the plateau's
+ * lip: the fill's scalloped edge reaches row 5 in every biome's ring, and
+ * the rock's own rows run from 6 to the bottom
+ */
+const WALL_LIP = 6;
+
 /** One terrain of one biome, as the board draws it. */
 export class Terrain {
   readonly name: string;
@@ -373,6 +380,32 @@ export class Terrain {
       return this.fill();
     }
     context.drawImage(this.standing('art', over), 16, 32, 16, 16, 0, 0, 16, 16);
+    this.tiles.set(key, made);
+    return made;
+  }
+
+  /**
+   * The side of a wall: the bottom row's tile with its top rows, where the
+   * plateau's lip is drawn, cut away, and the rock rows below stretched down
+   * over them. A wall's face is rock from its top to the ground, and the lip
+   * is drawn on the wall's top edge alone
+   */
+  wall(near: Around, over: Tone | null): HTMLCanvasElement {
+    const key = `wall|${maskOf(near)}|${over == null ? '' : over.join(',')}`;
+    const known = this.tiles.get(key);
+
+    if (known != null) {
+      return known;
+    }
+    const whole = this.tile(near, over, true);
+    const made = canvasOf(16, 16);
+    const context = made.getContext('2d');
+
+    if (context == null || this.piece.art == null) {
+      return whole;
+    }
+    context.imageSmoothingEnabled = false;
+    context.drawImage(whole, 0, WALL_LIP, 16, 16 - WALL_LIP, 0, 0, 16, 16);
     this.tiles.set(key, made);
     return made;
   }

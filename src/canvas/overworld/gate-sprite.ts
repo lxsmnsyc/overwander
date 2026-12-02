@@ -1,5 +1,5 @@
 import type { Painter } from '../gl/quad-batch';
-import { MEDALLION_PIXELS, paintMedallion } from '../gate/emblem';
+import { HOLOGRAM_PIXELS, paintHologram } from '../gate/emblem';
 import {
   GATE_SHADE_TOP,
   GATE_STEP_SHADES,
@@ -11,6 +11,7 @@ import {
   type GatePlacedCap,
   gateParts,
   getBeamPulse,
+  getEmblemBob,
   getGateLight,
   getGateShade,
 } from '../gate/parts';
@@ -130,24 +131,24 @@ function getTintedTile(tile: StoneTile, tint: Rgb): HTMLCanvasElement {
   return canvas;
 }
 
-/** The medallion of each style and state, painted once */
-const medallions = new Map<string, HTMLCanvasElement>();
+/** The hologram of each style and state, painted once */
+const holograms = new Map<string, HTMLCanvasElement>();
 
-function getMedallion(gate: BoardGate, parts: GateParts): HTMLCanvasElement {
+function getHologram(gate: BoardGate, parts: GateParts): HTMLCanvasElement {
   const key = `${gate.style}|${gate.state}`;
-  const known = medallions.get(key);
+  const known = holograms.get(key);
 
   if (known != null) {
     return known;
   }
-  const canvas = createCanvas(MEDALLION_PIXELS, MEDALLION_PIXELS);
+  const canvas = createCanvas(HOLOGRAM_PIXELS, HOLOGRAM_PIXELS);
   const paint = canvas.getContext('2d');
   const look = getGateStyle(gate.style);
 
   if (paint != null) {
-    paintMedallion(paint, parts.emblem, look.emblem, look.trim);
+    paintHologram(paint, parts.emblem, look.emblem, look.trim);
   }
-  medallions.set(key, canvas);
+  holograms.set(key, canvas);
   return canvas;
 }
 
@@ -588,14 +589,16 @@ function drawPool(pen: Pen, parts: GateParts): void {
   pen.target.restore();
 }
 
-/** The box the emblem's medallion is drawn in, square to the screen at its full size */
+/** The box the emblem's hologram is drawn in, square to the screen at its full size, where it has floated to */
 export function getEmblemRect(
   gate: BoardGate,
   view: GateView,
   parts: GateParts = gateParts(gate.style, gate.state),
 ): GateRect {
   const emblem = parts.emblem;
-  const middle = view.project(emblem.x, emblem.z, emblem.y);
+  // A lit hologram floats on the beam's pulse; seen from above it lies still
+  const bob = emblem.glow == null || view.flat ? 0 : getEmblemBob(view.clock);
+  const middle = view.project(emblem.x, emblem.z, emblem.y + bob);
   const size = emblem.size * view.cell;
 
   return { left: middle.x - size / 2, top: middle.y - size / 2, width: size, height: size };
@@ -680,7 +683,7 @@ export function paintGate(
   // The emblem over it all, square to the screen
   const rect = getEmblemRect(gate, view, parts);
 
-  target.drawImage(getMedallion(gate, parts), rect.left, rect.top, rect.width, rect.height);
+  target.drawImage(getHologram(gate, parts), rect.left, rect.top, rect.width, rect.height);
   target.restore();
   target.imageSmoothingEnabled = smoothing;
 }
@@ -735,9 +738,9 @@ export interface StampedGate {
   /** The board cell it stands on */
   index: number;
   gate: BoardGate;
-  /** Where its medallion was drawn, the medallion itself, and how solid the gate was drawn */
+  /** Where its hologram was drawn, the hologram itself, and how solid the gate was drawn */
   emblem: GateRect;
-  medallion: HTMLCanvasElement;
+  hologram: HTMLCanvasElement;
   alpha: number;
 }
 
@@ -869,7 +872,7 @@ export function createGateStamps(): GateStamps {
         alpha,
       );
     }
-    return { index, gate, emblem, medallion: getMedallion(gate, parts), alpha };
+    return { index, gate, emblem, hologram: getHologram(gate, parts), alpha };
   }
 
   function forget(kept: ReadonlySet<number>): void {

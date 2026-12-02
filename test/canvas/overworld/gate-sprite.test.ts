@@ -29,7 +29,6 @@ interface Recorder {
   rects: { style: unknown; x: number; y: number }[];
   images: { x: number; y: number; width: number; height: number; alpha: number }[];
   gradients: number;
-  greyed: boolean;
   /** Each icon path stroked, and in what */
   strokes: { style: unknown; path: string }[];
 }
@@ -41,7 +40,6 @@ function createRecorder(): { context: CanvasRenderingContext2D; record: Recorder
     rects: [],
     images: [],
     gradients: 0,
-    greyed: false,
     strokes: [],
   };
   let path: { x: number; y: number }[] = [];
@@ -118,16 +116,14 @@ function createRecorder(): { context: CanvasRenderingContext2D; record: Recorder
     getImageData: (_x: number, _y: number, width: number, height: number) => ({
       data: new Uint8ClampedArray(width * height * 4),
     }),
-    putImageData() {
-      record.greyed = true;
-    },
+    putImageData() {},
   };
 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return { context: context as unknown as CanvasRenderingContext2D, record };
 }
 
-/** Every canvas the sprite makes for itself, in the order made, so the medallions can be read */
+/** Every canvas the sprite makes for itself, in the order made, so the holograms can be read */
 const made: { canvas: { width: number; height: number }; record: Recorder }[] = [];
 
 beforeAll(() => {
@@ -251,6 +247,30 @@ function countLit(record: Recorder): number {
 }
 
 /** Whether a recorder stroked the padlock icon */
+/** Whether a colour given as `#rrggbb` is a grey */
+function isGreyHex(colour: unknown): boolean {
+  if (typeof colour !== 'string' || !colour.startsWith('#')) {
+    return false;
+  }
+  const value = Number.parseInt(colour.slice(1), 16);
+  const red = (value >> 16) & 0xff;
+
+  return red === ((value >> 8) & 0xff) && red === (value & 0xff);
+}
+
+/** Whether a hologram's art was stroked in greys alone, as a cleared gate's is */
+function isGreyArt(record: Recorder): boolean {
+  if (record.strokes.length === 0) {
+    return false;
+  }
+  for (const stroke of record.strokes) {
+    if (!isGreyHex(stroke.style)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function hasPadlock(record: Recorder): boolean {
   for (const stroke of record.strokes) {
     if (EMBLEM_PATHS.padlock.includes(stroke.path)) {
@@ -290,11 +310,11 @@ describe('the gate on the canvas board', () => {
       expect(countGreys(record)).toBeGreaterThan(0);
     }
 
-    // One medallion painted per style, each turned to greys
+    // One hologram painted per style, its art in greys
     let greyed = 0;
 
     for (const one of made) {
-      if (one.record.greyed) {
+      if (isGreyArt(one.record)) {
         greyed += 1;
       }
     }
@@ -318,7 +338,7 @@ describe('the gate on the canvas board', () => {
       expect(countLit(flat)).toBeGreaterThan(0);
     }
     for (const one of made) {
-      expect(one.record.greyed).toBe(false);
+      expect(isGreyArt(one.record)).toBe(false);
       expect(hasPadlock(one.record)).toBe(false);
     }
   });
@@ -330,7 +350,7 @@ describe('the gate on the canvas board', () => {
       paint(style, GateState.Locked, createView(0, false), sprite.paintGate);
     }
 
-    // The padlock in the one medallion painted for each locked style
+    // The padlock in the one hologram painted for each locked style
     let locks = 0;
 
     for (const one of made) {

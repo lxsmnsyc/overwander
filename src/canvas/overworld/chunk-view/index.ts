@@ -4450,7 +4450,7 @@ export default function createChunkView(
       }
 
       // So is an open gate's emblem, as the scene leaves it out of the night
-      for (const { gate, emblem, medallion, alpha } of stampedGates) {
+      for (const { gate, emblem, hologram, alpha } of stampedGates) {
         if (gate.state !== GateState.Open) {
           continue;
         }
@@ -4461,13 +4461,13 @@ export default function createChunkView(
           context.save();
           context.globalAlpha = lift;
           context.imageSmoothingEnabled = false;
-          context.drawImage(medallion, emblem.left, emblem.top, emblem.width, emblem.height);
+          context.drawImage(hologram, emblem.left, emblem.top, emblem.width, emblem.height);
           context.restore();
           continue;
         }
         batch.quad(
-          medallion,
-          { x: 0, y: 0, width: medallion.width, height: medallion.height },
+          hologram,
+          { x: 0, y: 0, width: hologram.width, height: hologram.height },
           [
             { x: emblem.left, y: emblem.top },
             { x: emblem.left + emblem.width, y: emblem.top },

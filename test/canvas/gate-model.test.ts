@@ -176,7 +176,7 @@ describe('getBeamPulse', () => {
 });
 
 describe('the gate in the scene at night', () => {
-  /** A canvas that takes every call and draws nothing, for the medallion */
+  /** A canvas that takes every call and draws nothing, for the hologram */
   function createBlank(): unknown {
     const paint = {
       clearRect() {},

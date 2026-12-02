@@ -17,7 +17,7 @@ import {
   type Texture,
 } from 'three';
 import type { Colour } from '../gl/colour';
-import { MEDALLION_PIXELS, paintMedallion } from '../gate/emblem';
+import { HOLOGRAM_PIXELS, paintHologram } from '../gate/emblem';
 import {
   GATE_STEP_SHADES,
   GATE_STONE,
@@ -27,6 +27,7 @@ import {
   type GateParts,
   gateParts,
   getBeamPulse,
+  getEmblemBob,
   getGateLight,
   getGateShade,
 } from '../gate/parts';
@@ -556,7 +557,7 @@ interface Model {
   brick: BufferGeometry;
   slab: BufferGeometry;
   paint: BufferGeometry;
-  medallion: CanvasTexture;
+  hologram: CanvasTexture;
   emblem: PlaneGeometry;
   beam: BufferGeometry;
   pool: PlaneGeometry;
@@ -611,26 +612,26 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       return known;
     }
 
-    // The solid parts, then the medallion painted for this state
+    // The solid parts, then the hologram painted for this state
     const parts = gateParts(style, state);
     const shapes = buildModel(parts);
     const canvas = document.createElement('canvas');
 
-    canvas.width = MEDALLION_PIXELS;
-    canvas.height = MEDALLION_PIXELS;
+    canvas.width = HOLOGRAM_PIXELS;
+    canvas.height = HOLOGRAM_PIXELS;
 
     const paint = canvas.getContext('2d');
     const look = getGateStyle(style);
 
     if (paint != null) {
-      paintMedallion(paint, parts.emblem, look.emblem, look.trim);
+      paintHologram(paint, parts.emblem, look.emblem, look.trim);
     }
-    const medallion = new CanvasTexture(canvas);
+    const hologram = new CanvasTexture(canvas);
 
-    medallion.colorSpace = SRGBColorSpace;
-    medallion.magFilter = NearestFilter;
-    medallion.minFilter = NearestFilter;
-    medallion.generateMipmaps = false;
+    hologram.colorSpace = SRGBColorSpace;
+    hologram.magFilter = NearestFilter;
+    hologram.minFilter = NearestFilter;
+    hologram.generateMipmaps = false;
 
     // The flat pieces: the pool lies on the stairwell's mouth, the shadow on the ground
     const pool = new PlaneGeometry((parts.beam?.pool ?? 0) * 2, (parts.beam?.pool ?? 0) * 2);
@@ -646,7 +647,7 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       brick: shapes.brick.build(),
       slab: shapes.slab.build(),
       paint: shapes.paint.build(),
-      medallion,
+      hologram,
       emblem: new PlaneGeometry(parts.emblem.size, parts.emblem.size),
       beam: createBeamShape(parts),
       pool,
@@ -693,10 +694,11 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
     shadow.frustumCulled = false;
     group.add(shadow);
 
-    // The emblem, cut out of its medallion by alpha
+    // The emblem, a see-through hologram that hides nothing behind it
     const emblemLook = new MeshBasicMaterial({
-      map: model.medallion,
-      alphaTest: 0.5,
+      map: model.hologram,
+      transparent: true,
+      depthWrite: false,
       side: DoubleSide,
     });
     const emblem = new Mesh(model.emblem, emblemLook);
@@ -711,7 +713,7 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
 
     if (model.parts.emblem.glow != null) {
       liftLook = new MeshBasicMaterial({
-        map: model.medallion,
+        map: model.hologram,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -827,9 +829,8 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       } else {
         one.emblemLook.color.setRGB(1, 1, 1);
       }
-      fadeMaterial(one.emblemLook, gate.alpha);
-      // The cut-out is tested against the faded alpha, so it is lowered with it
-      one.emblemLook.alphaTest = 0.5 * gate.alpha;
+      // Always blended, so its fade is its opacity alone
+      one.emblemLook.opacity = gate.alpha;
       one.shadow.opacity = SHADOW_ALPHA * gate.alpha;
 
       // While it fades the whole gate is drawn after the sprites, so they show through it
@@ -841,6 +842,9 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
 
       // The emblem faces the camera: turned with it, and leaned back as far as the board is
       one.emblem.rotation.set(-view.lean, view.yaw, 0, 'YXZ');
+      // And a lit one floats, rising and falling on the beam's pulse
+      one.emblem.position.y =
+        model.parts.emblem.y + (model.parts.emblem.glow == null ? 0 : getEmblemBob(clock));
 
       // Lifted over the night as far as the gate is solid
       if (one.lifted != null && one.liftLook != null) {
@@ -848,6 +852,7 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
 
         one.lifted.visible = strength > 0;
         one.lifted.rotation.copy(one.emblem.rotation);
+        one.lifted.position.copy(one.emblem.position);
         one.liftLook.opacity = strength;
       }
 
@@ -894,7 +899,7 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
       model.brick.dispose();
       model.slab.dispose();
       model.paint.dispose();
-      model.medallion.dispose();
+      model.hologram.dispose();
       model.emblem.dispose();
       model.beam.dispose();
       model.pool.dispose();

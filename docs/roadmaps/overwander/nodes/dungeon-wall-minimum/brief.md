@@ -1,12 +1,12 @@
 ---
 id: dungeon-wall-minimum
-title: Wall blocks at least 3x3
+title: Dungeon walls at least 3x3, with clean side texture
 status: todo
 priority: should
 type: bug
 outline: false
 milestone: later
-size: S
+size: M
 spike: false
 gate: false
 added: 2026-12-02
@@ -19,11 +19,13 @@ provides: []
 depends_on: []
 ---
 
-# Wall blocks at least 3x3
+# Dungeon walls at least 3x3, with clean side texture
 
 ## Goal
 
 A 2x2 block of wall draws as a pyramid on the mesh: the corner heights meet in the middle with no flat top.
+
+The wall's sides are also textured with the edge rows meant for the top of the tile. On grass terrain the grassy lip shows on the wall face instead of only along its top edge.
 
 ## Context
 
@@ -35,4 +37,6 @@ A 2x2 block of wall draws as a pyramid on the mesh: the corner heights meet in t
 - [ ] Generation never leaves a wall block narrower than 3 cells in either direction; a 2-wide strip is filled or opened.
 - [ ] A test over 30 seeds per depth finds no wall component under 3x3.
 - [ ] Only floor digests that had such blocks change, listed in the outcome.
+- [ ] A wall's side faces sample only the wall rows of the tile; the top edge (grass lip, sand rim, snow cap) is drawn on the wall's top and its rim alone, on every dungeon terrain.
+- [ ] Before and after renders of a grass, sand, cave and ice floor shown to the maintainer.
 - [ ] Typecheck and oxlint on touched files pass.

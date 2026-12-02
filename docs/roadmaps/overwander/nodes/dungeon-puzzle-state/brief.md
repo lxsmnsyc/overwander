@@ -32,7 +32,7 @@ Leaving a room resets its boulders (and any other moved puzzle piece), so a play
 
 ## Acceptance
 
-- [ ] Every moved piece (boulders, sliding stones, switches, gates, cracked floor) keeps its state for the rest of the floor visit, across rooms.
+- [ ] Every moved piece (boulders, sliding stones, switches, gates, cracked floor) keeps its state while the player stays on the floor, across leaving and re-entering rooms.
 - [ ] No floor can be softlocked by leaving and coming back: a test walks each theme's solution forward, back through every room, and forward again.
-- [ ] Decide with the maintainer whether a floor keeps state when left by the stairs and re-entered, and write the decision in the outcome.
+- [ ] State lasts for the floor visit only (maintainer, 2026-12-02): leaving a floor by the stairs and coming back starts it fresh. Nothing new is stored in the run record for it.
 - [ ] Typecheck and oxlint on touched files pass.

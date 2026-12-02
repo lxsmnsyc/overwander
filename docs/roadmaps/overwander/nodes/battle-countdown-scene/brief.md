@@ -32,6 +32,6 @@ During the countdown before a battle none of the sprites or the floor tiles are 
 
 ## Acceptance
 
-- [ ] The field, its tiles and every unit are drawn behind the countdown.
+- [x] The field, its tiles and every unit are drawn behind the countdown.
 - [ ] A test or recording shows a frame mid-countdown.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Typecheck and oxlint on touched files pass.

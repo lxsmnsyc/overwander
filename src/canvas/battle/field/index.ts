@@ -1741,7 +1741,38 @@ export default function createBattleField(
   element.addEventListener('pointerup', release);
   element.addEventListener('pointercancel', release);
 
-  // Something to look at before the first tick lands
+  // Something to look at before the first tick lands. The tick is what
+  // redraws the field, and the fight is held through the countdown, so
+  // nothing would draw again once the sheets and the floor land: the
+  // field would stay as empty as its first frame. Until the battle's
+  // own ticks take over, the field redraws itself each frame, moving
+  // the sheets along so every pokemon idles behind the count
+  let frame = 0;
+  let lastFrame: number | null = null;
+
+  const idle = (now: number): void => {
+    // Sheets count their time in milliseconds, as the tick does
+    const step = lastFrame == null ? 0 : now - lastFrame;
+
+    lastFrame = now;
+    for (const entry of sprites.values()) {
+      entry.sprite?.update(step);
+    }
+    draw();
+    frame = requestAnimationFrame(idle);
+  };
+
+  // The fight's first tick hands the drawing over to the tick
+  const begun = props.battle.on(BattleEvents.Tick, EventPriority.Pre, () => {
+    cancelAnimationFrame(frame);
+    begun.stop();
+  });
+
+  frame = requestAnimationFrame(idle);
+  later(() => {
+    cancelAnimationFrame(frame);
+    begun.stop();
+  });
   draw();
 
   later(() => {

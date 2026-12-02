@@ -1,7 +1,7 @@
 ---
 id: dungeon-grand-approaches
 title: Grand staircases to the Legend, the Elite Four and the Champion
-status: todo
+status: active
 priority: should
 type: feature
 outline: false

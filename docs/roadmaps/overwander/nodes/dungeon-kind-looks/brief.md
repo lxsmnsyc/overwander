@@ -1,7 +1,7 @@
 ---
 id: dungeon-kind-looks
 title: Each dungeon kind has its own look
-status: active
+status: done
 priority: should
 type: feature
 outline: false

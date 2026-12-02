@@ -4,7 +4,7 @@ import type { Direction as FloorDirection } from '../../../data/overworld/dungeo
 import type { DungeonEntry } from '../../../game/dungeon/entry';
 import type { EncounterRecord } from '../../../model/encounter-record';
 import type { DungeonStore, DungeonWalk } from '../../../game/dungeon/store';
-import { STEP_PACE } from '../../../game/overworld/board-metrics';
+import createHeldWalk from '../../../game/dungeon/hold';
 import type { ActiveBattle } from '../../../game/session/types';
 import type { Store } from '../../../game/store';
 import { RUN_PARTY_LIMIT } from '../../../model/dungeon-record';
@@ -32,7 +32,7 @@ import type { DungeonBoard, DungeonTally } from './run';
  * the fade had got to. The floor takes the keys and presses while it is
  * up: the arrows step on the store's rules at the walking pace, the
  * interact key reaches for the cell ahead, and a press steps toward the
- * cell pressed
+ * cell pressed, or walks to it when it is further than one step
  */
 
 /** A floor direction by key */
@@ -74,6 +74,13 @@ function findDirectionTo(walk: DungeonWalk, x: number, y: number): FloorDirectio
   return dy > 0 ? 2 : 0;
 }
 
+/** Whether a floor cell is the one right beside the player */
+function isBeside(walk: DungeonWalk, x: number, y: number): boolean {
+  const width = walk.floor.width;
+
+  return Math.abs(x - (walk.cell % width)) + Math.abs(y - Math.floor(walk.cell / width)) === 1;
+}
+
 /**
  * Walk up to a dungeon's entrance: the entry form, then the party
  * picker, then the open. Resolves whether the player is inside
@@ -102,6 +109,8 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
   const [calling, setCalling] = createSignal<string | null>(null);
   /** Let go of any held arrow, set once the keys are listened to */
   let stopKeys = (): void => undefined;
+  /** Walk to a floor cell, set once the keys are listened to */
+  let headFor = (_cell: number): void => undefined;
 
   onSettled(() =>
     props.attach({
@@ -184,32 +193,10 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
   // The keys, for as long as a floor is up. A held arrow steps again at
   // the walking pace rather than at the machine's own key repeat
   onSettled(() => {
-    let held: Direction[] = [];
-    let pacing: ReturnType<typeof setTimeout> | null = null;
-
-    const stop = (): void => {
-      held = [];
-      if (pacing != null) {
-        clearTimeout(pacing);
-        pacing = null;
-      }
-    };
-
-    function onward(): void {
-      pacing = null;
-
-      const newest = held.at(-1);
-
-      if (newest == null || props.store.walk.get() == null) {
-        stop();
-        return;
-      }
-      props.store.step(KEY_STEPS[newest]);
-      pacing = setTimeout(onward, STEP_PACE);
-    }
+    const walking = createHeldWalk(props.store);
 
     const down = (event: KeyboardEvent): void => {
-      if (props.store.walk.get() == null || event.repeat || !forTheGame(event)) {
+      if (props.store.walk.get() == null || !forTheGame(event)) {
         return;
       }
 
@@ -219,50 +206,35 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
         return;
       }
       event.preventDefault();
+      // The machine's own repeat is the pace's to answer, not a new press
+      if (event.repeat) {
+        return;
+      }
       if (action === 'interact') {
         props.store.reach();
         return;
       }
-
-      const others: Direction[] = [];
-
-      for (const one of held) {
-        if (one !== action) {
-          others.push(one);
-        }
-      }
-      held = [...others, action];
-      props.store.step(KEY_STEPS[action]);
-      if (pacing != null) {
-        clearTimeout(pacing);
-      }
-      pacing = setTimeout(onward, STEP_PACE);
+      walking.press(KEY_STEPS[action]);
     };
 
     const up = (event: KeyboardEvent): void => {
       const action = actionOf(event, settings().keys);
-      const still: Direction[] = [];
 
-      for (const one of held) {
-        if (one !== action) {
-          still.push(one);
-        }
-      }
-      held = still;
-      if (held.length === 0) {
-        stop();
+      if (action != null && action !== 'menu' && action !== 'interact') {
+        walking.release(KEY_STEPS[action]);
       }
     };
 
-    stopKeys = stop;
+    stopKeys = walking.stop;
+    headFor = walking.headFor;
     globalThis.addEventListener('keydown', down);
     globalThis.addEventListener('keyup', up);
-    globalThis.addEventListener('blur', stop);
+    globalThis.addEventListener('blur', walking.stop);
     return () => {
-      stop();
+      walking.stop();
       globalThis.removeEventListener('keydown', down);
       globalThis.removeEventListener('keyup', up);
-      globalThis.removeEventListener('blur', stop);
+      globalThis.removeEventListener('blur', walking.stop);
     };
   });
 
@@ -283,8 +255,15 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
               onPress={(x, y) => {
                 const direction = findDirectionTo(current(), x, y);
 
-                if (direction != null) {
+                if (direction == null) {
+                  return;
+                }
+                // A cell beside the player is a step (or a reach); a far one is walked to
+                if (isBeside(current(), x, y)) {
                   head(direction);
+                } else {
+                  stopKeys();
+                  headFor(y * current().floor.width + x);
                 }
               }}
             />

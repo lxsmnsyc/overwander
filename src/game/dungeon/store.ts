@@ -120,6 +120,9 @@ export interface DungeonStep {
   changed: number[];
 }
 
+/** Every way a step can go */
+const ALL_WAYS: Direction[] = [0, 1, 2, 3];
+
 const STOOD: DungeonStep = { moved: false, changed: [] };
 
 const NO_FIELD_MOVES: ReadonlySet<FloorDoorKind> = new Set();
@@ -146,6 +149,13 @@ export interface DungeonStore {
   resume: (ref: DungeonRef) => Promise<boolean>;
   /** One step, or a turn toward a cell that cannot be walked */
   step: (direction: Direction) => DungeonStep;
+  /**
+   * The directions that walk from where the player stands to a floor cell,
+   * through the floor's own rules (a slide, a push or a belt along the way
+   * is one step), or the way to the nearest cell it reaches when that one
+   * cannot be stood on. Empty on the cell, or when there is no way
+   */
+  route: (cell: number) => Direction[];
   /** Act on the cell ahead: challenge the foe standing there, or open the stash */
   reach: () => void;
   /** Walk out of the run; the window stays open */
@@ -492,6 +502,70 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     return { moved: result.moved, changed: result.changed };
   }
 
+  function route(cell: number): Direction[] {
+    const current = walk.get();
+
+    if (current == null || cell < 0 || cell >= current.floor.width * current.floor.height) {
+      return [];
+    }
+
+    const { width } = current.floor;
+    const openings = readOpenings(current);
+    // Each cell reached once, by the walk that first stood on it, with the way it came
+    const reached = new Map<number, { from: number; way: Direction | null; walk: DungeonWalk }>();
+    const queue: number[] = [current.cell];
+    let nearest = current.cell;
+    let nearestGap = Infinity;
+
+    reached.set(current.cell, { from: -1, way: null, walk: current });
+    // The way over the grid, breadth first, the closest to the cell kept for when it is shut
+    for (let at = 0; at < queue.length; at++) {
+      const here = queue[at];
+      const standing = reached.get(here)?.walk;
+      const gap = Math.hypot(
+        (here % width) - (cell % width),
+        Math.floor(here / width) - Math.floor(cell / width),
+      );
+
+      if (standing == null) {
+        continue;
+      }
+      if (gap < nearestGap) {
+        nearest = here;
+        nearestGap = gap;
+      }
+      if (here === cell) {
+        break;
+      }
+      for (const way of ALL_WAYS) {
+        const result = stepFloor(standing, way, openings);
+
+        if (!result.moved || reached.has(result.walk.cell)) {
+          continue;
+        }
+        reached.set(result.walk.cell, {
+          from: here,
+          way,
+          walk: { ...standing, ...result.walk },
+        });
+        queue.push(result.walk.cell);
+      }
+    }
+
+    const ways: Direction[] = [];
+
+    for (let at = nearest; at !== current.cell;) {
+      const entry = reached.get(at);
+
+      if (entry?.way == null) {
+        return [];
+      }
+      ways.push(entry.way);
+      at = entry.from;
+    }
+    return ways.reverse();
+  }
+
   function reach(): void {
     if (retryClear()) {
       return;
@@ -672,5 +746,5 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     }
   }
 
-  return { walk, busy, enter, open, resume, step, reach, leave, fought, release };
+  return { walk, busy, enter, open, resume, step, route, reach, leave, fought, release };
 }

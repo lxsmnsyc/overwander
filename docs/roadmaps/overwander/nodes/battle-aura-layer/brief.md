@@ -1,7 +1,7 @@
 ---
 id: battle-aura-layer
 title: Purified aura under the move plaques
-status: active
+status: done
 priority: should
 type: bug
 outline: false

@@ -7,7 +7,7 @@ import { signOut } from '../auth/actions';
 import CommandBar from '../components/app/command-bar';
 import watchLive from '../components/app/watch';
 import { runsTheGame } from '../model/staff';
-import { useAuth } from '../auth/context';
+import { SignedIn, useAuth } from '../auth/context';
 import type { PlayerIdentity } from '../auth/user';
 import AuctionDialog from '../components/auctions/AuctionDialog';
 import AuctionTab from '../components/auctions/auction-tab';
@@ -623,8 +623,7 @@ export default function Home(): JSX.Element {
   return (
     <main class="fixed inset-0 overflow-hidden">
       <Title>Overwander</Title>
-      <Show
-        when={auth.user()}
+      <SignedIn
         fallback={
           <div class="flex h-full items-center justify-center px-4">
             <Show when={!auth.loading()} fallback={<Note>{m.landing_loading()}</Note>}>
@@ -652,7 +651,7 @@ export default function Home(): JSX.Element {
             )}
           </Banned>
         )}
-      </Show>
+      </SignedIn>
     </main>
   );
 }

@@ -4,7 +4,7 @@ import { Loading, Show, createEffect, createMemo, onSettled, refresh } from 'sol
 import { getBuddyEffects } from '../../../auth/buddy';
 import type { Buddy } from '../../../overworld/core';
 import { onBuddyChange } from '../../../auth/buddy-changes';
-import { useAuth } from '../../../auth/context';
+import { usePlayer } from '../../../auth/context';
 import syncDevShinyBoost from '../../../auth/dev-shiny';
 
 import { getRetiredKeys } from '../../../auth/safari';
@@ -24,21 +24,18 @@ import { m } from '../../../i18n/paraglide/messages.js';
  * boundary
  */
 export default function OverworldTab(): JSX.Element {
-  const auth = useAuth();
+  const me = usePlayer();
 
-  const uid = createMemo(() => auth.user()?.uid ?? null);
-  const buddy = createMemo<Buddy | null | undefined>((): Promise<Buddy | null> | undefined => {
-    const player = uid();
+  const uid = createMemo(() => me().uid);
+  const buddy = createMemo<Buddy | null | undefined>(async (): Promise<Buddy | null> =>
+    getBuddyEffects(uid()),
+  );
 
-    return player == null ? undefined : getBuddyEffects(player);
-  });
-
-  // A development run's shiny odds, told to the dev server too once
-  // somebody is signed in to ask it
+  // A development run's shiny odds, told to the dev server too
   createEffect(
-    () => ({ on: settings().devShinyBoost, signed: auth.user() != null }),
-    ({ on, signed }) => {
-      if (import.meta.env.DEV && signed) {
+    () => settings().devShinyBoost,
+    (on) => {
+      if (import.meta.env.DEV) {
         syncDevShinyBoost(on).catch(() => undefined);
       }
     },
@@ -55,11 +52,9 @@ export default function OverworldTab(): JSX.Element {
    * What has run from this player. Re-read when a meeting ends, since
    * the one that just fled is the one that has to stop being drawn
    */
-  const fled = createMemo<Set<string> | undefined>((): Promise<Set<string>> | undefined => {
-    const player = uid();
-
-    return player == null ? undefined : getRetiredKeys(player);
-  });
+  const fled = createMemo<Set<string> | undefined>(async (): Promise<Set<string>> =>
+    getRetiredKeys(uid()),
+  );
 
   return (
     <Loading fallback={<Note>{m.board_reading()}</Note>}>

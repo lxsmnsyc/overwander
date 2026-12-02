@@ -30,7 +30,7 @@ import {
 } from '../../../auth/caught';
 import { getCatchName, isNicknameLocked, isShadow, isShiny } from '../../../model/caught-record';
 import { NICKNAME_LIMIT, asNickname } from '../../../model/nickname';
-import { useAuth } from '../../../auth/context';
+import { usePlayer } from '../../../auth/context';
 import { type Load, createLoad } from '../../app/create-load';
 
 import { canHatch, isEgg } from '../../../model/egg';
@@ -203,7 +203,7 @@ export function CatchSheetBody(
     onEvolutionsChanged: () => void;
   },
 ): JSX.Element {
-  const auth = useAuth();
+  const me = usePlayer();
   const toast = useToast();
 
   /**
@@ -249,12 +249,12 @@ export function CatchSheetBody(
    * the signed-in player carries, and only they can act on them
    */
   const owned = (): string | null => {
-    const user = auth.user();
+    const uid = me().uid;
 
     if (props.readOnly === true) {
       return null;
     }
-    return user != null && user.uid === props.player ? user.uid : null;
+    return uid === props.player ? uid : null;
   };
 
   /**
@@ -264,7 +264,7 @@ export function CatchSheetBody(
    * profile must not take the entry off the list
    */
   const describeOwner = (entry: { owner: string; name?: string }): string => {
-    if (entry.owner === auth.user()?.uid) {
+    if (entry.owner === me().uid) {
       return m.catch_owner_you();
     }
     // A distributed pokemon names the trainer it came from, who has no
@@ -1418,7 +1418,7 @@ export function CatchSheetBody(
             {(loaded) => (
               <HistorySection
                 caught={loaded()}
-                player={auth.user()?.uid ?? ''}
+                player={me().uid}
                 nameOf={describeOwner}
                 onTrainer={(uid) => {
                   setTracing(false);

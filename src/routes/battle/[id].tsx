@@ -2,7 +2,7 @@ import { Title } from '@solidjs/meta';
 import { useParams } from '@solidjs/router';
 import { type JSX, clientOnly } from '@solidjs/web';
 import { Show } from 'solid-js';
-import { useAuth } from '../../auth/context';
+import { SignedIn, useAuth } from '../../auth/context';
 import LoginForm, { TitleCard } from '../../components/app/LoginForm';
 import { Note } from '../../components/styled';
 
@@ -17,8 +17,7 @@ export default function BattlePage(): JSX.Element {
   return (
     <main class="fixed inset-0 overflow-hidden">
       <Title>Battle · Overwander</Title>
-      <Show
-        when={auth.user()}
+      <SignedIn
         fallback={
           <div class="flex h-full items-center justify-center px-4">
             <Show when={!auth.loading()} fallback={<Note>Loading session…</Note>}>
@@ -30,8 +29,8 @@ export default function BattlePage(): JSX.Element {
           </div>
         }
       >
-        <WatchBattle id={params.id ?? ''} />
-      </Show>
+        {() => <WatchBattle id={params.id ?? ''} />}
+      </SignedIn>
     </main>
   );
 }

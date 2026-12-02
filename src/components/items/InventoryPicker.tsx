@@ -8,7 +8,7 @@ import {
   createSignal,
   untrack,
 } from 'solid-js';
-import { useAuth } from '../../auth/context';
+import { usePlayer } from '../../auth/context';
 import { type InventoryEntry, getInventory } from '../../auth/inventory';
 import type { Items } from '../../data/ids/items';
 import { describeItem } from '../details';
@@ -627,10 +627,10 @@ function PickerList(
  * than the dialog holding it
  */
 export default function InventoryPicker(props: InventoryPickerProps): JSX.Element {
-  const auth = useAuth();
+  const me = usePlayer();
   const [opened, setOpened] = createSignal(false);
 
-  const owner = (): string => props.player ?? auth.user()?.uid ?? '';
+  const owner = (): string => props.player ?? me().uid;
 
   /**
    * Whether the list is being shown at all: always, when it is inline

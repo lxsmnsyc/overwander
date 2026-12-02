@@ -3,7 +3,7 @@ import { type BoxRecord, DEFAULT_BOX_TONE, boxTone } from '../../../model/box-re
 import { parseControls } from '../../../core/query';
 import settings from '../../app/settings';
 import { type CaughtPokemon, findDuplicates, giveItem, takeItem } from '../../../auth/caught';
-import { useAuth } from '../../../auth/context';
+import { usePlayer } from '../../../auth/context';
 import { ItemFlags, type Items } from '../../../data/ids/items';
 import { getItemData } from '../../../data/items';
 import InventoryPicker from '../../items/InventoryPicker';
@@ -70,12 +70,12 @@ export default function PickerBox(
     onAsk?: (asked: { name: string; answer: () => void } | null) => void;
   },
 ): JSX.Element {
-  const auth = useAuth();
+  const me = usePlayer();
   const [pending, setPending] = createSignal<string | null>(null);
   const [confirming, setConfirming] = createSignal(false);
   const [draft, setDraft] = createSignal<string[]>([]);
 
-  const owner = (): string => props.player ?? auth.user()?.uid ?? '';
+  const owner = (): string => props.player ?? me().uid;
 
   /**
    * Which pokemon the bag is open for, while something is being picked
@@ -160,7 +160,7 @@ export default function PickerBox(
    * read and nothing else: there is nothing of theirs to hand an item
    * to and nothing of theirs to take one from
    */
-  const mine = (): boolean => props.viewOnly !== true && owner() === auth.user()?.uid;
+  const mine = (): boolean => props.viewOnly !== true && owner() === me().uid;
 
   /**
    * Hand something over, or take it back. Both are the server's — the

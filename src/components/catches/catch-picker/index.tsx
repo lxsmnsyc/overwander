@@ -4,7 +4,7 @@ import { isLockLive } from '../../../model/battle-lock';
 import readBox from '../../../auth/box';
 import { readCatchContext, searchCaught } from '../../../auth/caught';
 import { syncServerClock } from '../../../auth/clock';
-import { useAuth } from '../../../auth/context';
+import { usePlayer } from '../../../auth/context';
 import {
   type CatchConstraint,
   type CatchContext,
@@ -54,14 +54,14 @@ const SORT_NOTES = new Map<string, () => string>([['level', m.catch_picker_stron
  * the page with it
  */
 export default function CatchPicker(props: CatchPickerProps): JSX.Element {
-  const auth = useAuth();
+  const me = usePlayer();
   const [opened, setOpened] = createSignal(false);
   /** The question a single pick asks twice, while the dock is drawing it */
   const [asked, setAsked] = createSignal<{ name: string; answer: () => void } | null>(null);
   /** Bumped by a give or a take, so the records are read again */
   const [handled, setHandled] = createSignal(0);
 
-  const owner = (): string => props.player ?? auth.user()?.uid ?? '';
+  const owner = (): string => props.player ?? me().uid;
 
   const showing = (): boolean => props.inline === true || (props.open ?? opened());
 
@@ -138,7 +138,7 @@ export default function CatchPicker(props: CatchPickerProps): JSX.Element {
    */
   const boxes = createLoad(
     () =>
-      showing() && props.viewOnly !== true && owner() === auth.user()?.uid
+      showing() && props.viewOnly !== true && owner() === me().uid
         ? ([owner(), props.revision, handled()] as const)
         : null,
     async ([player]): Promise<[string, BoxRecord][]> => listBoxes(player),
@@ -162,7 +162,7 @@ export default function CatchPicker(props: CatchPickerProps): JSX.Element {
    * player's own pokemon, where the caller has not fixed one box
    */
   const switches = (): boolean =>
-    props.box === undefined && props.viewOnly !== true && owner() === auth.user()?.uid;
+    props.box === undefined && props.viewOnly !== true && owner() === me().uid;
 
   /** The name of the box the switcher is on, or nothing while every box is showing */
   const switchedName = (): string | null => {

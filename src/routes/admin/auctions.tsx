@@ -1,8 +1,7 @@
 import type { JSX } from '@solidjs/web';
-import { Show } from 'solid-js';
 import AuctionTab from '../../components/auctions/auction-tab';
 import { Note } from '../../components/styled';
-import { useAuth } from '../../auth/context';
+import { SignedIn } from '../../auth/context';
 
 /**
  * The board, read rather than used.
@@ -13,11 +12,9 @@ import { useAuth } from '../../auth/context';
  * bidder in it
  */
 export default function AdminAuctionsPage(): JSX.Element {
-  const auth = useAuth();
-
   return (
-    <Show when={auth.user()} fallback={<Note>Reading the board…</Note>}>
+    <SignedIn fallback={<Note>Reading the board…</Note>}>
       {(user) => <AuctionTab player={user().uid} viewOnly />}
-    </Show>
+    </SignedIn>
   );
 }

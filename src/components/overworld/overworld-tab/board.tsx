@@ -12,7 +12,7 @@ import {
 } from '../../../game/overworld/board-view';
 import { describeItem } from '../../details';
 import { m } from '../../../i18n/paraglide/messages.js';
-import { useAuth } from '../../../auth/context';
+import { usePlayer } from '../../../auth/context';
 import createBoardWalk, { type BoardWalk } from '../../../game/overworld/walk';
 import createBoardWindows from '../../../game/overworld/windows';
 import { spawnAlpha } from '../../../game/overworld/spawn-radius';
@@ -133,7 +133,7 @@ export default function OverworldBoard(props: {
   fled: Accessor<Set<string> | undefined>;
   onFled: () => void;
 }): JSX.Element {
-  const auth = useAuth();
+  const me = usePlayer();
 
   /**
    * The character the player walks as, which is theirs to choose and
@@ -143,16 +143,11 @@ export default function OverworldBoard(props: {
   const [charset, setCharset] = createSignal(DEFAULT_CHARSET);
 
   createEffect(
-    () => auth.user()?.uid ?? null,
-    (uid) => {
-      if (uid == null) {
-        setCharset(DEFAULT_CHARSET);
-        return undefined;
-      }
-      return watchProfile(uid, (profile) => {
+    () => me().uid,
+    (uid) =>
+      watchProfile(uid, (profile) => {
         setCharset(profile?.sprite ?? DEFAULT_CHARSET);
-      });
-    },
+      }),
   );
   /**
    * Where the player is standing, in world cells.
@@ -165,7 +160,7 @@ export default function OverworldBoard(props: {
   const game = useGame();
   const toast = useToast();
   const walk: BoardWalk<BoardView> = createBoardWalk<BoardView>({
-    uid: () => untrack(() => auth.user()?.uid ?? null),
+    uid: () => untrack(me).uid,
     elsewhere: () => untrack(game.elsewhere),
     takeWalk: game.takeWalk,
     standHere: game.standHere,
@@ -355,7 +350,7 @@ export default function OverworldBoard(props: {
   const boardWindows = createBoardWindows({
     walk: walk,
     zone,
-    uid: () => untrack(() => auth.user()?.uid ?? null),
+    uid: () => untrack(me).uid,
     failed: (message) => {
       remark(message, 'ember');
     },
@@ -366,7 +361,7 @@ export default function OverworldBoard(props: {
   });
 
   const acts = createBoardInteractions({
-    user: () => untrack(auth.user),
+    user: () => untrack(me),
     // The clock fills the entrance's window for the browser's own use; the server sets its own
     dungeonAt: (chunk, cell) => dungeonAt(chunk, cell, Date.now()),
     heldDungeonAt: (chunk, cell) => heldDungeonAt(chunk, cell, Date.now()),
@@ -524,7 +519,7 @@ export default function OverworldBoard(props: {
           originY(),
           liveWindows(),
           zone,
-          auth.user()?.uid ?? null,
+          me().uid,
           buddy() ?? null,
           fled() ?? new Set(),
           atDepth(),
@@ -578,15 +573,15 @@ export default function OverworldBoard(props: {
    */
   const gateQuestion = createMemo((): string | null => {
     const loaded = view();
-    const user = auth.user();
+    const uid = me().uid;
 
-    if (loaded == null || user == null || loaded.entrances.size === 0) {
+    if (loaded == null || loaded.entrances.size === 0) {
       return null;
     }
 
-    const keys = listGateQuestion(loaded, gateMemory(), user.uid, gateRound());
+    const keys = listGateQuestion(loaded, gateMemory(), uid, gateRound());
 
-    return keys.length === 0 ? null : `${user.uid}|${gateRound()}|${keys.join('|')}`;
+    return keys.length === 0 ? null : `${uid}|${gateRound()}|${keys.join('|')}`;
   });
 
   // The answers are merged into what is already known rather than
@@ -601,7 +596,7 @@ export default function OverworldBoard(props: {
 
     readDungeonGates(keys)
       .then((read) => {
-        const current = untrack(auth.user)?.uid ?? null;
+        const current = untrack(me).uid;
 
         setGateMemory((memory) => rememberGates(memory, asked, read, current));
       })
@@ -683,17 +678,17 @@ export default function OverworldBoard(props: {
   const standingsAsk = createMemo(
     (): { snapshot: ChunkSnapshot; uid: string; key: string; rechecked: number } | null => {
       const loaded = view();
-      const user = auth.user();
+      const uid = me().uid;
 
-      if (loaded == null || user == null) {
+      if (loaded == null) {
         return null;
       }
       const { snapshot } = loaded;
 
       return {
         snapshot,
-        uid: user.uid,
-        key: `${user.uid}|${snapshot.key}|${snapshot.raidTimestamp}|${snapshot.npcTimestamp}|${snapshot.nestTimestamp}`,
+        uid,
+        key: `${uid}|${snapshot.key}|${snapshot.raidTimestamp}|${snapshot.npcTimestamp}|${snapshot.nestTimestamp}`,
         rechecked: rechecked(),
       };
     },
@@ -745,10 +740,10 @@ export default function OverworldBoard(props: {
   const auras = createMemo(() => {
     const loaded = view();
     const held = standings();
-    const uid = auth.user()?.uid;
+    const uid = me().uid;
     const next = new Map<number, CellAura>();
 
-    if (loaded == null || held == null || uid == null) {
+    if (loaded == null || held == null) {
       return next;
     }
     const { snapshot, read } = held;
@@ -968,7 +963,7 @@ export default function OverworldBoard(props: {
   // what is left for the world to do is put the pokemon in front of
   // the player as soon as they are back in it
   createEffect(
-    () => (auth.user() == null ? null : game.encounter()),
+    () => game.encounter(),
     (waiting) => {
       if (waiting == null) {
         return;
@@ -983,7 +978,7 @@ export default function OverworldBoard(props: {
 
   // What the walk reads from the board and the session, changing
   createEffect(
-    (): unknown[] => [view(), buddy(), auth.user(), game.elsewhere()],
+    (): unknown[] => [view(), buddy(), me(), game.elsewhere()],
     () => {
       walk.refresh();
     },
@@ -1491,162 +1486,156 @@ export default function OverworldBoard(props: {
         )}
       </Show>
 
-      <Show when={auth.user()}>
-        {(user) => (
-          <>
-            <SafariDialog
-              user={user()}
-              session={meeting()?.session ?? null}
-              insistent={meeting()?.once === true}
-              // A Frisk buddy reads what is standing there before
-              // anything is thrown at it
-              revealsHeld={view()?.revealsHeld === true}
-              revealsFlight={view()?.revealsFlight === true}
-              revealsAbility={view()?.revealsAbility === true}
-              onCaught={(catchId) => {
-                // The encounter is finished the moment it is caught, so
-                // the safari closes and the sheet for what was caught
-                // opens in its place
-                acts.close(Opening.Meeting);
-                game.setSheet({ catchId });
-                // And it is off the map: a caught pokemon is retired
-                // from this player's world the same way one that ran
-                // off is, so the cell it was standing on is empty
-                // ground now rather than a pokemon already in the bag
-                // Worst case it is drawn until the window turns over
-                props.onFled();
-              }}
-              onClose={() => {
-                acts.close(Opening.Meeting);
-                // A won raid's claim lands while its pokemon is being met
-                recheck();
-                // A meeting that ended in a flight leaves the chunk
-                // with one fewer pokemon in it for this player
-                // Worst case the spawn is drawn until the window turns
-                // over, and interacting with it says it has already fled
-                props.onFled();
-              }}
-            />
-            <StopDialog
-              user={user()}
-              challenge={challenge()}
-              npc={challengeOpen()?.npc ?? Npc.RocketGrunt}
-              sheet={challengeOpen()?.coat}
-              challenger={challengeOpen()?.challenger ?? null}
-              onClose={() => {
-                acts.close(Opening.Challenge);
-                recheck();
-              }}
-            />
-            <GymSeatDialog
-              user={user()}
-              snapshot={seat()?.spot.snapshot ?? null}
-              cell={seat()?.spot.cell ?? null}
-              standing={seat()?.standing ?? null}
-              onClose={() => {
-                acts.close(Opening.Seat);
-                recheck();
-              }}
-              onChange={() => {
-                recheck();
-                // The seat moved under the dialog, so what it is
-                // showing is re-read rather than guessed at
-                const open = seat();
+      <>
+        <SafariDialog
+          user={me()}
+          session={meeting()?.session ?? null}
+          insistent={meeting()?.once === true}
+          // A Frisk buddy reads what is standing there before
+          // anything is thrown at it
+          revealsHeld={view()?.revealsHeld === true}
+          revealsFlight={view()?.revealsFlight === true}
+          revealsAbility={view()?.revealsAbility === true}
+          onCaught={(catchId) => {
+            // The encounter is finished the moment it is caught, so
+            // the safari closes and the sheet for what was caught
+            // opens in its place
+            acts.close(Opening.Meeting);
+            game.setSheet({ catchId });
+            // And it is off the map: a caught pokemon is retired
+            // from this player's world the same way one that ran
+            // off is, so the cell it was standing on is empty
+            // ground now rather than a pokemon already in the bag
+            // Worst case it is drawn until the window turns over
+            props.onFled();
+          }}
+          onClose={() => {
+            acts.close(Opening.Meeting);
+            // A won raid's claim lands while its pokemon is being met
+            recheck();
+            // A meeting that ended in a flight leaves the chunk
+            // with one fewer pokemon in it for this player
+            // Worst case the spawn is drawn until the window turns
+            // over, and interacting with it says it has already fled
+            props.onFled();
+          }}
+        />
+        <StopDialog
+          user={me()}
+          challenge={challenge()}
+          npc={challengeOpen()?.npc ?? Npc.RocketGrunt}
+          sheet={challengeOpen()?.coat}
+          challenger={challengeOpen()?.challenger ?? null}
+          onClose={() => {
+            acts.close(Opening.Challenge);
+            recheck();
+          }}
+        />
+        <GymSeatDialog
+          user={me()}
+          snapshot={seat()?.spot.snapshot ?? null}
+          cell={seat()?.spot.cell ?? null}
+          standing={seat()?.standing ?? null}
+          onClose={() => {
+            acts.close(Opening.Seat);
+            recheck();
+          }}
+          onChange={() => {
+            recheck();
+            // The seat moved under the dialog, so what it is
+            // showing is re-read rather than guessed at
+            const open = seat();
 
-                if (open != null) {
-                  // Applied only while that same seat is still the one open
-                  const settle = (next: Opened | null): void => {
-                    if (acts.opened.get() === open) {
-                      if (next == null) {
-                        acts.close(Opening.Seat);
-                      } else {
-                        acts.open(next);
-                      }
-                    }
-                  };
+            if (open != null) {
+              // Applied only while that same seat is still the one open
+              const settle = (next: Opened | null): void => {
+                if (acts.opened.get() === open) {
+                  if (next == null) {
+                    acts.close(Opening.Seat);
+                  } else {
+                    acts.open(next);
+                  }
+                }
+              };
 
-                  enterGymSeat(open.spot.snapshot, open.spot.cell)
-                    .then((held) => {
-                      settle(
-                        held === 'absent'
-                          ? null
-                          : { kind: Opening.Seat, spot: open.spot, standing: held },
-                      );
-                    })
-                    .catch(() => {
-                      settle(null);
-                    });
+              enterGymSeat(open.spot.snapshot, open.spot.cell)
+                .then((held) => {
+                  settle(
+                    held === 'absent'
+                      ? null
+                      : { kind: Opening.Seat, spot: open.spot, standing: held },
+                  );
+                })
+                .catch(() => {
+                  settle(null);
+                });
+            }
+          }}
+        />
+        <NestDialog
+          offer={eggOpen()?.offer ?? null}
+          busy={eggOpen()?.taking === true}
+          buddy={buddy() ?? null}
+          onAccept={acts.takeEgg}
+          onClose={() => {
+            acts.close(Opening.Egg);
+          }}
+        />
+        <RaidDialog
+          snapshot={lair()?.spot.snapshot ?? null}
+          lair={standingLair()}
+          reason={lair()?.reason ?? null}
+          onClose={() => {
+            acts.close(Opening.Lair);
+          }}
+        />
+        <HoneyTreeDialog
+          player={me().uid}
+          snapshot={honeyTree()?.snapshot ?? null}
+          cell={honeyTree()?.cell ?? null}
+          lathered={lathered().has(treeKey())}
+          onClose={() => {
+            acts.close(Opening.HoneyTree);
+          }}
+          onLathered={(_, encounter) => {
+            boardWindows.lathered.update((cells) => new Set(cells).add(treeKey()));
+            if (encounter == null) {
+              return;
+            }
+            acts
+              .meet(me(), encounter, true)
+              .then((said) => {
+                if (said != null) {
+                  remark(said);
                 }
-              }}
-            />
-            <NestDialog
-              offer={eggOpen()?.offer ?? null}
-              busy={eggOpen()?.taking === true}
-              buddy={buddy() ?? null}
-              onAccept={acts.takeEgg}
-              onClose={() => {
-                acts.close(Opening.Egg);
-              }}
-            />
-            <RaidDialog
-              snapshot={lair()?.spot.snapshot ?? null}
-              lair={standingLair()}
-              reason={lair()?.reason ?? null}
-              onClose={() => {
-                acts.close(Opening.Lair);
-              }}
-            />
-            <HoneyTreeDialog
-              player={user().uid}
-              snapshot={honeyTree()?.snapshot ?? null}
-              cell={honeyTree()?.cell ?? null}
-              lathered={lathered().has(treeKey())}
-              onClose={() => {
-                acts.close(Opening.HoneyTree);
-              }}
-              onLathered={(_, encounter) => {
-                boardWindows.lathered.update((cells) => new Set(cells).add(treeKey()));
-                if (encounter == null) {
-                  return;
-                }
-                acts
-                  .meet(user(), encounter, true)
-                  .then((said) => {
-                    if (said != null) {
-                      remark(said);
-                    }
-                  })
-                  .catch(() => undefined);
-              }}
-            />
-            <PortalDialog
-              player={user().uid}
-              snapshot={portal()?.snapshot ?? null}
-              cell={portal()?.cell ?? null}
-              onClose={() => {
-                acts.close(Opening.Portal);
-              }}
-              onTravel={(destination) => {
-                // Out of a portal and into the one it opened onto:
-                // the far side is a chunk away rather than a step, so
-                // the whole position moves at once
-                walk.standAt(
-                  worldCell(destination.x, destination.cell % CHUNK_CELLS),
-                  worldCell(destination.y, Math.floor(destination.cell / CHUNK_CELLS)),
-                );
-                remark(
-                  m.board_through({ name: destination.name, x: destination.x, y: destination.y }),
-                );
-                // A key was spent getting here, so where it got them is
-                // written down now rather than in a second and a half.
-                // The paces that led to the portal go with it; the
-                // crossing itself is not a walk and adds none
-                walk.settle();
-              }}
-            />
-          </>
-        )}
-      </Show>
+              })
+              .catch(() => undefined);
+          }}
+        />
+        <PortalDialog
+          player={me().uid}
+          snapshot={portal()?.snapshot ?? null}
+          cell={portal()?.cell ?? null}
+          onClose={() => {
+            acts.close(Opening.Portal);
+          }}
+          onTravel={(destination) => {
+            // Out of a portal and into the one it opened onto:
+            // the far side is a chunk away rather than a step, so
+            // the whole position moves at once
+            walk.standAt(
+              worldCell(destination.x, destination.cell % CHUNK_CELLS),
+              worldCell(destination.y, Math.floor(destination.cell / CHUNK_CELLS)),
+            );
+            remark(m.board_through({ name: destination.name, x: destination.x, y: destination.y }));
+            // A key was spent getting here, so where it got them is
+            // written down now rather than in a second and a half.
+            // The paces that led to the portal go with it; the
+            // crossing itself is not a walk and adds none
+            walk.settle();
+          }}
+        />
+      </>
     </div>
   );
 }

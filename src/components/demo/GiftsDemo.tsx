@@ -1,6 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { Show } from 'solid-js';
-import { useAuth } from '../../auth/context';
+import { SignedIn } from '../../auth/context';
 import BattleData from '../app/BattleData';
 import GameProvider from '../app/game-context';
 import GiftsTab from '../gifts/GiftsTab';
@@ -16,24 +15,24 @@ import { m } from '../../i18n/paraglide/messages.js';
  * back to
  */
 export default function GiftsDemo(): JSX.Element {
-  const auth = useAuth();
-
   return (
-    <Show when={auth.user()} fallback={<Note>Sign in on the home page first.</Note>}>
-      <GameProvider managing>
-        <Dialog
-          isOpen
-          onClose={() => undefined}
-          width="wide"
-          terse
-          title={m.panel_gifts()}
-          description={m.panel_gifts_description()}
-        >
-          <BattleData>
-            <GiftsTab />
-          </BattleData>
-        </Dialog>
-      </GameProvider>
-    </Show>
+    <SignedIn fallback={<Note>Sign in on the home page first.</Note>}>
+      {() => (
+        <GameProvider managing>
+          <Dialog
+            isOpen
+            onClose={() => undefined}
+            width="wide"
+            terse
+            title={m.panel_gifts()}
+            description={m.panel_gifts_description()}
+          >
+            <BattleData>
+              <GiftsTab />
+            </BattleData>
+          </Dialog>
+        </GameProvider>
+      )}
+    </SignedIn>
   );
 }

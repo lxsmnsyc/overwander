@@ -1,6 +1,6 @@
 import { type Accessor, type ParentProps, createContext, createEffect, useContext } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { useAuth } from '../../auth/context';
+import { usePlayer } from '../../auth/context';
 import type Weather from '../../data/overworld/weather';
 import type { EncounterRecord } from '../../model/encounter-record';
 import type { Notice } from '../../auth/notifications';
@@ -289,7 +289,7 @@ export default function GameProvider(
     managing?: boolean;
   }>,
 ): JSX.Element {
-  const auth = useAuth();
+  const me = usePlayer();
   const toast = useToast();
   // One tune for a sweep however many quests came due in it: several
   // at once would be the same sound over itself
@@ -352,7 +352,7 @@ export default function GameProvider(
 
   createEffect(
     // Who is playing on this screen, which on the dashboard is nobody
-    () => (props.managing === true ? null : auth.user()),
+    () => (props.managing === true ? null : me()),
     (user) => {
       if (user == null) {
         return undefined;

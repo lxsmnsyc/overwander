@@ -3,7 +3,7 @@ import { For, Show, createSignal, onSettled } from 'solid-js';
 import { Popover, PopoverButton, PopoverPanel } from 'terracotta/popover';
 import { TabPanel } from 'terracotta/tabs';
 import { Transition } from 'terracotta/transition';
-import { useAuth } from '../../auth/context';
+import { usePlayer } from '../../auth/context';
 import { localNow, serverNow, syncServerClock } from '../../auth/clock';
 import type { EggWalk } from '../../auth/eggs';
 import { getLocalOffset, toLocalTime } from '../../model/local-time';
@@ -281,7 +281,7 @@ function sayEgg(egg: EggWalk): string {
 }
 
 export default function GameMenu(): JSX.Element {
-  const auth = useAuth();
+  const me = usePlayer();
   const game = useGame();
   const [open, setOpen] = createSignal(false);
   /** Where the player stands and the world's clock, opened from the capsule */
@@ -362,7 +362,7 @@ export default function GameMenu(): JSX.Element {
   // board and at the end of a raid, and the name and the face change
   // in the profile. Null before the first answer and while signed out
   const profile = watchLive<string, Profile | null>(
-    () => auth.user()?.uid,
+    () => me().uid,
     (uid, set) => watchProfile(uid, set),
   );
   const gold = (): number | null => profile()?.gold ?? null;

@@ -10,7 +10,7 @@ import { TEAM_SIZE } from '../../auth/teams';
 import { type TeamPresetRecord, listTeamPresets } from '../../auth/team-presets';
 import { m } from '../../i18n/paraglide/messages.js';
 import { type FormProps, defineForm } from './form';
-import { useAuth } from '../../auth/context';
+import { usePlayer } from '../../auth/context';
 import CatchPicker, { type CatchOption } from '../catches/catch-picker';
 import TeamRow, { TeamRows } from '../catches/TeamRow';
 import { Badge, Button, DialogActions, Note, Segmented } from '../styled';
@@ -120,7 +120,7 @@ export interface PickTeamInput {
 }
 
 function PickTeamView(props: FormProps<PickTeamInput, string[]>): JSX.Element {
-  const auth = useAuth();
+  const me = usePlayer();
   const [open, setOpen] = createSignal<TeamTab>(TeamTab.Box);
   /** The party so far, which the box lights and the row above it draws */
   const [picks, setPicks] = createSignal<string[]>([]);
@@ -129,8 +129,7 @@ function PickTeamView(props: FormProps<PickTeamInput, string[]>): JSX.Element {
 
   const max = (): number => props.input.max ?? TEAM_SIZE;
 
-  const owner = (): string | null =>
-    props.input.player === '' ? (auth.user()?.uid ?? null) : props.input.player;
+  const owner = (): string => (props.input.player === '' ? me().uid : props.input.player);
 
   // Read when the form opens rather than held: a team saved in the
   // profile a moment ago should be here without a reload. Never waited
@@ -274,7 +273,7 @@ function PickTeamView(props: FormProps<PickTeamInput, string[]>): JSX.Element {
             inline
             multiple
             live
-            player={props.input.player}
+            player={owner()}
             value={picks()}
             max={max()}
             // Strongest first. A team is picked for what it can win

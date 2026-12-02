@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web';
-import { Show, createSignal } from 'solid-js';
-import { useAuth } from '../../auth/context';
+import { createSignal } from 'solid-js';
+import { SignedIn } from '../../auth/context';
 import AuctionDialog from '../auctions/AuctionDialog';
 import AuctionTab from '../auctions/auction-tab';
 import BattleData from '../app/BattleData';
@@ -62,15 +62,13 @@ function Board(props: { player: string }): JSX.Element {
 }
 
 export default function AuctionDemo(): JSX.Element {
-  const auth = useAuth();
-
   return (
-    <Show when={auth.user()} fallback={<Note>Sign in on the home page first.</Note>}>
+    <SignedIn fallback={<Note>Sign in on the home page first.</Note>}>
       {(user) => (
         <GameProvider managing>
           <Board player={user().uid} />
         </GameProvider>
       )}
-    </Show>
+    </SignedIn>
   );
 }

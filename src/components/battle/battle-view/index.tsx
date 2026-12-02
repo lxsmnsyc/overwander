@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web';
 import { Show, createMemo, createSignal, onSettled, untrack } from 'solid-js';
 import type Unit from '../../../battle/unit';
 import type { CandyEarned } from '../../../auth/battles';
-import { useAuth } from '../../../auth/context';
+import { usePlayer } from '../../../auth/context';
 import playEffect, { Effect } from '../../app/sound';
 import { forTheGame } from '../../app/keys';
 import createStoreSignal from '../../app/store-signal';
@@ -45,7 +45,7 @@ const CANDY_ART = 24;
  */
 
 export default function BattleView(props: BattleViewProps): JSX.Element {
-  const auth = useAuth();
+  const me = usePlayer();
   const toast = useToast();
 
   /**
@@ -66,7 +66,7 @@ export default function BattleView(props: BattleViewProps): JSX.Element {
   // The battle the view was opened on, taken once: the view is rebuilt for the next one
   const watch = createBattleWatch(
     untrack(() => props.active),
-    () => auth.user()?.uid ?? null,
+    () => me().uid,
     {
       // Over the count rather than after it: the fanfare is what the
       // three seconds are for
@@ -326,7 +326,7 @@ export default function BattleView(props: BattleViewProps): JSX.Element {
             <BattleField
               battle={built().battle}
               biome={record()?.biome}
-              player={auth.user()?.uid ?? ''}
+              player={me().uid}
               onPick={(unit) => {
                 setInspected(unit);
               }}
@@ -340,7 +340,7 @@ export default function BattleView(props: BattleViewProps): JSX.Element {
           {(built) => (
             <BattleTopBar
               battle={built().battle}
-              player={auth.user()?.uid ?? ''}
+              player={me().uid}
               title={title()}
               replay={props.active.replay}
               speed={speed()}
@@ -401,9 +401,9 @@ export default function BattleView(props: BattleViewProps): JSX.Element {
           teammate's in a raid, the other trainer's in a stop) is shown
           and nothing more, since none of it is the reader's to change */}
       <CatchDialog
-        player={auth.user()?.uid ?? ''}
+        player={me().uid}
         catchId={opened()?.caught ?? null}
-        readOnly={opened() != null && opened()?.team.player !== auth.user()?.uid}
+        readOnly={opened() != null && opened()?.team.player !== me().uid}
         onClose={() => {
           setOpened(null);
         }}
@@ -434,7 +434,7 @@ export default function BattleView(props: BattleViewProps): JSX.Element {
         raiding={raiding()}
         sides={sides()}
         names={names}
-        player={auth.user()?.uid ?? ''}
+        player={me().uid}
         opponent={opponent()}
         teams={raiding() ? (record()?.teams ?? null) : null}
         replay={props.active.replay}

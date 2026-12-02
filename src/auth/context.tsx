@@ -2,6 +2,7 @@ import { useLocation } from '@solidjs/router';
 import {
   type Accessor,
   type ParentProps,
+  Show,
   createContext,
   createSignal,
   onSettled,
@@ -28,6 +29,36 @@ const AuthContext = createContext<AuthState>();
 /** The session, from the `AuthProvider` above. Without one it throws: a missing provider is a bug */
 export function useAuth(): AuthState {
   return useContext(AuthContext);
+}
+
+/** The signed-in player, given by `SignedIn` to everything under it */
+const PlayerContext = createContext<Accessor<PlayerIdentity>>();
+
+/**
+ * The signed-in player, for anything drawn under `SignedIn`. There is
+ * always one there, so it is never null. Without a `SignedIn` above it
+ * throws: a screen that reads the player outside one is a bug
+ */
+export function usePlayer(): Accessor<PlayerIdentity> {
+  return useContext(PlayerContext);
+}
+
+/**
+ * Draw `children` only while someone is signed in, with the player
+ * given to them and to `usePlayer` below. `fallback` is drawn while
+ * the session loads or nobody is signed in
+ */
+export function SignedIn(props: {
+  fallback?: JSX.Element;
+  children: (player: Accessor<PlayerIdentity>) => JSX.Element;
+}): JSX.Element {
+  const auth = useAuth();
+
+  return (
+    <Show when={auth.user()} fallback={props.fallback}>
+      {(player) => <PlayerContext value={player}>{props.children(player)}</PlayerContext>}
+    </Show>
+  );
 }
 
 /**

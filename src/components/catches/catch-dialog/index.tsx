@@ -13,7 +13,7 @@ import { type InventoryEntry, getInventory } from '../../../auth/inventory';
 import { getSellerStanding } from '../../../auth/auctions';
 import { getCandyCount } from '../../../auth/candy';
 
-import { useAuth } from '../../../auth/context';
+import { usePlayer } from '../../../auth/context';
 import { listEvolutionOptions } from '../../../auth/evolution';
 import { getStats } from '../../../model/health';
 
@@ -59,15 +59,15 @@ function CatchSheet(
     onBuddyChanged: () => void;
   },
 ): JSX.Element {
-  const auth = useAuth();
+  const me = usePlayer();
 
   const owned = (): string | null => {
-    const user = auth.user();
+    const uid = me().uid;
 
     if (props.readOnly === true) {
       return null;
     }
-    return user != null && user.uid === props.player ? user.uid : null;
+    return uid === props.player ? uid : null;
   };
 
   const view = (): CaughtPokemon | null => {
@@ -247,15 +247,15 @@ function evolutionKey(caught: CaughtPokemon | null | undefined): string {
  * boundary around the whole page and take the world with it
  */
 export default function CatchDialog(props: CatchDialogProps): JSX.Element {
-  const auth = useAuth();
+  const me = usePlayer();
 
   const owned = (): string | null => {
-    const user = auth.user();
+    const uid = me().uid;
 
     if (props.readOnly === true) {
       return null;
     }
-    return user != null && user.uid === props.player ? user.uid : null;
+    return uid === props.player ? uid : null;
   };
 
   const detail = createLoad(() => props.catchId, loadDetail);
@@ -274,10 +274,7 @@ export default function CatchDialog(props: CatchDialogProps): JSX.Element {
    * who registers a Dragonite and then opens their Dragonair was
    * being shown the silhouette of a pokemon standing in their own box
    */
-  const dex = createLoad(
-    () => (props.catchId == null ? null : (auth.user()?.uid ?? null)),
-    getPokedex,
-  );
+  const dex = createLoad(() => (props.catchId == null ? null : me().uid), getPokedex);
 
   /**
    * Whether this is the only pokemon they have. The server refuses to

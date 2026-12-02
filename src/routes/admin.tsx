@@ -11,7 +11,7 @@ import watchLive from '../components/app/watch';
 import { Card, Note } from '../components/styled';
 import { Title } from '@solidjs/meta';
 import isStaff, { runsTheGame } from '../model/staff';
-import { useAuth } from '../auth/context';
+import { SignedIn, useAuth } from '../auth/context';
 
 /**
  * The dashboard, and who is let into it.
@@ -130,8 +130,7 @@ export default function AdminLayout(props: RouteSectionProps): JSX.Element {
   return (
     <>
       <Title>Admin · Overwander</Title>
-      <Show
-        when={auth.user()}
+      <SignedIn
         fallback={
           <Show
             when={!auth.loading()}
@@ -150,7 +149,7 @@ export default function AdminLayout(props: RouteSectionProps): JSX.Element {
         }
       >
         {(user) => <Gate uid={user().uid}>{props.children}</Gate>}
-      </Show>
+      </SignedIn>
     </>
   );
 }

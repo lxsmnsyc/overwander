@@ -1,7 +1,7 @@
 ---
 id: npc-battle-no-dismiss
 title: An NPC battle prompt cannot be dismissed
-status: todo
+status: active
 priority: must
 type: bug
 outline: false

@@ -72,6 +72,8 @@ export interface SlotBatch {
   bakery: Bakery;
   /** Whether what follows hides the scene's effects behind it, where there is a scene */
   solid?: (on: boolean) => void;
+  /** Whether what follows is written on the glass, over the scene's auras and sparkles */
+  glass?: () => void;
   /** Whether auras and sparkles are built in the scene rather than stamped here */
   lit?: boolean;
   /** Screen pixels per drawing unit, for art that has to stay sharp */
@@ -812,6 +814,9 @@ export function drawSlot(
   const busy = unit.casting ?? unit.channeling;
   const wound = busy == null || !unit.alive ? 0 : fractionOf(busy.time);
 
+  // The bars, plate and marks are the interface: written on the glass so
+  // the scene's auras, sparkles and weather, drawn before it, sit under them
+  onto?.glass?.();
   // The bars and the plate are not dimmed with a body behind its doll:
   // what a substituted pokemon is casting is what a watcher reads it by
   context.globalAlpha = faded;

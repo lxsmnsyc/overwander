@@ -15,8 +15,15 @@ import SceneMarks from './scene-marks';
 export interface BattleScene {
   /** The flat pictures, written in the drawing's own coordinates */
   readonly marks: SceneMarks;
-  /** Move effects, written in field units */
+  /** Move effects, written in field units, drawn over everything */
   readonly effects: EffectBatch;
+  /**
+   * What stands round a pokemon rather than happening to it (auras, the
+   * shiny sparkle, the weather in the field), written in field units.
+   * Drawn after the bodies and before the interface on the glass, so
+   * the bars, plaques and markers always read over it
+   */
+  readonly decor: EffectBatch;
   /** Size the scene to its element, point the camera and open the marks for a frame */
   look: (
     view: FieldView,
@@ -47,12 +54,17 @@ export default function createBattleScene(canvas: HTMLCanvasElement): BattleScen
   const camera = new Camera();
   const marks = new SceneMarks();
   const effects = new EffectBatch();
+  const decor = new EffectBatch();
   const sized = { width: 0, height: 0, ratio: 0 };
 
   camera.matrixAutoUpdate = false;
   for (const sheet of marks.meshes) {
     scene.add(sheet);
   }
+  // After the bodies (order 1) and before the glass the interface is
+  // written on (order 3), so nothing it holds can cover a plaque
+  decor.mesh.renderOrder = 2;
+  scene.add(decor.mesh);
   // After the weather on the glass, as the painted effects always were
   effects.mesh.renderOrder = 4;
   scene.add(effects.mesh);
@@ -60,6 +72,7 @@ export default function createBattleScene(canvas: HTMLCanvasElement): BattleScen
   return {
     marks,
     effects,
+    decor,
     look: (view, stage, screen, ratio): void => {
       if (sized.width !== screen.width || sized.height !== screen.height || sized.ratio !== ratio) {
         renderer.setPixelRatio(ratio);
@@ -75,16 +88,19 @@ export default function createBattleScene(canvas: HTMLCanvasElement): BattleScen
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       marks.begin(screen.width, screen.height);
       effects.begin(matrix, fieldLens(view, stage), screen, view.yaw);
+      decor.begin(matrix, fieldLens(view, stage), screen, view.yaw);
     },
     depthOf: fieldClipDepth,
     draw: (): void => {
       marks.end();
       effects.end();
+      decor.end();
       renderer.render(scene, camera);
     },
     dispose: (): void => {
       marks.dispose();
       effects.dispose();
+      decor.dispose();
       renderer.dispose();
       // Browsers cap live contexts, and dispose alone leaves this one held until collected
       renderer.forceContextLoss();

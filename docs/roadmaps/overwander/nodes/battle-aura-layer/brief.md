@@ -32,6 +32,6 @@ The purified aura is drawn over the move plaques.
 
 ## Acceptance
 
-- [ ] Every aura (purified, shadow, any other) draws under the move plaques and other interface layers.
-- [ ] Sweep the battle draw order for other effects above the plaques.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Every aura (purified, shadow, any other) draws under the move plaques and other interface layers.
+- [x] Sweep the battle draw order for other effects above the plaques.
+- [x] Typecheck and oxlint on touched files pass.

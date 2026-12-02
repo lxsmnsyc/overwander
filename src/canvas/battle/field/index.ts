@@ -829,6 +829,9 @@ export default function createBattleField(
             solid: (on: boolean): void => {
               batch.opaque(on);
             },
+            glass: (): void => {
+              batch.glass();
+            },
           };
 
     // Who is aiming at whom, under the bodies: a field of four
@@ -911,7 +914,7 @@ export default function createBattleField(
     }
     if (scene != null) {
       for (const slot of slots) {
-        drawLitDecor(scene.effects, slot, view, clock, gone.has(slot.unit));
+        drawLitDecor(scene.decor, slot, view, clock, gone.has(slot.unit));
       }
       // What falls and drifts, in the field among the pokemon
       for (const patch of skies) {
@@ -919,7 +922,7 @@ export default function createBattleField(
 
         // The field's own sky runs on into the margins round the drawing
         buildWeather(
-          scene.effects,
+          scene.decor,
           patch.weather,
           view,
           {

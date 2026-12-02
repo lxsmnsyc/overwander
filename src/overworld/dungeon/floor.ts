@@ -38,6 +38,7 @@ import {
   hasPuzzle,
 } from './puzzles/index';
 import { checkFloor } from './solver';
+import { type WallPuzzle, mendWalls } from './walls';
 
 export { FloorTile, isTile, moveCell, turnBack } from '../../data/overworld/dungeon-floors';
 export type { Direction } from '../../data/overworld/dungeon-floors';
@@ -315,6 +316,37 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
     corridors,
     foes: [...ends, ...fights],
   });
+
+  // Rock the board would draw as a pyramid is widened or opened once the floor's contents are
+  // placed, since a block carved into a wall can leave one; a floor it cannot mend is drawn again
+  const walled: WallPuzzle[] = [];
+  for (const puzzle of puzzles) {
+    walled.push({ spec: getPuzzle(puzzle.theme), built: puzzle.built, depth: request.floor });
+  }
+  const keep = new Set<number>([contents.entry]);
+  if (contents.stairs !== null) {
+    keep.add(contents.stairs);
+  }
+  for (const foe of contents.foes) {
+    // A foe's cell, and each cell of its line of sight
+    let seen = foe.cell;
+    keep.add(seen);
+    for (let step = 0; step < foe.sight; step++) {
+      seen = moveCell(seen, foe.facing, width);
+      keep.add(seen);
+    }
+  }
+  for (const stash of contents.stashes) {
+    keep.add(stash.cell);
+  }
+  for (const door of [...contents.doors, ...puzzleDoors]) {
+    for (const cell of door.cells) {
+      keep.add(cell);
+    }
+  }
+  if (!mendWalls(tiles, width, height, walled, keep, rooms)) {
+    return null;
+  }
   return {
     id: `${request.seedKey}:${request.floor}`,
     width,
@@ -557,6 +589,10 @@ function drawWing(request: FloorRequest, draw: WingDraw): Floor | null {
   const moves = spec.solve(built);
   const [least, most] = spec.band(request.floor);
   if (moves == null || moves.length < least || moves.length > most) {
+    return null;
+  }
+  const walled = [{ spec, built, depth: request.floor }];
+  if (!mendWalls(tiles, width, cropped.height, walled, new Set(), [])) {
     return null;
   }
   const puzzle: FloorPuzzle = {

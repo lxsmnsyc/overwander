@@ -34,9 +34,9 @@ The wall's sides are also textured with the edge rows meant for the top of the t
 
 ## Acceptance
 
-- [ ] Generation never leaves a wall block narrower than 3 cells in either direction; a 2-wide strip is filled or opened.
-- [ ] A test over 30 seeds per depth finds no wall component under 3x3.
-- [ ] Only floor digests that had such blocks change, listed in the outcome.
-- [ ] A wall's side faces sample only the wall rows of the tile; the top edge (grass lip, sand rim, snow cap) is drawn on the wall's top and its rim alone, on every dungeon terrain.
-- [ ] Before and after renders of a grass, sand, cave and ice floor shown to the maintainer.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Generation never leaves a wall block narrower than 3 cells in either direction; a 2-wide strip is filled or opened.
+- [x] A test over 30 seeds per depth finds no wall component under 3x3.
+- [x] Only floor digests that had such blocks change, listed in the outcome.
+- [x] A wall's side faces sample only the wall rows of the tile; the top edge (grass lip, sand rim, snow cap) is drawn on the wall's top and its rim alone, on every dungeon terrain.
+- [x] Before and after renders of a grass, sand, cave and ice floor shown to the maintainer.
+- [x] Typecheck and oxlint on touched files pass.

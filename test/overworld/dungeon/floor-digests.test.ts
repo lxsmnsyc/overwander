@@ -6,8 +6,10 @@ import { PuzzleTheme } from '../../../src/overworld/dungeon/puzzles/index';
 /**
  * Every client draws the same floor from the same seed, so a change to the
  * generator must leave the floors of existing themes as they were. These
- * digests were taken before the puzzle groundwork changed the layout; a
- * failure here means existing players would see a different floor.
+ * digests were taken before the puzzle groundwork changed the layout, and
+ * retaken for the themes whose floors held a wall block under 3x3 when
+ * dungeon-wall-minimum widened or opened it (every theme but Pads, Barriers and
+ * Clues); a failure here means existing players would see a different floor.
  */
 
 const HIDEOUT = 1;
@@ -36,20 +38,20 @@ const THEMES: (PuzzleTheme | null)[] = [
 const KINDS = [HIDEOUT, LAIR, ELITE_FOUR, TRAIL, SUMMIT];
 
 const DIGESTS: Record<string, string> = {
-  null: '6d43e5548144a42c',
-  '0': 'd80676d181a076b1',
-  '1': '875003e05928dd60',
-  '2': '058469b7599d5c34',
-  '3': '718b1e40f93eb790',
+  null: '7718b8a4a0779815',
+  '0': 'f4cd0bd85d15788e',
+  '1': 'f8d8c4a2e3d586b6',
+  '2': 'c2aaa5080dc8cffe',
+  '3': '6f59219d84a50af7',
   '4': '986485843d2cd6c4',
-  '5': '29e89f988cbeb958',
+  '5': 'b9c1366c592b0fc2',
   '6': '919bfe6953761849',
-  '7': '9bd9bf7b8bfdc1c5',
-  '8': '3db631150eb2e7ba',
-  '9': 'b85de8c748564dbc',
-  '10': '5bad366c705d984e',
+  '7': 'ca59e6723f9d7d06',
+  '8': '35e23c4f6874a8b0',
+  '9': 'dbffefdd2d9c1772',
+  '10': 'dd401d23393a14c8',
   '11': 'fdacef0cdb8f4c20',
-  '12': '57231b4814008351',
+  '12': '32c5b7057140e997',
 };
 
 /** The floor as text, byte for byte, so two floors compare equal only when they are the same */

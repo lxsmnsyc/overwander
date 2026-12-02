@@ -1,7 +1,7 @@
 ---
 id: dungeon-walk-hold
 title: Dungeon walking holds and slides
-status: active
+status: done
 priority: must
 type: bug
 outline: false
@@ -32,7 +32,7 @@ Walking on a dungeon floor moves one tile per press: holding a direction or a pr
 
 ## Acceptance
 
-- [ ] Holding a direction, or pressing a far cell, walks there step after step at `STEP_PACE`, as on the overworld.
-- [ ] Each step slides between cells over the step's time, with the same interpolation the overworld board uses; no frame shows the walker jump a whole cell.
-- [ ] A test drives a held walk across several cells and reads positions between steps.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Holding a direction, or pressing a far cell, walks there step after step at `STEP_PACE`, as on the overworld.
+- [x] Each step slides between cells over the step's time, with the same interpolation the overworld board uses; no frame shows the walker jump a whole cell.
+- [x] A test drives a held walk across several cells and reads positions between steps.
+- [x] Typecheck and oxlint on touched files pass.

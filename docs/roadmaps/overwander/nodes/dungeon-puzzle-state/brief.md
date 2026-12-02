@@ -1,7 +1,7 @@
 ---
 id: dungeon-puzzle-state
 title: Puzzle rooms keep their state for the run
-status: todo
+status: active
 priority: must
 type: bug
 outline: false

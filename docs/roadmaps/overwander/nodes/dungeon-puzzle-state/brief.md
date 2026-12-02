@@ -1,7 +1,7 @@
 ---
 id: dungeon-puzzle-state
 title: Puzzle rooms keep their state for the run
-status: active
+status: done
 priority: must
 type: bug
 outline: false
@@ -32,7 +32,7 @@ Leaving a room resets its boulders (and any other moved puzzle piece), so a play
 
 ## Acceptance
 
-- [ ] Every moved piece (boulders, sliding stones, switches, gates, cracked floor) keeps its state while the player stays on the floor, across leaving and re-entering rooms.
-- [ ] No floor can be softlocked by leaving and coming back: a test walks each theme's solution forward, back through every room, and forward again.
-- [ ] State lasts for the floor visit only (maintainer, 2026-12-02): leaving a floor by the stairs and coming back starts it fresh. Nothing new is stored in the run record for it.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Every moved piece (boulders, sliding stones, switches, gates, cracked floor) keeps its state while the player stays on the floor, across leaving and re-entering rooms.
+- [x] No floor can be softlocked by leaving and coming back: a test walks each theme's solution forward, back through every room, and forward again.
+- [x] State lasts for the floor visit only (maintainer, 2026-12-02): leaving a floor by the stairs and coming back starts it fresh. Nothing new is stored in the run record for it.
+- [x] Typecheck and oxlint on touched files pass.

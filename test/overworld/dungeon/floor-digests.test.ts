@@ -9,7 +9,7 @@ import { PuzzleTheme } from '../../../src/overworld/dungeon/puzzles/index';
  * digests were taken before the puzzle groundwork changed the layout, and
  * retaken for the themes whose floors held a wall block under 3x3 when
  * dungeon-wall-minimum widened or opened it (every theme but Pads, Barriers and
- * Clues), and for Ledges again when puzzle-ledges-rework redrew its rooms; a failure here means existing players would see a different floor.
+ * Clues), for Ledges again when puzzle-ledges-rework redrew its rooms, and for every theme when dungeon-wall-stairs set the entry and the stairs into a north wall; a failure here means existing players would see a different floor.
  */
 
 const HIDEOUT = 1;
@@ -38,20 +38,20 @@ const THEMES: (PuzzleTheme | null)[] = [
 const KINDS = [HIDEOUT, LAIR, ELITE_FOUR, TRAIL, SUMMIT];
 
 const DIGESTS: Record<string, string> = {
-  null: '7718b8a4a0779815',
-  '0': 'f4cd0bd85d15788e',
-  '1': 'f8d8c4a2e3d586b6',
-  '2': 'c2aaa5080dc8cffe',
-  '3': '6f59219d84a50af7',
-  '4': '986485843d2cd6c4',
-  '5': 'b9c1366c592b0fc2',
-  '6': '919bfe6953761849',
-  '7': 'ca59e6723f9d7d06',
-  '8': '35e23c4f6874a8b0',
-  '9': 'a653a731391a52bb',
-  '10': 'dd401d23393a14c8',
-  '11': 'fdacef0cdb8f4c20',
-  '12': '32c5b7057140e997',
+  null: '4022e1ef7f040391',
+  '0': '5c426bc35363b65a',
+  '1': 'af3ca083edbaab8d',
+  '2': 'ce21e58347362e1b',
+  '3': '1722e0a7fcfbd592',
+  '4': 'fc011393b1ea5c0a',
+  '5': '0d79f89d4cb0d8d0',
+  '6': '7686a7fec68ba537',
+  '7': '7dfff6aabf6ab1c5',
+  '8': 'fb496a9c77e40b95',
+  '9': '95df7280d57e33ac',
+  '10': 'df469cb45028890e',
+  '11': 'b7ad160b5fb6df7f',
+  '12': 'f30a17627f7e09ae',
 };
 
 /** The floor as text, byte for byte, so two floors compare equal only when they are the same */

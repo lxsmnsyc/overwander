@@ -24,6 +24,7 @@ import {
 import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
 import { findBarrierMark, findButtonMark } from './painters/barriers';
 import { findArrowMark, findSpinnerMark, findStopMark } from './painters/conveyors';
+import { findStairMark } from './painters/stairs';
 import { findCurrentMark, findSandbarMark } from './painters/currents';
 import { findCrackedMark } from './painters/cracked';
 import { type DoorLook, findDoorMark, findKeyMark } from './painters/doors';
@@ -53,8 +54,10 @@ import { type FloorLook, getFoeSheet, isRock } from './look';
  * rock's top, and floor meets wall through the ring's edge tiles as a
  * cave passage does. Off the grid is rock.
  *
- * What stands on the floor goes through the board's landmarks: the
- * stairs and the entry are cave mouths, a stash is an item cache (dug
+ * The stairs and the entry are set into the wall north of them: marks on
+ * the floor cell (the steps) and on the rock's face (the opening), so the
+ * rock's texture runs round it. What stands on the floor goes through the
+ * board's landmarks: a stash is an item cache (dug
  * once it is had), and each foe still standing is a trainer in its own
  * coat, facing the way the floor says. A Companion Trail's partner is
  * handed over as the board's follower rather than stood on a cell. A beaten foe is left out: it no
@@ -453,12 +456,29 @@ export function readFloorBoard(
     level: (x, y) => (rock(x, y) ? 1 : (terraces.levels.get(cellAt(x, y)) ?? 0) * LEDGE_DROP),
     seam: (x, y) => !rock(x, y) && terraces.ramps.has(cellAt(x, y)),
     bare: (x, y) => rock(x, y),
-    mark: (x, y) => {
+    mark: (x, y, laidBack) => {
       if (rock(x, y)) {
-        return null;
+        // The opening in the face of the wall a stair is set into, on the laid-back board only
+        if (!laidBack || rock(x, y + 1)) {
+          return null;
+        }
+
+        const front = cellAt(x, y + 1);
+
+        if (front === floor.entry) {
+          return findStairMark('up-wall');
+        }
+        return front === floor.stairs ? findStairMark('down-wall') : null;
       }
 
       const cell = cellAt(x, y);
+
+      if (cell === floor.entry) {
+        return findStairMark('up-floor');
+      }
+      if (cell === floor.stairs) {
+        return findStairMark('down-floor');
+      }
       const mark = marks.looks.get(cell);
 
       if (mark != null) {
@@ -552,13 +572,6 @@ export function readFloorBoard(
     }
   }
 
-  for (const cell of [floor.entry, floor.stairs]) {
-    const seat = cell == null ? null : seatOf(cell);
-
-    if (seat != null) {
-      board.landmarks.set(seat, Landmark.CaveMouth);
-    }
-  }
   for (const stash of floor.stashes) {
     const seat = seatOf(stash.cell);
 

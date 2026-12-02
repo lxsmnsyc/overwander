@@ -213,8 +213,8 @@ describe('the floor as the board draws it', () => {
         }
       }
 
-      // The stairs are a cave mouth, and every foe a trainer facing its own way
-      expect([...board.landmarks.values()]).toContain(Landmark.CaveMouth);
+      // The stairs are marks in the ground and the wall, not a landmark, and every foe a trainer facing its own way
+      expect([...board.landmarks.values()]).not.toContain(Landmark.CaveMouth);
       for (const foe of floor.foes) {
         const seat = board.foes.get(foe.id);
 

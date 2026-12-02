@@ -68,7 +68,7 @@ export interface BoardGround {
    * A mark laid into the ground of a cell, where the board has one: a
    * dungeon's hole, switch or floor barrier, drawn as part of the floor
    */
-  mark?: (x: number, y: number) => CellMark | null;
+  mark?: (x: number, y: number, standing: boolean) => CellMark | null;
   /**
    * Names the marks as they stand now. A change to it repaints the whole
    * window, since a mark can change without the window moving

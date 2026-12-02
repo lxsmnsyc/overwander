@@ -13,7 +13,7 @@ import {
   turnBack,
 } from '../../data/overworld/dungeon-floors';
 import type { DungeonKind } from '../../model/dungeon-record';
-import { findFarCorner, getCentre, getFacing, placeContents } from './contents';
+import { getCentre, getFacing, placeContents } from './contents';
 import { BlockGrid, type Corridor, carveCorridor, claimCorridor, routeCorridor } from './corridors';
 import {
   canHoldPuzzle,
@@ -38,6 +38,7 @@ import {
   hasPuzzle,
 } from './puzzles/index';
 import { checkFloor } from './solver';
+import { findStairCell, isStairCell } from './stairs';
 import { type WallPuzzle, mendWalls } from './walls';
 
 export { FloorTile, isTile, moveCell, turnBack } from '../../data/overworld/dungeon-floors';
@@ -316,6 +317,9 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
     corridors,
     foes: [...ends, ...fights],
   });
+  if (contents === null) {
+    return null;
+  }
 
   // Rock the board would draw as a pyramid is widened or opened once the floor's contents are
   // placed, since a block carved into a wall can leave one; a floor it cannot mend is drawn again
@@ -323,9 +327,10 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
   for (const puzzle of puzzles) {
     walled.push({ spec: getPuzzle(puzzle.theme), built: puzzle.built, depth: request.floor });
   }
-  const keep = new Set<number>([contents.entry]);
+  const keep = new Set<number>([contents.entry, contents.entry + width]);
   if (contents.stairs !== null) {
     keep.add(contents.stairs);
+    keep.add(contents.stairs + width);
   }
   for (const foe of contents.foes) {
     // A foe's cell, and each cell of its line of sight
@@ -345,6 +350,13 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
     }
   }
   if (!mendWalls(tiles, width, height, walled, keep, rooms)) {
+    return null;
+  }
+  // The stairs stay set into a south-facing wall, whatever the mend did to the rock round them
+  if (!isStairCell(tiles, width, contents.entry)) {
+    return null;
+  }
+  if (contents.stairs !== null && !isStairCell(tiles, width, contents.stairs)) {
     return null;
   }
   return {
@@ -525,12 +537,19 @@ function drawWing(request: FloorRequest, draw: WingDraw): Floor | null {
   width = cropped.width;
   tiles = cropped.tiles;
 
-  // The entry in the middle of its room; the stairs in the exit room's corner farthest from the entry
-  const entry = getCentre(rooms[0], width);
+  // The entry is set into its room's north wall, at the end of the top row farthest from the exit room;
+  // the stairs into the exit room's, as far from the entry as the top row goes
   const exitRoom = rooms[1];
-  const corner = findFarCorner(exitRoom, entry, width);
-  const toward = getFacing(corner, getCentre(exitRoom, width), width);
-  const keeps: number[][] = [[entry], [corner]];
+  const entry = findStairCell(tiles, width, rooms[0], getCentre(exitRoom, width));
+  const corner = entry < 0 ? -1 : findStairCell(tiles, width, exitRoom, entry);
+  if (corner < 0) {
+    return null;
+  }
+  const toward = getFacing(moveCell(corner, 2, width), getCentre(exitRoom, width), width);
+  const keeps: number[][] = [
+    [entry, entry + width],
+    [corner, corner + width],
+  ];
   const foes: FloorFoe[] = [];
   let stairs: number | null = corner;
   function addFoe(foe: FoeSpec, room: number, cell: number, facing: Direction): void {
@@ -541,13 +560,13 @@ function drawWing(request: FloorRequest, draw: WingDraw): Floor | null {
     foes.push({ id: `${request.floor}:${room}:${count}`, ...foe, room, cell, facing, sight: 0 });
   }
 
-  // The boss takes the stairs' corner on the last floor; a guard stands one cell in front of them
+  // The boss takes the stairs' place on the last floor; a guard stands in the cell south of them
   for (const foe of ends) {
     if (foe.tier === 'boss') {
       stairs = null;
       addFoe(foe, 1, corner, toward);
     } else {
-      const front = moveCell(corner, toward, width);
+      const front = moveCell(corner, 2, width);
       addFoe(foe, 1, front, toward);
       keeps[1].push(front);
     }
@@ -592,7 +611,16 @@ function drawWing(request: FloorRequest, draw: WingDraw): Floor | null {
     return null;
   }
   const walled = [{ spec, built, depth: request.floor }];
-  if (!mendWalls(tiles, width, cropped.height, walled, new Set(), [])) {
+  const stay = new Set<number>();
+  for (const cells of keeps) {
+    for (const cell of cells) {
+      stay.add(cell);
+    }
+  }
+  if (!mendWalls(tiles, width, cropped.height, walled, stay, [])) {
+    return null;
+  }
+  if (!isStairCell(tiles, width, entry) || !isStairCell(tiles, width, corner)) {
     return null;
   }
   const puzzle: FloorPuzzle = {
@@ -759,9 +787,14 @@ function pickFoes(request: FloorRequest): { ends: FoeSpec[]; fights: FoeSpec[] }
   return { ends, fights };
 }
 
+/** A ladder room's columns for the way in and the way on, both set into its north wall */
+const ENTRY_AT = 3;
+const STAIRS_AT = 8;
+
 /**
- * One 9x9 room in rock two cells thick, entered at the foot, with the guard before the stairs at
- * the head (or the boss on the last floor). For the ladders: the League tower, the Frontier, the Stair.
+ * One 9x9 room in rock two cells thick, with the way in and the way on both set into its north
+ * wall, and the guard in the cell before the stairs (or the boss on the last floor). For the
+ * ladders: the League tower, the Frontier, the Stair.
  */
 export function ladderFloor(request: FloorRequest): Floor {
   const width = 13;
@@ -769,7 +802,7 @@ export function ladderFloor(request: FloorRequest): Floor {
   fillRect(tiles, width, { x: 2, y: 2, w: 9, h: 9 }, FloorTile.Floor);
   const { ends, fights } = pickFoes(request);
   const foes: FloorFoe[] = [];
-  let stairs: number | null = 2 * width + 6;
+  let stairs: number | null = 2 * width + STAIRS_AT;
 
   // The guard stands before the stairs and looks down the room; a boss takes the stairs' place
   for (const spec of ends) {
@@ -777,7 +810,7 @@ export function ladderFloor(request: FloorRequest): Floor {
     if (boss) {
       stairs = null;
     }
-    const cell = boss ? 2 * width + 6 : 3 * width + 6;
+    const cell = boss ? 2 * width + STAIRS_AT : 3 * width + STAIRS_AT;
     foes.push({
       id: `${request.floor}:0:${foes.length}`,
       ...spec,
@@ -810,7 +843,7 @@ export function ladderFloor(request: FloorRequest): Floor {
     width,
     height: width,
     tiles,
-    entry: 10 * width + 6,
+    entry: 2 * width + ENTRY_AT,
     stairs,
     rooms: [{ id: 0, x: 2, y: 2, w: 9, h: 9, role: 'guard' }],
     foes,
@@ -851,6 +884,8 @@ function buildMaze(request: FloorRequest): Floor {
 
   // A depth-first spanning tree over the nodes, recording how each was reached and how deep
   const heading = new Int8Array(nodes);
+  // Whether a passage leaves a node's block to the north, which the stairs cannot be set into
+  const northOpen = new Uint8Array(nodes);
   const depth = new Int32Array(nodes);
   const degree = new Int32Array(nodes);
   const seen = new Uint8Array(nodes);
@@ -879,6 +914,8 @@ function buildMaze(request: FloorRequest): Floor {
     const [next, direction] = options[Math.floor(rng.random() * options.length)];
     seen[next] = 1;
     heading[next] = direction;
+    northOpen[node] |= direction === 0 ? 1 : 0;
+    northOpen[next] |= direction === 2 ? 1 : 0;
     depth[next] = depth[node] + 1;
     degree[node]++;
     degree[next]++;
@@ -887,10 +924,10 @@ function buildMaze(request: FloorRequest): Floor {
     stack.push(next);
   }
 
-  // The stairs at the deepest node, the guard in the passage before them, facing back
+  // The stairs at the deepest node with rock to its north, set into that wall; the guard in the passage before them, facing back
   let far = 0;
   for (let node = 1; node < nodes; node++) {
-    if (depth[node] > depth[far]) {
+    if (!northOpen[node] && depth[node] > depth[far]) {
       far = node;
     }
   }

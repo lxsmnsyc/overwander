@@ -8,6 +8,7 @@ import {
   registerPuzzle,
 } from '../../../src/overworld/dungeon/puzzles/index';
 import { checkFloor, hasPairedWalls } from '../../../src/overworld/dungeon/solver';
+import { isStairCell } from '../../../src/overworld/dungeon/stairs';
 
 describe('the fallback maze', () => {
   it('is returned when the theme cannot be solved, and still passes checkFloor', () => {
@@ -32,6 +33,10 @@ describe('the fallback maze', () => {
       expect(hasPairedWalls(floor.tiles, floor.width, floor.height)).toBe(true);
       expect(floor.foes).toHaveLength(3);
       expect(floor.stairs === null).toBe(seed % 2 === 1);
+      expect(isStairCell(floor.tiles, floor.width, floor.entry)).toBe(true);
+      if (floor.stairs !== null) {
+        expect(isStairCell(floor.tiles, floor.width, floor.stairs)).toBe(true);
+      }
     }
   });
 });

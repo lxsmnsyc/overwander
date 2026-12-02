@@ -10,6 +10,7 @@ import {
 import type { Corridor, Doorway } from './corridors';
 import type { FloorDoor, FloorFoe, FloorRoom, FloorStash, FoeSpec, Rect } from './floor';
 import { shuffle } from './layout';
+import { findStairCell } from './stairs';
 import type { PathPlan } from './plan';
 
 export interface FloorContents {
@@ -33,7 +34,7 @@ interface ContentsInput {
 }
 
 /** Who stands where: the entry, the stairs and their guard, the room fights, stashes, keys and blocks. */
-export function placeContents(input: ContentsInput): FloorContents {
+export function placeContents(input: ContentsInput): FloorContents | null {
   const { rng, floor, width, tiles, rooms, plan, corridors } = input;
   const path = plan.path;
   const taken = new Set<number>();
@@ -99,15 +100,26 @@ export function placeContents(input: ContentsInput): FloorContents {
     return sight;
   }
 
-  // The entry stands in the middle of the first room
-  const entry = getCentre(rooms[path[0]], width);
+  // The entry is set into the first room's north wall, in the middle of its top row
+  const entry = findStairCell(tiles, width, rooms[path[0]], null);
+  if (entry < 0) {
+    return null;
+  }
 
-  // The stairs take the guard room's corner farthest from its doorway, the guard one cell in front
+  // The stairs are set into the guard room's north wall, as far from its doorway as the top row
+  // goes, the guard in the cell south of them, which is where they are entered from
   const guardRoom = path[path.length - 1];
   const door = getDoorway(guardRoom);
-  const corner = findFarCorner(rooms[guardRoom], door.cell, width);
-  const toward = getFacing(corner, door.cell, width);
-  const front = moveCell(corner, toward, width);
+  const corner = findStairCell(tiles, width, rooms[guardRoom], door.cell);
+  if (corner < 0) {
+    return null;
+  }
+  const front = moveCell(corner, 2, width);
+  let toward = getFacing(front, door.cell, width);
+  // A guard never looks at the wall the stairs are set in
+  if (toward === 0) {
+    toward = door.cell % width >= front % width ? 1 : 3;
+  }
   const guardRect = rooms[guardRoom];
   let stairs: number | null = corner;
   taken.add(corner);

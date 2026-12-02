@@ -22,7 +22,7 @@ describe('a floor without trainer-ended branches', () => {
       ],
     });
 
-    expect([floor.width, floor.height, floor.entry, floor.stairs]).toEqual([34, 38, 1103, 1017]);
+    expect([floor.width, floor.height, floor.entry, floor.stairs]).toEqual([34, 38, 1035, 813]);
     expect(
       floor.rooms.map((room) => `${room.id}:${room.role}:${room.x},${room.y},${room.w}x${room.h}`),
     ).toEqual([
@@ -37,7 +37,7 @@ describe('a floor without trainer-ended branches', () => {
     ]);
     expect(
       floor.foes.map((foe) => `${foe.id}:${foe.tier}:${foe.cell}:${foe.facing}:${foe.sight}`),
-    ).toEqual(['1:3:0:guard:1016:3:4', '1:5:0:room:483:1:4', '1:6:0:room:1027:1:4']);
+    ).toEqual(['1:3:0:guard:847:3:4', '1:5:0:room:483:1:4', '1:6:0:room:1027:1:4']);
     expect(floor.stashes.map((stash) => `${stash.id}:${stash.cell}`)).toEqual(['1:7:stash:133']);
     expect(floor.doors).toEqual([]);
   });

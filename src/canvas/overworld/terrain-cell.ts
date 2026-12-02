@@ -43,7 +43,7 @@ export interface CellLook {
    * where the caller has one: a dungeon's hole, switch or floor barrier.
    * Part of the floor, so walls and anything standing are drawn over it
    */
-  mark?: (x: number, y: number) => CellMark | null;
+  mark?: (x: number, y: number, standing: boolean) => CellMark | null;
 }
 
 /** One tile to draw, and what to stand its rim in. */
@@ -380,7 +380,7 @@ export default function terrainCell(
       shore ||= one.step === SHORE;
     }
   }
-  const mark = look.mark?.(x, y) ?? null;
+  const mark = look.mark?.(x, y, standing) ?? null;
 
   if (lays.length === 0) {
     return null;

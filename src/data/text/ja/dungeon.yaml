@@ -72,7 +72,7 @@ foe_room: トレーナー
 foe_guard: かいだんの ばんにん
 foe_boss: ボス
 foe_horde: やせいの むれ
-engage_spotted: 'みつかった! うければ バトルが はじまる。'
+engage_spotted: 'みつかった! にげられない!'
 engage_faced: 'あいては しょうぶする きだ。'
 engage_fight: たたかう
 engage_rent: 'レンタルする {size}ひきを えらぶ'

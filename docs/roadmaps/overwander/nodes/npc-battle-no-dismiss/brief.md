@@ -32,6 +32,6 @@ The dialog before a trainer battle in a dungeon can be dismissed, so the player 
 
 ## Acceptance
 
-- [ ] A trainer's challenge has no way out but the fight: no close button, Escape or outside press dismisses it.
-- [ ] Sweep other forced dialogs (gym leaders, Elite Four, stops) for the same and list them in the outcome.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] A trainer's challenge has no way out but the fight: no close button, Escape or outside press dismisses it.
+- [x] Sweep other forced dialogs (gym leaders, Elite Four, stops) for the same and list them in the outcome.
+- [x] Typecheck and oxlint on touched files pass.

@@ -74,7 +74,7 @@ foe_room: A trainer
 foe_guard: The stairs guard
 foe_boss: The boss
 foe_horde: A wild horde
-engage_spotted: 'You were spotted. The fight starts if you take it.'
+engage_spotted: 'You were spotted. There is no walking away.'
 engage_faced: 'They are ready for a fight.'
 engage_fight: Fight
 engage_rent: 'Choose {size} to rent'

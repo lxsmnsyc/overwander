@@ -333,6 +333,10 @@ function togglePick(held: readonly number[], at: number, size: number): number[]
 export const DungeonEngageForm = defineForm<EngageInput, true | number[]>({
   title: (input) => nameFoe(input.foe),
   prompt: (input) => sayDungeon(input.spotted ? 'engage_spotted' : 'engage_faced'),
+  // No way out by design: a foe that has spotted the player (or that the
+  // player walked into) is fought, so Escape and the overlay do nothing
+  // and the dock holds the one button
+  insistent: true,
   view: (props) => {
     const [taken, setTaken] = createSignal<number[]>([]);
     const size = (): number => props.input.rental?.size ?? 0;
@@ -371,7 +375,6 @@ export const DungeonEngageForm = defineForm<EngageInput, true | number[]>({
           >
             {sayDungeon('engage_fight')}
           </Button>
-          <Button onClick={props.cancel}>{props.leave}</Button>
         </DialogActions>
       </>
     );

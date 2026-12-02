@@ -1,6 +1,7 @@
 import { AWARD_NAMES } from '../../../src/data/awards';
 import Awards from '../../../src/data/ids/awards';
 import { Items } from '../../../src/data/ids/items';
+import { flush } from 'solid-js';
 import { type Mock, afterEach, describe, expect, it, vi } from 'vitest';
 import type * as LocaleModule from '../../../src/i18n/locale';
 import type { DungeonEntry } from '../../../src/game/dungeon/entry';
@@ -14,6 +15,7 @@ import {
   type DungeonRunRecord,
 } from '../../../src/model/dungeon-record';
 import type { ActionForm } from '../../../src/components/forms/form';
+import { dropFrame, frames, openForm, topFrame } from '../../../src/components/forms/stack';
 import {
   type AskForm,
   askEngage,
@@ -267,6 +269,21 @@ describe('the challenge, the stairs and leaving', () => {
     expect(DungeonEngageForm.prompt({ foe: { ...foe, tier: 'guard' }, spotted: true })).toContain(
       'spotted',
     );
+  });
+
+  it('has no way out of a challenge but the fight', () => {
+    const foe = corridorFixture().foes[0];
+
+    // The host hands a frame's insistence to the dialog, which ignores Escape and the overlay
+    expect(DungeonEngageForm.insistent).toBe(true);
+
+    openForm(DungeonEngageForm, { foe, spotted: true }).catch(() => undefined);
+    flush();
+
+    const frame = topFrame(frames());
+
+    expect(frame?.insistent?.()).toBe(true);
+    dropFrame(frame?.id ?? -1);
   });
 
   it('leaves only once the player says so', async () => {

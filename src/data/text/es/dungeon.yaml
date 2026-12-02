@@ -74,7 +74,7 @@ foe_room: Un entrenador
 foe_guard: El guardián de la escalera
 foe_boss: El jefe
 foe_horde: Una horda salvaje
-engage_spotted: 'Te han visto. El combate empieza si lo aceptas.'
+engage_spotted: 'Te han visto. No hay forma de huir.'
 engage_faced: 'Está listo para combatir.'
 engage_fight: Combatir
 engage_rent: 'Elige {size} para alquilar'

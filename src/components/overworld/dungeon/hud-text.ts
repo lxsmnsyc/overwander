@@ -1,4 +1,5 @@
 import type { DungeonWalk } from '../../../game/dungeon/store';
+import type { Species } from '../../../data/ids/species';
 import { nameDungeonKind, sayDungeon } from './words';
 
 /** The HUD's lines for a walk: the dungeon, the floor, and the foes still standing */
@@ -34,6 +35,11 @@ export function describeHud(walk: DungeonWalk): HudText {
 
 /** A locked party member as the HUD draws it */
 export interface PartyMember {
+  species: Species;
+  female: boolean;
+  shiny: boolean;
+  /** Its nickname or its species' name */
+  name: string;
   level: number;
   /** Health as a share of its whole, 0 when down */
   share: number;

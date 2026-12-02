@@ -32,7 +32,7 @@ Inside a dungeon the HUD overlaps the overworld's own interface (menu button, pl
 
 ## Acceptance
 
-- [ ] The overworld controls that make no sense inside a run are hidden, and those that stay do not overlap the HUD, on phone, tablet and desktop sizes.
-- [ ] The Locked Party shows each member's sprite and name, with fainted members marked.
+- [x] The overworld controls that make no sense inside a run are hidden, and those that stay do not overlap the HUD, on phone, tablet and desktop sizes.
+- [x] The Locked Party shows each member's sprite and name, with fainted members marked.
 - [ ] Screenshots at the three screen sizes shown to the maintainer before landing.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Typecheck and oxlint on touched files pass.

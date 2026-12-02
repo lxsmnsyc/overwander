@@ -4,6 +4,8 @@ import { Popover, PopoverButton, PopoverPanel } from 'terracotta/popover';
 import { TabPanel } from 'terracotta/tabs';
 import { Transition } from 'terracotta/transition';
 import { usePlayer } from '../../auth/context';
+import { dungeonRun } from '../overworld/dungeon/run';
+import createStoreSignal from './store-signal';
 import { localNow, serverNow, syncServerClock } from '../../auth/clock';
 import type { EggWalk } from '../../auth/eggs';
 import { getLocalOffset, toLocalTime } from '../../model/local-time';
@@ -284,6 +286,9 @@ export default function GameMenu(): JSX.Element {
   const me = usePlayer();
   const game = useGame();
   const [open, setOpen] = createSignal(false);
+  /** Whether a dungeon run is open, which has its own HUD over the board */
+  const walking = createStoreSignal(dungeonRun.walk);
+  const inRun = (): boolean => walking() != null;
   /** Where the player stands and the world's clock, opened from the capsule */
   const [details, setDetails] = createSignal(false);
   /** Which group of keys a phone's keypad is showing */
@@ -653,134 +658,137 @@ export default function GameMenu(): JSX.Element {
         </Transition>
       </Popover>
 
-      {/* The place capsule, which opens into its card in the same spot */}
-      <Popover
-        isOpen={details()}
-        onChange={(state: boolean) => {
-          if (state) {
-            only('details');
-          } else {
-            setDetails(false);
-          }
-        }}
-        // Takes no presses itself: while the card is open the capsule is
-        // hidden, and the box it leaves would otherwise catch presses
-        // meant for the board
-        class="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 sm:bottom-5"
-      >
-        {/* Read straight rather than through a callback `Show`, which
+      {/* A run has no weather or place to read, and its HUD keeps the top */}
+      <Show when={!inRun()}>
+        {/* The place capsule, which opens into its card in the same spot */}
+        <Popover
+          isOpen={details()}
+          onChange={(state: boolean) => {
+            if (state) {
+              only('details');
+            } else {
+              setDetails(false);
+            }
+          }}
+          // Takes no presses itself: while the card is open the capsule is
+          // hidden, and the box it leaves would otherwise catch presses
+          // meant for the board
+          class="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 sm:bottom-5"
+        >
+          {/* Read straight rather than through a callback `Show`, which
             untracks the call and would hold the first place stood in */}
-        <PopoverButton
-          class={`${GLASS} flex max-w-[calc(100cqw-14rem)] sm:max-w-[min(34rem,calc(100cqw-31rem))] min-w-0 cursor-pointer
+          <PopoverButton
+            class={`${GLASS} flex max-w-[calc(100cqw-14rem)] sm:max-w-[min(34rem,calc(100cqw-31rem))] min-w-0 cursor-pointer
             items-center gap-3 rounded-[22px] py-2 pr-4.5 pl-2 text-left transition-[translate,opacity]
             duration-(--motion-quick) ease-spring hover:-translate-y-0.5 active:translate-y-0
             focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tide
             ${details() ? 'pointer-events-none opacity-0' : 'pointer-events-auto'}`}
-        >
-          {(() => {
-            const sky = game.weather();
-
-            if (sky == null) {
-              return '';
-            }
-
-            // A plain lookup: the whole block is drawn again when the sky turns
-            const Icon = getWeatherIcon(sky);
-
-            return (
-              <span
-                class="flex size-10 shrink-0 items-center justify-center rounded-button
-                  bg-gold-soft text-gold-dark"
-              >
-                <Icon class="size-5.5" aria-hidden="true" />
-              </span>
-            );
-          })()}
-          {/* A phone has room for the clock alone */}
-          <span class="font-display text-[15px] font-semibold whitespace-nowrap text-ink sm:hidden">
-            {clock()}
-          </span>
-          <span class="hidden min-w-0 flex-col sm:flex">
-            <span class="truncate font-display text-lg leading-6 font-semibold text-ink">
-              {place()}
-            </span>
-            <span class="truncate text-xs font-bold text-muted">
-              {(() => {
-                const sky = game.weather();
-
-                return sky == null ? '' : `${WEATHER_NAMES[sky]} · `;
-              })()}
-              {period()} {clock()}
-            </span>
-          </span>
-        </PopoverButton>
-        <Transition
-          show={details()}
-          {...MORPH}
-          class="pointer-events-auto absolute bottom-0 left-1/2 z-30 -ml-[min(180px,calc(50cqw-1rem))]
-            w-[min(360px,calc(100cqw-2rem))] origin-bottom"
-        >
-          <PopoverPanel
-            // A short screen (a phone held sideways) scrolls the card
-            // rather than pushing its top off the window
-            class="flex max-h-[calc(100dvh-2.5rem)] flex-col gap-2.5 overflow-y-auto rounded-sheet
-              border-2 border-line bg-paper p-3.5 text-sm shadow-sheet"
           >
-            <div class="flex items-center justify-between gap-3">
-              <span class="min-w-0 font-display text-lg leading-6 font-semibold text-ink">
+            {(() => {
+              const sky = game.weather();
+
+              if (sky == null) {
+                return '';
+              }
+
+              // A plain lookup: the whole block is drawn again when the sky turns
+              const Icon = getWeatherIcon(sky);
+
+              return (
+                <span
+                  class="flex size-10 shrink-0 items-center justify-center rounded-button
+                  bg-gold-soft text-gold-dark"
+                >
+                  <Icon class="size-5.5" aria-hidden="true" />
+                </span>
+              );
+            })()}
+            {/* A phone has room for the clock alone */}
+            <span class="font-display text-[15px] font-semibold whitespace-nowrap text-ink sm:hidden">
+              {clock()}
+            </span>
+            <span class="hidden min-w-0 flex-col sm:flex">
+              <span class="truncate font-display text-lg leading-6 font-semibold text-ink">
                 {place()}
               </span>
-              <CloseButton
-                onPress={() => {
-                  setDetails(false);
-                }}
-              />
-            </div>
-            {/* Said outright rather than behind a hover, which a phone
-                has no way to open */}
-            <div class="flex items-start gap-2.5 rounded-card bg-gold-soft p-2.5">
-              {(() => {
-                const sky = game.weather();
-
-                if (sky == null) {
-                  return '';
-                }
-
-                const Icon = getWeatherIcon(sky);
-
-                return <Icon class="size-7.5 shrink-0 text-gold-dark" aria-hidden="true" />;
-              })()}
-              <div class="flex min-w-0 flex-col gap-1">
-                <span class="font-extrabold text-ink">
-                  {(() => {
-                    const sky = game.weather();
-
-                    return sky == null ? '' : `${WEATHER_NAMES[sky]} · `;
-                  })()}
-                  {m.menu_period_clock({ period: period(), clock: clock() })}
-                </span>
+              <span class="truncate text-xs font-bold text-muted">
                 {(() => {
                   const sky = game.weather();
 
-                  return sky == null ? (
-                    ''
-                  ) : (
-                    <>
-                      <p class="text-xs text-muted">{WEATHER_DESCRIPTIONS[sky]}</p>
-                      <WeatherFavors weather={sky} />
-                    </>
-                  );
+                  return sky == null ? '' : `${WEATHER_NAMES[sky]} · `;
                 })()}
+                {period()} {clock()}
+              </span>
+            </span>
+          </PopoverButton>
+          <Transition
+            show={details()}
+            {...MORPH}
+            class="pointer-events-auto absolute bottom-0 left-1/2 z-30 -ml-[min(180px,calc(50cqw-1rem))]
+            w-[min(360px,calc(100cqw-2rem))] origin-bottom"
+          >
+            <PopoverPanel
+              // A short screen (a phone held sideways) scrolls the card
+              // rather than pushing its top off the window
+              class="flex max-h-[calc(100dvh-2.5rem)] flex-col gap-2.5 overflow-y-auto rounded-sheet
+              border-2 border-line bg-paper p-3.5 text-sm shadow-sheet"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <span class="min-w-0 font-display text-lg leading-6 font-semibold text-ink">
+                  {place()}
+                </span>
+                <CloseButton
+                  onPress={() => {
+                    setDetails(false);
+                  }}
+                />
               </div>
-            </div>
-            <Windows now={now()} />
-          </PopoverPanel>
-        </Transition>
-      </Popover>
+              {/* Said outright rather than behind a hover, which a phone
+                has no way to open */}
+              <div class="flex items-start gap-2.5 rounded-card bg-gold-soft p-2.5">
+                {(() => {
+                  const sky = game.weather();
+
+                  if (sky == null) {
+                    return '';
+                  }
+
+                  const Icon = getWeatherIcon(sky);
+
+                  return <Icon class="size-7.5 shrink-0 text-gold-dark" aria-hidden="true" />;
+                })()}
+                <div class="flex min-w-0 flex-col gap-1">
+                  <span class="font-extrabold text-ink">
+                    {(() => {
+                      const sky = game.weather();
+
+                      return sky == null ? '' : `${WEATHER_NAMES[sky]} · `;
+                    })()}
+                    {m.menu_period_clock({ period: period(), clock: clock() })}
+                  </span>
+                  {(() => {
+                    const sky = game.weather();
+
+                    return sky == null ? (
+                      ''
+                    ) : (
+                      <>
+                        <p class="text-xs text-muted">{WEATHER_DESCRIPTIONS[sky]}</p>
+                        <WeatherFavors weather={sky} />
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+              <Windows now={now()} />
+            </PopoverPanel>
+          </Transition>
+        </Popover>
+      </Show>
 
       {/* The buddy's field moves, only while there is one to use here.
           Stacked up the right edge on a phone, where the thumb is */}
-      <Show when={game.fieldMoves().length > 0}>
+      <Show when={game.fieldMoves().length > 0 && !inRun()}>
         <div
           class="pointer-events-auto absolute right-4 bottom-4 flex flex-col-reverse gap-3
             sm:right-5 sm:bottom-5 sm:flex-row sm:gap-3.5"

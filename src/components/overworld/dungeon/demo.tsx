@@ -12,6 +12,7 @@ import {
   generateFloor,
   ladderFloor,
 } from '../../../overworld/dungeon/floor';
+import { Species } from '../../../data/ids/species';
 import type Chunk from '../../../overworld/chunk';
 import getWorld from '../../../overworld/current';
 import { dungeonAt } from '../../../overworld/dungeon/entrances';
@@ -66,14 +67,19 @@ function isWritable<T>(store: Store<T>): store is WritableStore<T> {
   return 'set' in store;
 }
 
+/** A demo party member at level 58 */
+function makeMember(species: Species, name: string, share: number): PartyMember {
+  return { species, name, share, level: 58, female: false, shiny: false };
+}
+
 /** The mockup's locked party: six at level 58, from whole to down */
 const DEMO_PARTY: PartyMember[] = [
-  { level: 58, share: 1 },
-  { level: 58, share: 0.82 },
-  { level: 58, share: 0.64 },
-  { level: 58, share: 1 },
-  { level: 58, share: 0.3 },
-  { level: 58, share: 0 },
+  makeMember(Species.Charizard, 'Charizard', 1),
+  makeMember(Species.Gengar, 'Gengar', 0.82),
+  makeMember(Species.Lucario, 'Lucario', 0.64),
+  makeMember(Species.Snorlax, 'Snorlax', 1),
+  makeMember(Species.Garchomp, 'Garchomp', 0.3),
+  makeMember(Species.Pikachu, 'Pikachu', 0),
 ];
 
 /** The party read with no box behind it */

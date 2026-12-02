@@ -1,8 +1,10 @@
 import { getCaughtBatched } from '../../../auth/caught';
+import { Genders } from '../../../data/ids/species';
 import ensureLearnSets from '../../../data/learnset-data';
 import { readClearableBlocks } from '../../../overworld/dungeon/doors/index';
 import type { FloorDoorKind } from '../../../overworld/dungeon/floor';
 import { getSightRadius } from '../../../overworld/dungeon/puzzles/dark';
+import { getCatchName, isShiny } from '../../../model/caught-record';
 import { getMaxHealth } from '../../../model/health';
 import { type PartyMember, readHealthShare } from './hud-text';
 
@@ -19,7 +21,14 @@ export default async function readLockedParty(ids: readonly string[]): Promise<P
       getCaughtBatched(id).then((caught) =>
         caught == null
           ? null
-          : { level: caught.level, share: readHealthShare(caught.health, getMaxHealth(caught)) },
+          : {
+              species: caught.species,
+              female: caught.gender === Genders.Female,
+              shiny: isShiny(caught),
+              name: getCatchName(caught),
+              level: caught.level,
+              share: readHealthShare(caught.health, getMaxHealth(caught)),
+            },
       ),
     );
   }

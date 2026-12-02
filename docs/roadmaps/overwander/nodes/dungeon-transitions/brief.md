@@ -1,7 +1,7 @@
 ---
 id: dungeon-transitions
 title: Transition screens into dungeons and between floors
-status: active
+status: done
 priority: should
 type: feature
 outline: false

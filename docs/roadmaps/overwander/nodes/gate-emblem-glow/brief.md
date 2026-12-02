@@ -1,7 +1,7 @@
 ---
 id: gate-emblem-glow
 title: Gate emblems light up
-status: todo
+status: active
 priority: should
 type: feature
 outline: false

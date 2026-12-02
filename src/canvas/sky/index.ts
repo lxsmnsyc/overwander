@@ -13,7 +13,15 @@ import {
 import { type SkyCamera, eachDrop, eachWorldDrop, paintFall, zoomFor } from './drops';
 import { FALL_TABLE } from './fall';
 import { FLASHES, flashAt } from './flash';
-import { CAVERN, LAMPLIT, type Lamp, batchLamplit, paintLamplit } from './lamp';
+import {
+  CAVERN,
+  type CavernLight,
+  LAMPLIT,
+  type Lamp,
+  batchLamplit,
+  lightCavern,
+  paintLamplit,
+} from './lamp';
 import { SHEENS, batchSheen, paintSheen } from './sheen';
 import { SHOWERS, meteorAt, paintShower, worldMeteorAt } from './shower';
 import { BLENDS, MODES, WASHES } from './wash';
@@ -258,12 +266,13 @@ export function paintCavern(
   width: number,
   height: number,
   lamps: Lamp[] = [],
+  light: CavernLight | null = null,
 ): void {
   if (!(width > 0) || !(height > 0)) {
     return;
   }
 
-  paintLamplit(context, width, height, CAVERN, lamps, 1);
+  paintLamplit(context, width, height, light == null ? CAVERN : lightCavern(light), lamps, 1);
 }
 
 /**

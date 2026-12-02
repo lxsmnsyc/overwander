@@ -42,8 +42,8 @@ Every dungeon is drawn as a cave today, the League's Elite Four and Champion roo
 ## Acceptance
 
 - [ ] One mockup per kind, approved by the maintainer.
-- [ ] Each kind draws its own floor, walls, stairs and backdrop in both renderers; puzzle pieces stay readable on every look.
-- [ ] The League's member rooms take their member's type colour.
+- [x] Each kind draws its own floor, walls, stairs and backdrop in both renderers; puzzle pieces stay readable on every look.
+- [x] The League's member rooms take their member's type colour.
 - [ ] Renders of one floor per kind shown to the maintainer before landing.
-- [ ] No floor digest changes: this is drawing only.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] No floor digest changes: this is drawing only.
+- [x] Typecheck and oxlint on touched files pass.

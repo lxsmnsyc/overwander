@@ -55,7 +55,10 @@ import createTwist from '../../../canvas/overworld/twist';
 import { localNow } from '../../../auth/clock';
 import loadSpeciesSprite from '../../../canvas/sprites/species-sprites';
 import drawTileQuad, { grownQuad } from '../../../canvas/overworld/tile-quad';
-import loadTerrainTiles, { type TerrainTiles } from '../../../canvas/overworld/terrain-tiles';
+import loadTerrainTiles, {
+  type TerrainTiles,
+  asTerrainId,
+} from '../../../canvas/overworld/terrain-tiles';
 import createBoardScene, {
   type BoardScene,
   type SceneGate,
@@ -371,6 +374,10 @@ export interface ChunkCanvasProps {
    * own black) to 1. A dungeon floor is dim past its lamp, not unseen
    */
   caveAmbient?: number;
+  /** What the carried lamp throws, as a colour; the warm lamp unless a look says otherwise */
+  lampColour?: string;
+  /** The colour behind an underground board's ground; the cave's black unless a look says otherwise */
+  backdrop?: string;
   /**
    * How many cells round the player a screen wider than a phone frames,
    * in place of the board's own live circle. A dungeon floor frames
@@ -1930,8 +1937,11 @@ export default function createChunkView(
     // mark is never lit where the board under it is dark
     const painting = staged?.marks ?? layerBatch;
     const veiled = painting == null && props.underground && props.lit !== true;
+    // A floor that is dim past its lamp lets its ambient light reach a mark as it reaches the board
     const reading = litAt(
-      veiled ? { ambient: CAVE_LIGHT, sources: lighting.sources } : lighting,
+      veiled && (props.caveAmbient ?? 0) <= 0
+        ? { ambient: CAVE_LIGHT, sources: lighting.sources }
+        : lighting,
       square.x + 0.5,
       square.y + 0.5,
     );
@@ -2390,7 +2400,7 @@ export default function createChunkView(
         x: BOARD_CENTER + 0.5,
         z: BOARD_CENTER + 0.5,
         reach: props.lamp,
-        colour: LAMP_COLOUR,
+        colour: props.lampColour ?? LAMP_COLOUR,
         strength: LAMP_STRENGTH,
       });
       for (const index of props.landmarks.keys()) {
@@ -2411,7 +2421,10 @@ export default function createChunkView(
       if (!hazy) {
         show.haze(null);
       } else if (props.underground) {
-        show.haze({ top: CAVERN.colour, bottom: CAVERN.colour });
+        show.haze({
+          top: props.backdrop ?? CAVERN.colour,
+          bottom: props.backdrop ?? CAVERN.colour,
+        });
       } else {
         const { zenith, horizon } = getSkybox(worldTime(), props.latitude);
         // Taken down by whatever reaches the board: a day the sky has
@@ -2462,7 +2475,7 @@ export default function createChunkView(
       // which is what lets the hour's light be a multiply: a wash only
       // means what it means over something opaque
       if (props.underground) {
-        batch.solid(CAVERN.colour, screenBox);
+        batch.solid(props.backdrop ?? CAVERN.colour, screenBox);
       } else {
         batchSkybox(
           batch,
@@ -2479,7 +2492,7 @@ export default function createChunkView(
 
     if (batch == null) {
       if (props.underground) {
-        context.fillStyle = CAVERN.colour;
+        context.fillStyle = props.backdrop ?? CAVERN.colour;
         context.fillRect(0, 0, screen.width, screen.height);
       } else {
         paintSkybox(context, screen.width, screen.height, worldTime(), props.latitude);
@@ -2556,7 +2569,11 @@ export default function createChunkView(
      */
     /** What the new tilesets are asked about a cell. */
     const look = {
-      biome: (x: number, y: number) => ground.biome(x, y),
+      biome: (x: number, y: number) => {
+        const drawn = ground.terrain?.(x, y);
+
+        return drawn == null ? ground.biome(x, y) : asTerrainId(drawn);
+      },
       role: (x: number, y: number) => ground.role(x, y),
       paved: (x: number, y: number) => ground.road(x, y),
       trail: (x: number, y: number) => ground.route(x, y) || ground.town(x, y),
@@ -4418,7 +4435,15 @@ export default function createChunkView(
         // No sky down here, so no weather and no hour: the dark is
         // the cave's own and the only thing that lifts it is a light
         if (props.lit !== true) {
-          paintCavern(context, screen.width, screen.height, lamps);
+          paintCavern(
+            context,
+            screen.width,
+            screen.height,
+            lamps,
+            props.caveAmbient == null && props.lampColour == null
+              ? null
+              : { ambient: props.caveAmbient ?? 0, lamp: props.lampColour ?? CAVERN.glow },
+          );
         }
       } else {
         // A strength of 0 draws nothing, so outside a fade this is one sky

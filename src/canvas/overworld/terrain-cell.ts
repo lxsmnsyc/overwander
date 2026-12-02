@@ -293,7 +293,7 @@ export function layersAt(
     const face = pack.of(look.biome(x, y), 'face');
 
     if (face != null && !enclosed(near)) {
-      const spin = standing ? downhill(near) : 0;
+      const spin = standing && !face.upright ? downhill(near) : 0;
       // The side of a wall on the laid-back board shows rock from top to bottom: the
       // grass lip, sand rim or snow cap of the tile belongs to the wall's top edge
       const rock = standing && look.role(x, y) === 'wall';

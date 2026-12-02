@@ -58,7 +58,7 @@ export interface Around {
 
 type Rect = [x: number, y: number, width: number, height: number];
 
-interface Piece {
+export interface Piece {
   from: string;
   tone: Tone;
   fill: Rect;
@@ -68,7 +68,7 @@ interface Piece {
   cornerSkirt: Rect | null;
 }
 
-interface Entry {
+export interface Entry {
   biome: number;
   role: TerrainRole;
   name: string;
@@ -314,10 +314,17 @@ export class Terrain {
   private readonly piece: Piece;
   private readonly sheet: ImageData;
   private readonly sheetWidth: number;
+  /**
+   * Whether the art has a way up that it keeps: a cliff of it is never turned to fall
+   * the way its step does, since a pillar or a course of blocks turned on its side is wrong
+   */
+  readonly upright: boolean;
+
   private readonly built = new Map<string, HTMLCanvasElement>();
   private readonly tiles = new Map<string, HTMLCanvasElement>();
 
-  constructor(entry: Entry, piece: Piece, sheet: ImageData, sheetWidth: number) {
+  constructor(entry: Entry, piece: Piece, sheet: ImageData, sheetWidth: number, upright = false) {
+    this.upright = upright;
     this.name = entry.name;
     this.role = entry.role;
     this.tone = piece.tone;
@@ -504,9 +511,35 @@ function wholeAt(
   return { inner: false, column, row };
 }
 
+/**
+ * Where terrains that are not in the sheet come from: the dungeon looks
+ * draw their own, under ids from `SKIN_BASE` up, once one is asked for
+ */
+export type TerrainSource = (biome: number, role: TerrainRole) => Terrain | null;
+
+/** The first id a drawn terrain answers to, past every country */
+export const SKIN_BASE = 1000;
+
+const sources: TerrainSource[] = [];
+
+/**
+ * A drawn terrain's id as the biome the board's ground is asked in. Biome is
+ * a closed enum of the world's countries; a drawn id is never one of them and
+ * is only ever handed to a pack, which tells the two apart by `SKIN_BASE`
+ */
+export function asTerrainId(id: number): Biome {
+  return id;
+}
+
+/** Add a source of drawn terrains, which every pack asks once its own sheet has none */
+export function addTerrainSource(source: TerrainSource): void {
+  sources.push(source);
+}
+
 /** Every biome's terrains, loaded once. */
 export class TerrainTiles {
   private readonly terrains = new Map<string, Terrain>();
+  private readonly absent = new Set<string>();
 
   constructor(entries: Entry[], pieces: Piece[], sheet: ImageData, width: number) {
     for (const entry of entries) {
@@ -521,7 +554,24 @@ export class TerrainTiles {
 
   /** What a biome draws for one role, or null where it draws nothing. */
   of(biome: Biome, role: TerrainRole): Terrain | null {
-    return this.terrains.get(`${biome}|${role}`) ?? null;
+    const id: number = biome;
+    const key = `${biome}|${role}`;
+    const known = this.terrains.get(key);
+
+    if (known != null || id < SKIN_BASE || this.absent.has(key)) {
+      return known ?? null;
+    }
+    // A drawn terrain, made once and kept with the sheet's own
+    for (const source of sources) {
+      const drawn = source(biome, role);
+
+      if (drawn != null) {
+        this.terrains.set(key, drawn);
+        return drawn;
+      }
+    }
+    this.absent.add(key);
+    return null;
   }
 }
 

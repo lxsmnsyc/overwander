@@ -1,5 +1,10 @@
 import { createEffect } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import {
+  CHAMPION_FLOOR,
+  CHAMPION_LABEL,
+  MEMBER_LABEL,
+} from '../../../data/overworld/dungeon-elite-four';
 import Landmark from '../../../data/overworld/landmark';
 import { createFloorWalk } from '../../../game/dungeon/rules';
 import createDungeonStore from '../../../game/dungeon/store';
@@ -49,6 +54,16 @@ export const enum DemoFloor {
   Currents = 13,
   Barriers = 14,
   Stones = 15,
+  /** The League's four member halls, in floor order, then the Champion's */
+  League1 = 16,
+  League2 = 17,
+  League3 = 18,
+  League4 = 19,
+  Champion = 20,
+  Summit = 21,
+  Stair = 22,
+  Frontier = 23,
+  DarkLair = 24,
 }
 
 export const DEMO_FLOOR_OPTIONS: { value: DemoFloor; label: string }[] = [
@@ -68,6 +83,15 @@ export const DEMO_FLOOR_OPTIONS: { value: DemoFloor; label: string }[] = [
   { value: DemoFloor.Lair, label: 'Lair floor' },
   { value: DemoFloor.Hideout, label: 'Hideout floor' },
   { value: DemoFloor.Trail, label: 'Companion Trail floor' },
+  { value: DemoFloor.League1, label: 'League hall, first member' },
+  { value: DemoFloor.League2, label: 'League hall, second member' },
+  { value: DemoFloor.League3, label: 'League hall, third member' },
+  { value: DemoFloor.League4, label: 'League hall, fourth member' },
+  { value: DemoFloor.Champion, label: 'League hall, Champion' },
+  { value: DemoFloor.Summit, label: 'Summit floor' },
+  { value: DemoFloor.Stair, label: 'Endless Stair floor' },
+  { value: DemoFloor.Frontier, label: 'Frontier floor' },
+  { value: DemoFloor.DarkLair, label: 'Lair floor, dark room' },
 ];
 
 const FIGHTS: FoeSpec[] = [
@@ -115,6 +139,45 @@ function findTrailKey(): string | null {
 
     if (key != null) {
       return key;
+    }
+  }
+  return null;
+}
+
+/** The League towers' keys already found, by search: one scan of the rings a page */
+let towerKey: string | null | undefined;
+
+/**
+ * The key of the nearest League tower, which names the league whose members
+ * and Champion hold the halls. Null when none is in reach
+ */
+function findTowerKey(): string | null {
+  if (towerKey !== undefined) {
+    return towerKey;
+  }
+
+  const world = getWorld();
+
+  towerKey = null;
+  for (let ring = 0; ring <= 40 && towerKey == null; ring++) {
+    for (let chunkY = -ring; chunkY <= ring && towerKey == null; chunkY++) {
+      for (let chunkX = -ring; chunkX <= ring && towerKey == null; chunkX++) {
+        if (Math.max(Math.abs(chunkX), Math.abs(chunkY)) === ring) {
+          towerKey = findChunkTowerKey(world.getChunk(chunkX, chunkY));
+        }
+      }
+    }
+  }
+  return towerKey;
+}
+
+/** The key of a League tower standing in the chunk, or null */
+function findChunkTowerKey(chunk: Chunk): string | null {
+  for (const [cell, landmark] of chunk.getLandmarkCells()) {
+    const ref = landmark === Landmark.EliteFour ? dungeonAt(chunk, cell) : null;
+
+    if (ref?.kind === DungeonKind.EliteFour) {
+      return ref.key;
     }
   }
   return null;
@@ -338,7 +401,44 @@ function findShowSpot(floor: Floor): { index: number; cell: number } | null {
   return { index, cell };
 }
 
-function drawDemoFloor(pick: DemoFloor): { kind: DungeonKind; floor: Floor; at: number } {
+/** The demo's League halls: the floor a pick stands on, a member's on the way up and the Champion's last */
+const LEAGUE_FLOORS = new Map<DemoFloor, number>([
+  [DemoFloor.League1, 3],
+  [DemoFloor.League2, 4],
+  [DemoFloor.League3, 5],
+  [DemoFloor.League4, 6],
+  [DemoFloor.Champion, 7],
+]);
+
+function drawDemoFloor(pick: DemoFloor): {
+  kind: DungeonKind;
+  floor: Floor;
+  at: number;
+  key?: string;
+} {
+  const hall = LEAGUE_FLOORS.get(pick);
+
+  // A hall of the tower nearest the origin, drawn from its own key so the member is the league's
+  if (hall != null) {
+    const key = findTowerKey() ?? undefined;
+
+    return {
+      kind: DungeonKind.EliteFour,
+      at: hall,
+      key,
+      floor: ladderFloor({
+        seedKey: `${key ?? 'demo'}:0`,
+        floor: hall,
+        kind: DungeonKind.EliteFour,
+        theme: null,
+        foes: [
+          hall === CHAMPION_FLOOR
+            ? { tier: 'boss', label: CHAMPION_LABEL }
+            : { tier: 'guard', label: MEMBER_LABEL },
+        ],
+      }),
+    };
+  }
   if (pick === DemoFloor.Ladder) {
     return {
       kind: DungeonKind.EliteFour,
@@ -361,18 +461,30 @@ function drawDemoFloor(pick: DemoFloor): { kind: DungeonKind; floor: Floor; at: 
 
   let kind = DungeonKind.EliteFour;
 
-  if (pick === DemoFloor.Lair) {
+  if (pick === DemoFloor.Lair || pick === DemoFloor.DarkLair) {
     kind = DungeonKind.Lair;
   } else if (pick === DemoFloor.Hideout) {
     kind = DungeonKind.Hideout;
   } else if (pick === DemoFloor.Trail) {
     kind = DungeonKind.CompanionTrail;
+  } else if (pick === DemoFloor.Summit) {
+    kind = DungeonKind.Summit;
+  } else if (pick === DemoFloor.Stair) {
+    kind = DungeonKind.EndlessStair;
+  } else if (pick === DemoFloor.Frontier) {
+    kind = DungeonKind.Frontier;
   }
 
   return {
     kind,
     at: 1,
-    floor: generateFloor({ seedKey: `demo-${kind}`, floor: 1, kind, theme: null, foes: FIGHTS }),
+    floor: generateFloor({
+      seedKey: `demo-${kind}`,
+      floor: 1,
+      kind,
+      theme: pick === DemoFloor.DarkLair ? PuzzleTheme.Dark : null,
+      foes: FIGHTS,
+    }),
   };
 }
 
@@ -411,7 +523,7 @@ export default function DungeonDemoLayer(props: { floor: DemoFloor }): JSX.Eleme
         return;
       }
 
-      const { kind, floor, at } = drawDemoFloor(pick);
+      const { kind, floor, at, key } = drawDemoFloor(pick);
       // A puzzle floor is shown from the middle of its best room
       const spot = PUZZLE_FLOORS.has(pick) ? findShowSpot(floor) : null;
 
@@ -428,7 +540,7 @@ export default function DungeonDemoLayer(props: { floor: DemoFloor }): JSX.Eleme
         run: createDemoRun(
           kind,
           at,
-          pick === DemoFloor.Trail ? (findTrailKey() ?? undefined) : undefined,
+          pick === DemoFloor.Trail ? (findTrailKey() ?? undefined) : key,
         ),
         beaten: new Set(),
         claimed: new Set(),

@@ -108,6 +108,8 @@ export default function FloorCanvas(props: {
         biome={look().ground}
         weather={Weather.Clear}
         lamp={look().light}
+        lampColour={look().skin?.spec.lamp}
+        backdrop={look().skin?.spec.backdrop}
         underground
         charset={props.charset}
         yaw={0}

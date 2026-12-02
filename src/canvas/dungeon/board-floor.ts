@@ -41,6 +41,7 @@ import { findClueRocks } from '../../overworld/dungeon/puzzles/clues';
 import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
 import { readStoneRoom, readStoneState } from '../../overworld/dungeon/puzzles/stones';
 import { type FloorLook, getFoeSheet, isRock } from './look';
+import readRunner from './runner';
 
 /**
  * A dungeon floor as the board's own chunk view draws it: the same
@@ -440,9 +441,21 @@ export function readFloorBoard(
   const doorAt = mapDoorCells(floor.doors);
   // What the keys picked up and the blocks cleared have opened, named so the floor repaints
   const opened = `d${[...walk.keys].sort().join(',')}:${[...walk.fieldMoves].sort().join(',')}`;
+  const { skin } = look;
+  // A hall's carpet, which the board draws as paving; any other floor is paved as its look says
+  const runner = skin?.spec.carpet == null ? null : readRunner(floor);
   const ground: BoardGround = {
     margin: FLOOR_BOARD_MARGIN,
     role: (x, y) => (rock(x, y) ? 'wall' : 'ground'),
+    terrain:
+      skin == null
+        ? undefined
+        : (x, y) => {
+            if (rock(x, y)) {
+              return skin.rock;
+            }
+            return terraces.levels.has(cellAt(x, y)) ? skin.low : skin.ground;
+          },
     biome: (x, y) => {
       if (rock(x, y)) {
         return look.rock;
@@ -450,7 +463,7 @@ export function readFloorBoard(
       return terraces.levels.has(cellAt(x, y)) ? trench : look.ground;
     },
     shelf: () => false,
-    road: (x, y) => look.paved && !rock(x, y),
+    road: (x, y) => !rock(x, y) && (runner == null ? look.paved : runner.has(cellAt(x, y))),
     route: () => false,
     town: () => false,
     level: (x, y) => (rock(x, y) ? 1 : (terraces.levels.get(cellAt(x, y)) ?? 0) * LEDGE_DROP),
@@ -466,18 +479,18 @@ export function readFloorBoard(
         const front = cellAt(x, y + 1);
 
         if (front === floor.entry) {
-          return findStairMark('up-wall');
+          return findStairMark('up-wall', skin?.spec.stair);
         }
-        return front === floor.stairs ? findStairMark('down-wall') : null;
+        return front === floor.stairs ? findStairMark('down-wall', skin?.spec.stair) : null;
       }
 
       const cell = cellAt(x, y);
 
       if (cell === floor.entry) {
-        return findStairMark('up-floor');
+        return findStairMark('up-floor', skin?.spec.stair);
       }
       if (cell === floor.stairs) {
-        return findStairMark('down-floor');
+        return findStairMark('down-floor', skin?.spec.stair);
       }
       const mark = marks.looks.get(cell);
 

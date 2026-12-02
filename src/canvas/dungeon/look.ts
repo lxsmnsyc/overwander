@@ -2,7 +2,9 @@ import Biome from '../../data/ids/biome';
 import { CAVE_DARK_CELLS } from '../../data/overworld/cave';
 import { FloorTile, isTile } from '../../data/overworld/dungeon-floors';
 import {
+  CHAMPION_FLOOR,
   CHAMPION_LABEL,
+  LANDING_FLOOR,
   MEMBER_LABEL,
   getFloorMember,
 } from '../../data/overworld/dungeon-elite-four';
@@ -19,9 +21,11 @@ import {
   getTrailTrainerSheet,
 } from '../../data/overworld/dungeon-trail';
 import { BRAIN_LABEL } from '../../data/overworld/dungeon-frontier';
+import { TYPE_COLORS, Types } from '../../data/constants/types';
 import {
   CHAMPION_CHARSETS,
   ELITE_MEMBER_CHARSETS,
+  ELITE_MEMBER_TYPES,
   FRONTIER_BRAIN_CHARSETS,
 } from '../../data/overworld/experts';
 import { BOSS_LABEL, EXECUTIVE_LABEL } from '../../data/overworld/dungeon-hideout';
@@ -38,6 +42,15 @@ import { drawFloorExecutive, findKeySyndicate } from '../../overworld/dungeon/hi
 import findKeyTower from '../../overworld/dungeon/towers';
 import { PuzzleTheme } from '../../overworld/dungeon/puzzles';
 import { npcSheet } from '../../overworld/npcs';
+import { type FloorSkin, registerSkin } from './skins';
+import drawBase from './skins/looks/base';
+import drawFacility from './skins/looks/facility';
+import { drawChampionHall, drawMemberHall } from './skins/looks/hall';
+import drawLair from './skins/looks/lair';
+import drawSummit from './skins/looks/summit';
+import drawTower from './skins/looks/tower';
+import drawTrail from './skins/looks/trail';
+import { readHex } from './skins/pixels';
 import { findKeyPartner } from '../../overworld/npcs/partners';
 
 /**
@@ -48,10 +61,13 @@ import { findKeyPartner } from '../../overworld/npcs/partners';
  * The floor goes through the board's own terrain drawing, the way a cave
  * chunk does: floor cells are cave ground, rock cells are `wall` cells a
  * level up, bare, so the sheet rings them with its cliff and the
- * laid-back board stands that cliff up as a face. The League tower and a
- * plain cave are the mountain's stone, a lair is the volcano, and a
- * hideout is the volcano's grey cobbles paved over its floor inside the
- * mountain's rock
+ * laid-back board stands that cliff up as a face. Victory Road and a plain
+ * cave are the mountain's stone.
+ *
+ * Every other kind has a look of its own (`skin`, from `skins/`): its own
+ * floor, wall tops and faces, stairs, lamp and backdrop, drawn as terrains
+ * the board's sheet does not hold. The country it names is then only the
+ * one a floor's spawns and scenery are read in
  */
 export interface FloorLook {
   /** The country of a floor cell, whose ground (or paving) is the floor */
@@ -64,9 +80,14 @@ export interface FloorLook {
   light: number;
   /** How much light reaches past it, from 0 (the cave's black) to 1 */
   dim: number;
+  /**
+   * The look of a kind that is not a cave: its own floor, walls, stairs and light.
+   * Null where the floor is a cave, drawn from the country's sheet as above
+   */
+  skin: FloorSkin | null;
 }
 
-type KindLook = Omit<FloorLook, 'light' | 'dim'>;
+type KindLook = Omit<FloorLook, 'light' | 'dim' | 'skin'>;
 
 /** The League tower's grey stone, which a plain cave shares */
 const STONE: KindLook = { ground: Biome.Mountain, paved: false, rock: Biome.Mountain };
@@ -118,12 +139,66 @@ export function getFloorLook(
   sight: number = CAVE_DARK_CELLS,
 ): FloorLook {
   const dark = hasDarkRoom(floor);
+  const skin = findSkin(kind, floor);
 
   return {
     ...(LOOKS[kind] ?? STONE),
     light: dark ? sight : FLOOR_LIGHT,
-    dim: dark ? DARK_FLOOR_DIM : FLOOR_DIM,
+    dim: dark ? DARK_FLOOR_DIM : (skin?.spec.ambient ?? FLOOR_DIM),
+    skin,
   };
+}
+
+/**
+ * The look a floor is drawn in: each kind of dungeon has its own, and a
+ * League floor takes its member's type colour. A cave stays a cave: the
+ * Victory Road floors of the tower and the Reserved kind keep the
+ * mountain's stone, and so does any kind this does not name
+ */
+function findSkin(kind: DungeonKind, floor: Floor): FloorSkin | null {
+  switch (kind) {
+    case DungeonKind.EliteFour:
+      return findHallSkin(floor);
+    case DungeonKind.Summit:
+      return registerSkin('summit', drawSummit);
+    case DungeonKind.Lair:
+      return registerSkin('lair', drawLair);
+    case DungeonKind.CompanionTrail:
+      return registerSkin('trail', drawTrail);
+    case DungeonKind.EndlessStair:
+      return registerSkin('tower', drawTower);
+    case DungeonKind.Frontier:
+      return registerSkin('facility', drawFacility);
+    case DungeonKind.Hideout:
+      return registerSkin('base', drawBase);
+    default:
+      return null;
+  }
+}
+
+/**
+ * A League floor: Victory Road's floors (below the landing) are caves, a
+ * member's floor is a hall worked in their type's colour, and the
+ * Champion's is the grandest. A key that names no tower gives the
+ * Normal type's grey
+ */
+function findHallSkin(floor: Floor): FloorSkin | null {
+  const index = readFloorIndex(floor.id);
+
+  if (index < LANDING_FLOOR) {
+    return null;
+  }
+  if (index >= CHAMPION_FLOOR) {
+    return registerSkin('hall-champion', drawChampionHall);
+  }
+
+  const tower = findKeyTower(readFloorKey(floor.id));
+  const member = tower == null ? null : getFloorMember(tower, index);
+  const type = member == null ? Types.Normal : ELITE_MEMBER_TYPES[member];
+
+  return registerSkin(`hall-${type}`, () =>
+    drawMemberHall(`hall-${type}`, readHex(TYPE_COLORS[type])),
+  );
 }
 
 /** Whether a floor cell is rock; anything off the grid is */

@@ -1,4 +1,5 @@
 import type { CellMark } from '../../../overworld/board/ground';
+import type { StairPalette } from '../skins/types';
 
 /**
  * A floor's stairs, set into the wall the camera sees. Each stair is two
@@ -21,24 +22,53 @@ const SIZE = 16;
 type Rgba = readonly [number, number, number, number];
 
 const CLEAR: Rgba = [0, 0, 0, 0];
-const DARK: Rgba = [10, 8, 16, 255];
-const DEEP: Rgba = [22, 18, 30, 255];
-/** The doorway's frame: a lit stone on the left and top, a shaded one on the right */
-const FRAME_LIT: Rgba = [176, 168, 154, 255];
-const FRAME_SHADE: Rgba = [74, 68, 68, 255];
-const TREAD: Rgba = [188, 180, 164, 255];
-const RISER: Rgba = [96, 90, 86, 255];
 
-const MARKS = new Map<StairLook, CellMark>();
+/** What a stair is painted in: the cave's grey stone unless a look gives it its own */
+interface Colours {
+  dark: Rgba;
+  deep: Rgba;
+  frameLit: Rgba;
+  frameShade: Rgba;
+  tread: Rgba;
+  riser: Rgba;
+}
+
+const CAVE: Colours = {
+  dark: [10, 8, 16, 255],
+  deep: [22, 18, 30, 255],
+  frameLit: [176, 168, 154, 255],
+  frameShade: [74, 68, 68, 255],
+  tread: [188, 180, 164, 255],
+  riser: [96, 90, 86, 255],
+};
+
+/** A look's palette read as pixels */
+function readColours(palette: StairPalette | null): Colours {
+  if (palette == null) {
+    return CAVE;
+  }
+  return {
+    dark: [...palette.dark, 255],
+    deep: [...palette.deep, 255],
+    frameLit: [...palette.frameLit, 255],
+    frameShade: [...palette.frameShade, 255],
+    tread: [...palette.tread, 255],
+    riser: [...palette.riser, 255],
+  };
+}
+
+const MARKS = new Map<string, CellMark>();
 
 /** The mark a stair's cell is laid with, made once */
-export function findStairMark(look: StairLook): CellMark {
-  const kept = MARKS.get(look);
+export function findStairMark(look: StairLook, palette: StairPalette | null = null): CellMark {
+  const id = `${look}${palette == null ? '' : `:${palette.tread.join(',')}:${palette.frameLit.join(',')}`}`;
+  const kept = MARKS.get(id);
 
   if (kept != null) {
     return kept;
   }
 
+  const colours = readColours(palette);
   const art = document.createElement('canvas');
 
   art.width = SIZE;
@@ -51,7 +81,7 @@ export function findStairMark(look: StairLook): CellMark {
 
     for (let y = 0; y < SIZE; y++) {
       for (let x = 0; x < SIZE; x++) {
-        const [red, green, blue, alpha] = readStairPixel(look, x, y);
+        const [red, green, blue, alpha] = readStairPixel(look, x, y, colours);
         const at = (y * SIZE + x) * 4;
 
         image.data[at] = red;
@@ -63,23 +93,28 @@ export function findStairMark(look: StairLook): CellMark {
     context.putImageData(image, 0, 0);
   }
 
-  const mark: CellMark = { key: `stairs:${look}`, art };
+  const mark: CellMark = { key: `stairs:${id}`, art };
 
-  MARKS.set(look, mark);
+  MARKS.set(id, mark);
   return mark;
 }
 
 /** One pixel of a stair's mark */
-export function readStairPixel(look: StairLook, x: number, y: number): Rgba {
+export function readStairPixel(
+  look: StairLook,
+  x: number,
+  y: number,
+  colours: Colours = CAVE,
+): Rgba {
   switch (look) {
     case 'up-wall':
-      return readWallPixel(true, x, y);
+      return readWallPixel(true, x, y, colours);
     case 'up-floor':
-      return readFloorPixel(true, x, y);
+      return readFloorPixel(true, x, y, colours);
     case 'down-wall':
-      return readWallPixel(false, x, y);
+      return readWallPixel(false, x, y, colours);
     default:
-      return readFloorPixel(false, x, y);
+      return readFloorPixel(false, x, y, colours);
   }
 }
 
@@ -106,74 +141,76 @@ function isInside(x: number, y: number, top: number): boolean {
 }
 
 /** What a pixel round the opening is: a lit stone on its left and top, a shaded one on its right and below */
-function readFrame(x: number, y: number, top: number): Rgba | null {
+function readFrame(x: number, y: number, top: number, colours: Colours): Rgba | null {
   if (isInside(x, y, top)) {
     return null;
   }
   // Two pixels of frame, so the doorway has a lintel and jambs that read at a small size
   for (const reach of [1, 2]) {
     if (isInside(x + reach, y, top) || isInside(x, y + reach, top)) {
-      return FRAME_LIT;
+      return colours.frameLit;
     }
     if (isInside(x - reach, y, top) || isInside(x, y - reach, top)) {
-      return FRAME_SHADE;
+      return colours.frameShade;
     }
   }
   return CLEAR;
 }
 
 /** The face of the rock with an opening cut in it: steps climbing inside for the way up, a low dark mouth for the way down */
-function readWallPixel(up: boolean, x: number, y: number): Rgba {
+function readWallPixel(up: boolean, x: number, y: number, colours: Colours): Rgba {
+  const { dark, deep, tread, riser } = colours;
   const top = up ? UP_TOP : DOWN_TOP;
-  const frame = readFrame(x, y, top);
+  const frame = readFrame(x, y, top, colours);
 
   if (frame !== null) {
     return frame;
   }
   if (!up) {
-    return mixPixel(DEEP, DARK, (y - top) / (15 - top));
+    return mixPixel(deep, dark, (y - top) / (15 - top));
   }
   // Inside: treads of lit stone every third row from the foot, fading into the dark
   const above = 15 - y;
   const fade = Math.min(1, above / 12);
 
   if (above % 3 === 0 && above < 12) {
-    return mixPixel(TREAD, DARK, fade);
+    return mixPixel(tread, dark, fade);
   }
   if (above % 3 === 1 && above < 12) {
-    return mixPixel(RISER, DARK, fade);
+    return mixPixel(riser, dark, fade);
   }
-  return mixPixel(DEEP, DARK, fade);
+  return mixPixel(deep, dark, fade);
 }
 
 /** The steps on the floor cell: treads rising to the north for the way up, sinking away for the way down */
-function readFloorPixel(up: boolean, x: number, y: number): Rgba {
+function readFloorPixel(up: boolean, x: number, y: number, colours: Colours): Rgba {
+  const { dark, tread, riser, frameLit, frameShade } = colours;
   const away = Math.abs(x - 7.5);
 
   if (away > 7) {
     return CLEAR;
   }
   if (away > 6) {
-    return x < 7.5 ? FRAME_LIT : FRAME_SHADE;
+    return x < 7.5 ? frameLit : frameShade;
   }
   if (up) {
     // North first: a tread, then the riser below it, lighter toward the foot, and the last rows
     // darkening where the steps pass into the opening
     const row = y % 4;
     const lift = 1 - y / 20;
-    const step = row === 3 ? mixPixel(RISER, DARK, 0.35) : mixPixel(TREAD, RISER, 1 - lift);
+    const step = row === 3 ? mixPixel(riser, dark, 0.35) : mixPixel(tread, riser, 1 - lift);
 
-    return y < 3 ? mixPixel(step, DARK, 0.3 * (3 - y)) : step;
+    return y < 3 ? mixPixel(step, dark, 0.3 * (3 - y)) : step;
   }
   if (y === 15) {
-    return TREAD;
+    return tread;
   }
   // From the lip the treads sink to the north: steps of three rows, then the dark
   const depth = (15 - y) / 15;
   const row = (15 - y) % 3;
 
   if (row === 0) {
-    return mixPixel(RISER, DARK, depth);
+    return mixPixel(riser, dark, depth);
   }
-  return mixPixel(mixPixel(TREAD, RISER, 0.5), DARK, Math.min(1, depth * 1.15));
+  return mixPixel(mixPixel(tread, riser, 0.5), dark, Math.min(1, depth * 1.15));
 }

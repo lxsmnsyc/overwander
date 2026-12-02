@@ -35,6 +35,11 @@ export interface BoardGround {
   margin: number;
   role: (x: number, y: number) => GroundRole;
   biome: (x: number, y: number) => Biome;
+  /**
+   * The id of a drawn terrain at a cell, where the board draws one in place of
+   * the country's ground: a dungeon's own look. Left out, the country is drawn
+   */
+  terrain?: (x: number, y: number) => number;
   /** Whether the water here is drawn with the lighter shelf tiles */
   shelf: (x: number, y: number) => boolean;
   /**

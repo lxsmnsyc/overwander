@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import { getFloorLook } from '../../../src/canvas/dungeon/look';
+import readRunner from '../../../src/canvas/dungeon/runner';
+import { registerSkin } from '../../../src/canvas/dungeon/skins';
+import drawBase from '../../../src/canvas/dungeon/skins/looks/base';
+import { readRimPixel } from '../../../src/canvas/dungeon/skins/rim';
+import { readHex } from '../../../src/canvas/dungeon/skins/pixels';
+import { SKIN_BASE } from '../../../src/canvas/overworld/terrain-tiles';
+import { DungeonKind } from '../../../src/model/dungeon-record';
+import { type Floor, ladderFloor } from '../../../src/overworld/dungeon/floor';
+
+/**
+ * The dungeon looks: which kind is drawn in which, the rim a drawn
+ * terrain is cut from, and the carpet a hall is laid with
+ */
+
+const ALL = {
+  n: true,
+  s: true,
+  e: true,
+  w: true,
+  nw: true,
+  ne: true,
+  sw: true,
+  se: true,
+};
+
+function drawLadder(kind: DungeonKind, floor: number): Floor {
+  return ladderFloor({
+    seedKey: 'looks:0',
+    floor,
+    kind,
+    theme: null,
+    foes: [{ tier: 'guard', label: 'member' }],
+  });
+}
+
+describe('which kind is drawn in which look', () => {
+  it('draws each kind that is not a cave in a look of its own', () => {
+    const names = new Set<string>();
+
+    for (const kind of [
+      DungeonKind.Hideout,
+      DungeonKind.Lair,
+      DungeonKind.Frontier,
+      DungeonKind.EndlessStair,
+      DungeonKind.CompanionTrail,
+      DungeonKind.Summit,
+    ]) {
+      const skin = getFloorLook(kind, drawLadder(kind, 1)).skin;
+
+      expect(skin).not.toBeNull();
+      names.add(skin?.spec.name ?? '');
+    }
+    expect(names.size).toBe(6);
+  });
+
+  it('keeps Victory Road and the tower below its landing a cave', () => {
+    expect(
+      getFloorLook(DungeonKind.VictoryRoad, drawLadder(DungeonKind.VictoryRoad, 1)).skin,
+    ).toBeNull();
+    expect(
+      getFloorLook(DungeonKind.EliteFour, drawLadder(DungeonKind.EliteFour, 2)).skin,
+    ).toBeNull();
+  });
+
+  it('draws the tower from its landing up as halls, the Champion in the grandest', () => {
+    const member = getFloorLook(DungeonKind.EliteFour, drawLadder(DungeonKind.EliteFour, 4)).skin;
+    const champion = getFloorLook(DungeonKind.EliteFour, drawLadder(DungeonKind.EliteFour, 7)).skin;
+
+    expect(member?.spec.name.startsWith('hall-')).toBe(true);
+    expect(champion?.spec.name).toBe('hall-champion');
+    expect(member?.spec.carpet).not.toBeNull();
+  });
+
+  it('gives each look ids from the drawn range, apart from every other look', () => {
+    const one = registerSkin('test-one', drawBase);
+    const two = registerSkin('test-two', drawBase);
+
+    expect(one.ground).toBeGreaterThanOrEqual(SKIN_BASE);
+    expect(new Set([one.ground, one.rock, one.low, two.ground, two.rock, two.low]).size).toBe(6);
+    expect(registerSkin('test-one', drawBase)).toBe(one);
+  });
+
+  it('reads a hex colour into its channels', () => {
+    expect(readHex('#ff8000')).toEqual([255, 128, 0]);
+    expect(readHex('nonsense')).toEqual([128, 128, 128]);
+  });
+});
+
+describe('the rim of a drawn terrain', () => {
+  const spec = {
+    name: 'test-rim',
+    top: () => [10, 20, 30] as const,
+    face: () => [200, 100, 50] as const,
+    lip: [1, 1, 1] as const,
+    lipLit: [250, 250, 250] as const,
+  };
+
+  it('is the top material where every neighbour stands', () => {
+    expect(readRimPixel(spec, ALL, 8, 8)).toEqual([10, 20, 30]);
+  });
+
+  it('shows the face only in the lower rows under a dropped south edge', () => {
+    const south = { ...ALL, s: false };
+
+    expect(readRimPixel(spec, south, 8, 10)).toEqual([200, 100, 50]);
+    expect(readRimPixel(spec, south, 8, 5)).toEqual(spec.lipLit);
+    expect(readRimPixel(spec, south, 8, 2)).toEqual([10, 20, 30]);
+  });
+
+  it('outlines a dropped west edge, with the lit line inside it', () => {
+    const west = { ...ALL, w: false };
+
+    expect(readRimPixel(spec, west, 0, 8)).toEqual(spec.lip);
+    expect(readRimPixel(spec, west, 1, 8)).toEqual(spec.lipLit);
+  });
+});
+
+describe('the carpet of a hall', () => {
+  it('runs from the way in to the foot of the stairs and on down the aisle', () => {
+    const floor = drawLadder(DungeonKind.EliteFour, 4);
+    const carpet = readRunner(floor);
+    const front = (floor.stairs ?? 0) + floor.width;
+
+    expect(carpet.has(front)).toBe(true);
+    expect(carpet.has(front + floor.width)).toBe(true);
+    // The cells that draw the stairs themselves stay bare
+    expect(carpet.has(floor.entry)).toBe(false);
+    expect(carpet.has(floor.stairs ?? -1)).toBe(false);
+  });
+
+  it('is kept for the floor it was read from', () => {
+    const floor = drawLadder(DungeonKind.EliteFour, 5);
+
+    expect(readRunner(floor)).toBe(readRunner(floor));
+  });
+});

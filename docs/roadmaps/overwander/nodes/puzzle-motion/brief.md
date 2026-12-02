@@ -1,7 +1,7 @@
 ---
 id: puzzle-motion
 title: Puzzle pieces and the walker move visibly
-status: active
+status: done
 priority: must
 type: feature
 outline: false

@@ -1,7 +1,7 @@
 ---
 id: puzzle-ledges-rework
 title: Ledge rooms that are a puzzle
-status: todo
+status: active
 priority: should
 type: feature
 outline: false

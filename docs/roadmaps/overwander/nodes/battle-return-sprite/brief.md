@@ -1,7 +1,7 @@
 ---
 id: battle-return-sprite
 title: After a battle the player keeps their own sprite
-status: todo
+status: active
 priority: must
 type: bug
 outline: false

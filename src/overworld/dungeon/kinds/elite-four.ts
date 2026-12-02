@@ -6,10 +6,8 @@ import {
   registerGateStyle,
 } from '../../../canvas/gate/registry';
 import {
-  ACE_LABEL,
   CHAMPION_FLOOR,
   CHAMPION_LABEL,
-  LADDER_TRAINERS,
   MEMBER_LABEL,
 } from '../../../data/overworld/dungeon-elite-four';
 import {
@@ -27,8 +25,8 @@ import type { RunFloorSpec } from '../run-floor';
  * The League tower's floors and its door. Victory Road (floors 0 to 2)
  * is three generated floors, boulders, ledges and gates in that order,
  * each with two ace trainers in its rooms and an ace on its stairs.
- * Floors 3 to 6 are one ladder room each, an Elite Four member on the
- * stairs with two of their trainers, and floor 7 is the Champion alone.
+ * Floors 3 to 6 are one ladder room each holding only an Elite Four
+ * member on the stairs, and floor 7 is the Champion alone.
  */
 
 /** What stands on one tower floor */
@@ -43,13 +41,8 @@ export function listTowerFoes(floor: number): FoeSpec[] {
     return listRoadFoes();
   }
 
-  // A member's floor: the member on the stairs and their trainers in the room
-  const foes: FoeSpec[] = [{ tier: 'guard', label: MEMBER_LABEL }];
-
-  for (let at = 0; at < LADDER_TRAINERS; at += 1) {
-    foes.push({ tier: 'room', label: ACE_LABEL });
-  }
-  return foes;
+  // A member's floor: the member alone on the stairs
+  return [{ tier: 'guard', label: MEMBER_LABEL }];
 }
 
 /**

@@ -32,6 +32,6 @@ Ace Trainers stand in the Elite Four's rooms.
 
 ## Acceptance
 
-- [ ] Each Elite Four and Champion room holds only its member; filler trainers stand only on the floors leading to them, if anywhere.
-- [ ] A test over every League gate seed checks it.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Each Elite Four and Champion room holds only its member; filler trainers stand only on the floors leading to them, if anywhere.
+- [x] A test over every League gate seed checks it.
+- [x] Typecheck and oxlint on touched files pass.

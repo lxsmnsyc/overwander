@@ -77,11 +77,23 @@ describe('the League tower plan', () => {
         expect(tiers).toEqual([`guard:${ACE_LABEL}`, `room:${ACE_LABEL}`, `room:${ACE_LABEL}`]);
         expect(drawn.stairs).not.toBeNull();
       } else if (floor < CHAMPION_FLOOR) {
-        expect(tiers).toEqual([`guard:${MEMBER_LABEL}`, `room:${ACE_LABEL}`, `room:${ACE_LABEL}`]);
+        expect(tiers).toEqual([`guard:${MEMBER_LABEL}`]);
         expect(drawn.stairs).not.toBeNull();
       } else {
         expect(tiers).toEqual([`boss:${CHAMPION_LABEL}`]);
         expect(drawn.stairs).toBeNull();
+      }
+    }
+  });
+
+  it('holds only its member on each member floor and the Champion alone on top, on every seed', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      for (let floor = LANDING_FLOOR; floor < TOWER_FLOORS; floor++) {
+        const run = { ...createRun(floor), seedKey: `league-seed-${seed}` };
+        const foes = drawRunFloor(run).foes;
+
+        expect(foes).toHaveLength(1);
+        expect(foes[0].label).toBe(floor < CHAMPION_FLOOR ? MEMBER_LABEL : CHAMPION_LABEL);
       }
     }
   });
@@ -175,9 +187,9 @@ describe('the League tower plan', () => {
         }
       }
     }
-    // Floors 4 to 8: eight aces, four members, one Champion (about 885k, dungeons.md "Gold")
-    expect(low).toBe(8 * 25000 + 4 * 50000 + 150000);
-    expect(high).toBe(8 * 60000 + 4 * 110000 + 300000);
+    // Floors 4 to 8: four members alone, one Champion
+    expect(low).toBe(4 * 50000 + 150000);
+    expect(high).toBe(4 * 110000 + 300000);
   });
 });
 

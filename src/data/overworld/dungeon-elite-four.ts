@@ -23,7 +23,7 @@ import {
  * The League tower: one run of eight floors behind a town's `EliteFour`
  * lot. Floors 1 to 3 (indices 0 to 2) are Victory Road, the landing sits
  * above them, floors 4 to 7 (indices 3 to 6) hold one Elite Four member
- * each with two of their trainers, and floor 8 (index 7) is the
+ * each, alone, and floor 8 (index 7) is the
  * Champion alone. Pure, so the browser, the server and the tests read
  * the same plan.
  */
@@ -41,9 +41,6 @@ export const LANDING_FLOOR = 3;
 
 /** The Champion's floor index, the tower's top */
 export const CHAMPION_FLOOR = TOWER_FLOORS - 1;
-
-/** How many trainers stand on each member's floor besides the member */
-export const LADDER_TRAINERS = 2;
 
 /** How many pokemon a member's trainer fields */
 export const TRAINER_PARTY_SIZE = 4;

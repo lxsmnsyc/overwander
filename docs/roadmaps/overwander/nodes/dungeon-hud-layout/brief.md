@@ -1,7 +1,7 @@
 ---
 id: dungeon-hud-layout
 title: Dungeon HUD clears the overworld UI and names the locked party
-status: active
+status: done
 priority: must
 type: bug
 outline: false

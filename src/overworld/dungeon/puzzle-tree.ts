@@ -248,7 +248,13 @@ export function drawMaskedPath(
 }
 
 /** Whether the open cells of a grid join, hold no dead end but the doorways, and balance on the chessboard between the two ends */
-export function canCoverOpen(w: number, h: number, open: Uint8Array, start: number, end: number): boolean {
+export function canCoverOpen(
+  w: number,
+  h: number,
+  open: Uint8Array,
+  start: number,
+  end: number,
+): boolean {
   if (start === end || open[start] !== 1 || open[end] !== 1) {
     return false;
   }

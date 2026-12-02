@@ -6,9 +6,15 @@ import {
   registerGateStyle,
 } from '../../../canvas/gate/registry';
 import {
-  CHAMPION_FLOOR,
+  CHAMPION_STAIRS,
+  HALL_ROWS,
+  MEMBER_STAIRS,
+} from '../../../data/overworld/dungeon-approaches';
+import {
   CHAMPION_LABEL,
+  LANDING_FLOOR,
   MEMBER_LABEL,
+  MEMBER_ROOMS,
 } from '../../../data/overworld/dungeon-elite-four';
 import {
   getRoadTheme,
@@ -18,31 +24,59 @@ import {
 import Landmark from '../../../data/overworld/landmark';
 import { DungeonKind, type DungeonRunRecord } from '../../../model/dungeon-record';
 import { type KindEntrance, createEntranceRef } from '../entrances';
-import { type Floor, type FoeSpec, generateFloor, ladderFloor } from '../floor';
+import { buildApproach } from '../approach';
+import { type Floor, type FoeSpec, generateFloor } from '../floor';
 import type { RunFloorSpec } from '../run-floor';
 
 /**
  * The League tower's floors and its door. Victory Road (floors 0 to 2)
  * is three generated floors, boulders, ledges and gates in that order,
  * each with two ace trainers in its rooms and an ace on its stairs.
- * Floors 3 to 6 are one ladder room each holding only an Elite Four
- * member on the stairs, and floor 7 is the Champion alone.
+ * Floor 3 is the League itself, one floor of five halls: the four Elite
+ * Four members' in order, each joined to the next by a wide staircase
+ * sealed until its member is beaten, and the Champion's at the top of a
+ * longer one.
  */
 
 /** What stands on one tower floor */
 export function listTowerFoes(floor: number): FoeSpec[] {
-  // The top: the Champion, with nobody before them
-  if (floor >= CHAMPION_FLOOR) {
-    return [{ tier: 'boss', label: CHAMPION_LABEL }];
-  }
-
   // Victory Road: aces in the rooms and on the stairs
   if (isRoadFloor(floor)) {
     return listRoadFoes();
   }
 
-  // A member's floor: the member alone on the stairs
-  return [{ tier: 'guard', label: MEMBER_LABEL }];
+  // The League floor: the four members from the south up, then the Champion at the top
+  const foes: FoeSpec[] = [];
+
+  for (let at = 0; at < MEMBER_ROOMS; at++) {
+    foes.push({ tier: 'guard', label: MEMBER_LABEL });
+  }
+  foes.push({ tier: 'boss', label: CHAMPION_LABEL });
+  return foes;
+}
+
+/** The League floor: five halls, three short stairs between the members and a long one to the Champion */
+function drawLeagueFloor(run: DungeonRunRecord): Floor {
+  const halls: number[] = [];
+  const flights: number[] = [];
+
+  for (let at = 0; at <= MEMBER_ROOMS; at++) {
+    halls.push(HALL_ROWS);
+  }
+  for (let at = 1; at < MEMBER_ROOMS; at++) {
+    flights.push(MEMBER_STAIRS);
+  }
+  flights.push(CHAMPION_STAIRS);
+  return buildApproach(
+    {
+      seedKey: run.seedKey,
+      floor: LANDING_FLOOR,
+      kind: DungeonKind.EliteFour,
+      theme: null,
+      foes: listTowerFoes(LANDING_FLOOR),
+    },
+    { halls, flights, sealed: true },
+  );
 }
 
 /**
@@ -67,13 +101,7 @@ function drawTowerFloor(run: DungeonRunRecord): Floor {
   if (isRoadFloor(run.floor)) {
     return drawRoadFloor(run);
   }
-  return ladderFloor({
-    seedKey: run.seedKey,
-    floor: run.floor,
-    kind: DungeonKind.EliteFour,
-    theme: null,
-    foes: listTowerFoes(run.floor),
-  });
+  return drawLeagueFloor(run);
 }
 
 /** The League gate's look: gold trim, gold points and the crown */

@@ -146,6 +146,7 @@ const BLOCKED_LINES: Record<FloorDoorKind, DungeonLine> = {
   key: 'refused',
   switch: 'refused',
   barrier: 'refused',
+  seal: 'refused',
 };
 
 /**

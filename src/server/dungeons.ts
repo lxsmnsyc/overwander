@@ -25,6 +25,7 @@ import { refuse } from '../model/refusal';
 import getWorld, { WORLD_GENERATION } from '../overworld/current';
 import { findDungeonEntrance, hasDungeonEntrance } from '../overworld/dungeon/entrances';
 import type { Floor, FloorStash } from '../overworld/dungeon/floor';
+import mapLegacyRun from '../overworld/dungeon/legacy';
 import { drawRunFloor, getRunFloorVersion } from '../overworld/dungeon/run-floor';
 import { findKeyPartner } from '../overworld/npcs/partners';
 import createOverworld from '../overworld/setup';
@@ -125,17 +126,20 @@ export function getRunFloor(run: DungeonRunRecord): Floor {
 function readRunRow(row: Record<string, unknown>): DungeonRunRecord {
   const partner: unknown = row.partner;
 
-  return asDungeonRunRecord({
-    id: row.id,
-    ref: { kind: row.kind, key: row.key, cell: row.cell, windowAt: asNumber(row.window_at) },
-    floor: row.floor,
-    status: row.status,
-    party: asStringArray(row.party),
-    partner: partner == null ? null : asNumber(partner),
-    startedAt: asNumber(row.started_at),
-    updatedAt: asNumber(row.updated_at),
-    beaten: asStringArray(row.beaten),
-  });
+  // A row stored on an old League or Summit floor is read as the new floors name it, never rewritten
+  return mapLegacyRun(
+    asDungeonRunRecord({
+      id: row.id,
+      ref: { kind: row.kind, key: row.key, cell: row.cell, windowAt: asNumber(row.window_at) },
+      floor: row.floor,
+      status: row.status,
+      party: asStringArray(row.party),
+      partner: partner == null ? null : asNumber(partner),
+      startedAt: asNumber(row.started_at),
+      updatedAt: asNumber(row.updated_at),
+      beaten: asStringArray(row.beaten),
+    }),
+  );
 }
 
 /**

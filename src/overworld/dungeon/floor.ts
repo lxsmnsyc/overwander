@@ -92,6 +92,17 @@ export interface Floor {
   stashes: FloorStash[];
   puzzles: FloorPuzzle[];
   doors: FloorDoor[];
+  /** The wide staircases of a grand approach, north-climbing; absent on every other floor */
+  flights?: FloorFlight[];
+}
+
+/**
+ * A wide staircase: a rectangle of walkable cells that climbs north from
+ * its bottom row, drawn as one flight of steps. `from` is the index of the
+ * room at its foot, and the room at its head is the next one up
+ */
+export interface FloorFlight extends Rect {
+  from: number;
 }
 
 export interface FloorFoe {
@@ -104,6 +115,8 @@ export interface FloorFoe {
   facing: Direction;
   /** Cells of line of sight, 0 for those walked into. */
   sight: number;
+  /** Cells either side of the line of sight that it also covers; absent for a single line */
+  wide?: number;
 }
 
 export interface FloorStash {
@@ -130,9 +143,18 @@ export interface FloorPuzzle {
 
 /**
  * A lock opens once its key is picked up; cut, smash and surf need the field move; switches
- * and barriers belong to a puzzle theme. Every kind starts closed except a key, which is a pickup.
+ * and barriers belong to a puzzle theme. A seal closes a grand staircase until the foe named by its
+ * `pair` is beaten. Every kind starts closed except a key, which is a pickup.
  */
-export type FloorDoorKind = 'key' | 'lock' | 'cut' | 'smash' | 'surf' | 'switch' | 'barrier';
+export type FloorDoorKind =
+  | 'key'
+  | 'lock'
+  | 'cut'
+  | 'smash'
+  | 'surf'
+  | 'switch'
+  | 'barrier'
+  | 'seal';
 
 export interface FloorDoor {
   id: string;

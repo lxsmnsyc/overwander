@@ -247,7 +247,8 @@ function getRoomSpec(puzzle: FloorPuzzle): PuzzleRoomSpec {
 
 /**
  * Whether a `Door` or `Block` cell is open: a lock once its key is
- * picked up, a field-move block once the party can clear it. Any other
+ * picked up, a seal once the foe it waits on is beaten, a field-move block
+ * once the party can clear it. Any other
  * cell is not a door and counts as open
  */
 function isDoorOpen(
@@ -264,6 +265,9 @@ function isDoorOpen(
 
   if (door == null) {
     return false;
+  }
+  if (door.kind === 'seal') {
+    return door.pair != null && openings.beaten.has(door.pair);
   }
   return door.kind === 'lock' ? keys.has(door.id) : openings.fieldMoves.has(door.kind);
 }
@@ -474,13 +478,35 @@ export function findFoesSeeing(
       if (at < 0 || OPAQUE.has(floor.tiles[at]) || !isDoorOpen(floor, at, keys, openings)) {
         break;
       }
-      if (at === cell) {
+      if (at === cell || isBesideLine(floor, at, cell, foe)) {
         seeing.push(foe);
         break;
       }
     }
   }
   return seeing;
+}
+
+/**
+ * Whether `cell` lies within a wide foe's reach of one cell of its line of
+ * sight: on the same row (or column, for a foe looking east or west) and no
+ * more than `wide` cells from it. Rock between is not checked, since a wide
+ * foe stands in an open hall
+ */
+function isBesideLine(floor: Floor, at: number, cell: number, foe: FloorFoe): boolean {
+  if (foe.wide == null) {
+    return false;
+  }
+
+  const across = foe.facing === 0 || foe.facing === 2;
+  const same = across
+    ? Math.floor(at / floor.width) === Math.floor(cell / floor.width)
+    : at % floor.width === cell % floor.width;
+  const apart = across
+    ? Math.abs((at % floor.width) - (cell % floor.width))
+    : Math.abs(Math.floor(at / floor.width) - Math.floor(cell / floor.width));
+
+  return same && apart <= foe.wide;
 }
 
 /** Whether every foe of `tier` on the floor is beaten; true when there is none */

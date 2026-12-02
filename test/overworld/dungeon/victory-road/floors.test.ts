@@ -183,13 +183,13 @@ describe('Victory Road', () => {
     expect(high).toBe(9 * ACE_TRAINER_GOLD[1]);
   });
 
-  it('puts the landing above floor 3: floor 4 is the first member’s ladder room', () => {
+  it('puts the landing above floor 3: floor 4 is the League floor, five halls', () => {
     const drawn = drawRunFloor(createRun(LANDING_FLOOR, 0));
     const guards = drawn.foes.filter((foe) => foe.tier === 'guard');
 
     expect(drawn.puzzles).toEqual([]);
-    expect(drawn.rooms).toHaveLength(1);
-    expect(guards.map((foe) => foe.label)).toEqual([MEMBER_LABEL]);
+    expect(drawn.rooms).toHaveLength(5);
+    expect(guards.map((foe) => foe.label)).toEqual(Array(4).fill(MEMBER_LABEL));
     expect(getDungeonPurse(DungeonKind.EliteFour, 'guard', LANDING_FLOOR)).toEqual(ELITE_GOLD);
     expect(getDungeonPurse(DungeonKind.EliteFour, 'guard', LANDING_FLOOR - 1)).toEqual(
       ACE_TRAINER_GOLD,

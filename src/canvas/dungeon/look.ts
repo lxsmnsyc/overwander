@@ -2,11 +2,12 @@ import Biome from '../../data/ids/biome';
 import { CAVE_DARK_CELLS } from '../../data/overworld/cave';
 import { FloorTile, isTile } from '../../data/overworld/dungeon-floors';
 import {
-  CHAMPION_FLOOR,
   CHAMPION_LABEL,
+  CHAMPION_ROOM,
   LANDING_FLOOR,
   MEMBER_LABEL,
-  getFloorMember,
+  getFoeMember,
+  getRoomMember,
 } from '../../data/overworld/dungeon-elite-four';
 import {
   LEGEND_LABEL,
@@ -85,9 +86,14 @@ export interface FloorLook {
    * Null where the floor is a cave, drawn from the country's sheet as above
    */
   skin: FloorSkin | null;
+  /**
+   * A floor of several halls drawn one look each, south to north (the League's
+   * five), or null where the whole floor takes `skin`. `skin` is then the first
+   */
+  halls: FloorSkin[] | null;
 }
 
-type KindLook = Omit<FloorLook, 'light' | 'dim' | 'skin'>;
+type KindLook = Omit<FloorLook, 'light' | 'dim' | 'skin' | 'halls'>;
 
 /** The League tower's grey stone, which a plain cave shares */
 const STONE: KindLook = { ground: Biome.Mountain, paved: false, rock: Biome.Mountain };
@@ -139,26 +145,45 @@ export function getFloorLook(
   sight: number = CAVE_DARK_CELLS,
 ): FloorLook {
   const dark = hasDarkRoom(floor);
-  const skin = findSkin(kind, floor);
+  const halls = kind === DungeonKind.EliteFour ? findHallSkins(floor) : null;
+  const skin = halls?.[0] ?? findSkin(kind);
 
   return {
     ...(LOOKS[kind] ?? STONE),
     light: dark ? sight : FLOOR_LIGHT,
     dim: dark ? DARK_FLOOR_DIM : (skin?.spec.ambient ?? FLOOR_DIM),
     skin,
+    halls,
   };
 }
 
 /**
- * The look a floor is drawn in: each kind of dungeon has its own, and a
- * League floor takes its member's type colour. A cave stays a cave: the
- * Victory Road floors of the tower and the Reserved kind keep the
- * mountain's stone, and so does any kind this does not name
+ * The look of a floor row: the hall it falls in on a floor of several, the
+ * floor's one look on any other. A hall owns the rows down to the middle of
+ * the flight below it, so a flight changes look half way up
  */
-function findSkin(kind: DungeonKind, floor: Floor): FloorSkin | null {
+export function readSkinAt(look: FloorLook, floor: Floor, y: number): FloorSkin | null {
+  const { halls } = look;
+
+  if (halls == null || floor.flights == null) {
+    return look.skin;
+  }
+  for (const flight of floor.flights) {
+    if (y > flight.y + (flight.h >> 1)) {
+      return halls[flight.from] ?? look.skin;
+    }
+  }
+  return halls.at(-1) ?? look.skin;
+}
+
+/**
+ * The look a floor is drawn in: each kind of dungeon has its own, and the
+ * League's halls each take their member's type colour (`findHallSkins`). A
+ * cave stays a cave: the Victory Road floors of the tower and the Reserved
+ * kind keep the mountain's stone, and so does any kind this does not name
+ */
+function findSkin(kind: DungeonKind): FloorSkin | null {
   switch (kind) {
-    case DungeonKind.EliteFour:
-      return findHallSkin(floor);
     case DungeonKind.Summit:
       return registerSkin('summit', drawSummit);
     case DungeonKind.Lair:
@@ -177,28 +202,31 @@ function findSkin(kind: DungeonKind, floor: Floor): FloorSkin | null {
 }
 
 /**
- * A League floor: Victory Road's floors (below the landing) are caves, a
- * member's floor is a hall worked in their type's colour, and the
- * Champion's is the grandest. A key that names no tower gives the
- * Normal type's grey
+ * A League floor's halls, south to north: Victory Road's floors (below the
+ * landing) are caves and have none, the League floor's four member halls are
+ * worked in their member's type colour and the Champion's is the grandest.
+ * A key that names no tower gives the Normal type's grey
  */
-function findHallSkin(floor: Floor): FloorSkin | null {
-  const index = readFloorIndex(floor.id);
-
-  if (index < LANDING_FLOOR) {
+function findHallSkins(floor: Floor): FloorSkin[] | null {
+  if (readFloorIndex(floor.id) < LANDING_FLOOR) {
     return null;
-  }
-  if (index >= CHAMPION_FLOOR) {
-    return registerSkin('hall-champion', drawChampionHall);
   }
 
   const tower = findKeyTower(readFloorKey(floor.id));
-  const member = tower == null ? null : getFloorMember(tower, index);
-  const type = member == null ? Types.Normal : ELITE_MEMBER_TYPES[member];
+  const halls: FloorSkin[] = [];
 
-  return registerSkin(`hall-${type}`, () =>
-    drawMemberHall(`hall-${type}`, readHex(TYPE_COLORS[type])),
-  );
+  for (let room = 0; room < CHAMPION_ROOM; room++) {
+    const member = tower == null ? null : getRoomMember(tower, room);
+    const type = member == null ? Types.Normal : ELITE_MEMBER_TYPES[member];
+
+    halls.push(
+      registerSkin(`hall-${type}`, () =>
+        drawMemberHall(`hall-${type}`, readHex(TYPE_COLORS[type])),
+      ),
+    );
+  }
+  halls.push(registerSkin('hall-champion', drawChampionHall));
+  return halls;
 }
 
 /** Whether a floor cell is rock; anything off the grid is */
@@ -233,7 +261,7 @@ function readFloorKey(floorId: string): string {
 }
 
 /**
- * The League tower's Champion or the floor's member in their own first
+ * The League tower's Champion or the room's member in their own first
  * sheet, read off the tower whose key drew the floor. Null for any
  * other foe, or a key that names no tower
  */
@@ -251,7 +279,7 @@ function findTowerSheet(floor: Floor, foe: FloorFoe): string | null {
     return CHAMPION_CHARSETS[tower.champion][0] ?? null;
   }
 
-  const member = getFloorMember(tower, readFloorIndex(floor.id));
+  const member = getFoeMember(tower, foe.id);
 
   return member == null ? null : (ELITE_MEMBER_CHARSETS[member][0] ?? null);
 }

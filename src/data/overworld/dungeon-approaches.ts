@@ -1,0 +1,25 @@
+/**
+ * The grand staircases of the Summit and the League tower: how long each
+ * climbs, in cells, and how wide every flight is. Summit, then Champion,
+ * then the links between the Elite Four's rooms, each shorter than the one
+ * before. Pure numbers, so the generator, the drawing and the tests read
+ * the same plan.
+ */
+
+/** The cells a flight is wide, so it reads as a flight of steps and not a corridor */
+export const STAIRS_WIDTH = 5;
+
+/** The Summit's staircase to the legend's room */
+export const SUMMIT_STAIRS = 20;
+
+/** The League's staircase from the fourth member's room to the Champion's */
+export const CHAMPION_STAIRS = 12;
+
+/** The staircases that join one Elite Four member's room to the next */
+export const MEMBER_STAIRS = 6;
+
+/** The rows of a hall at the foot of a flight, where the walker comes in */
+export const FOYER_ROWS = 5;
+
+/** The rows of a hall at the head of a flight, or between two of them */
+export const HALL_ROWS = 7;

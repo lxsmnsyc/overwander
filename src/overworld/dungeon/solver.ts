@@ -121,16 +121,20 @@ function walkLinks(floor: Floor, links: number[], closed: number): Int32Array {
   // Locks open once the walk reaches their key, so walk again until no new key is reached
   const locks = new Map<number, string>();
   const keys: [cell: number, lock: string][] = [];
+  const open = new Set<string>();
   for (const door of floor.doors) {
-    if (door.kind === 'lock') {
+    if (door.kind === 'lock' || door.kind === 'seal') {
       for (const cell of door.cells) {
         locks.set(cell, door.id);
+      }
+      // A seal opens once its guard is beaten, which the walk does by reaching it
+      if (door.kind === 'seal') {
+        open.add(door.id);
       }
     } else if (door.kind === 'key' && door.pair) {
       keys.push([door.cells[0], door.pair]);
     }
   }
-  const open = new Set<string>();
   for (;;) {
     const distances = searchFloor(floor, links, closed, locks, open);
     let opened = false;

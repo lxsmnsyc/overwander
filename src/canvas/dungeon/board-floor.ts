@@ -15,6 +15,7 @@ import type { MotionPose, MotionView } from '../../game/dungeon/motion';
 import type { BoardGround, CellMark } from '../../overworld/board/ground';
 import { isBlockKind, mapDoorCells } from '../../overworld/dungeon/doors/index';
 import type { Floor, FloorDoor, FloorFoe } from '../../overworld/dungeon/floor';
+import type { FloorSkin } from './skins';
 import { PuzzleTheme } from '../../overworld/dungeon/puzzles/index';
 import {
   isBarrierShut,
@@ -24,6 +25,7 @@ import {
 import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
 import { findBarrierMark, findButtonMark } from './painters/barriers';
 import { findArrowMark, findSpinnerMark, findStopMark } from './painters/conveyors';
+import { type FlightPart, findFlightMark } from './painters/flight';
 import { findStairMark } from './painters/stairs';
 import { findCurrentMark, findSandbarMark } from './painters/currents';
 import { findCrackedMark } from './painters/cracked';
@@ -40,7 +42,7 @@ import { isExitOpen, readCrackedState } from '../../overworld/dungeon/puzzles/cr
 import { findClueRocks } from '../../overworld/dungeon/puzzles/clues';
 import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
 import { readStoneRoom, readStoneState } from '../../overworld/dungeon/puzzles/stones';
-import { type FloorLook, getFoeSheet, isRock } from './look';
+import { type FloorLook, getFoeSheet, isRock, readSkinAt } from './look';
 import readRunner from './runner';
 
 /**
@@ -333,6 +335,28 @@ function findDoorLook(walk: DungeonWalk, door: FloorDoor | undefined): CellMark 
   return null;
 }
 
+/** Which part of a flight each of its cells is, by cell: the lit edge, the middle or the shaded edge */
+function mapFlightCells(floor: Floor): Map<number, FlightPart> {
+  const at = new Map<number, FlightPart>();
+
+  for (const flight of floor.flights ?? []) {
+    for (let row = 0; row < flight.h; row++) {
+      for (let column = 0; column < flight.w; column++) {
+        let part: FlightPart = 'mid';
+
+        if (column === 0) {
+          part = 'left';
+        } else if (column === flight.w - 1) {
+          part = 'right';
+        }
+
+        at.set((flight.y + row) * floor.width + flight.x + column, part);
+      }
+    }
+  }
+  return at;
+}
+
 /** The mark of a hideout room's tile at a cell, or null for any other cell */
 function findPuzzleMark(
   floor: Floor,
@@ -440,10 +464,21 @@ export function readFloorBoard(
   const spinners = readSpinnerRooms(walk);
   const doorAt = mapDoorCells(floor.doors);
   // What the keys picked up and the blocks cleared have opened, named so the floor repaints
-  const opened = `d${[...walk.keys].sort().join(',')}:${[...walk.fieldMoves].sort().join(',')}`;
+  const unsealed: string[] = [];
+
+  for (const door of floor.doors) {
+    if (door.kind === 'seal' && door.pair != null && walk.beaten.has(door.pair)) {
+      unsealed.push(door.id);
+    }
+  }
+
+  const opened = `d${[...walk.keys].sort().join(',')}:${[...walk.fieldMoves].sort().join(',')}:${unsealed.join(',')}`;
   const { skin } = look;
+  // The look of a floor row, which a floor of several halls changes from one hall to the next
+  const skinAt = (y: number): FloorSkin | null => readSkinAt(look, floor, originY + y);
   // A hall's carpet, which the board draws as paving; any other floor is paved as its look says
   const runner = skin?.spec.carpet == null ? null : readRunner(floor);
+  const flightAt = mapFlightCells(floor);
   const ground: BoardGround = {
     margin: FLOOR_BOARD_MARGIN,
     role: (x, y) => (rock(x, y) ? 'wall' : 'ground'),
@@ -451,10 +486,12 @@ export function readFloorBoard(
       skin == null
         ? undefined
         : (x, y) => {
+            const here = skinAt(y) ?? skin;
+
             if (rock(x, y)) {
-              return skin.rock;
+              return here.rock;
             }
-            return terraces.levels.has(cellAt(x, y)) ? skin.low : skin.ground;
+            return terraces.levels.has(cellAt(x, y)) ? here.low : here.ground;
           },
     biome: (x, y) => {
       if (rock(x, y)) {
@@ -479,18 +516,29 @@ export function readFloorBoard(
         const front = cellAt(x, y + 1);
 
         if (front === floor.entry) {
-          return findStairMark('up-wall', skin?.spec.stair);
+          return findStairMark('up-wall', skinAt(y + 1)?.spec.stair);
         }
-        return front === floor.stairs ? findStairMark('down-wall', skin?.spec.stair) : null;
+        return front === floor.stairs
+          ? findStairMark('down-wall', skinAt(y + 1)?.spec.stair)
+          : null;
       }
 
       const cell = cellAt(x, y);
 
       if (cell === floor.entry) {
-        return findStairMark('up-floor', skin?.spec.stair);
+        return findStairMark('up-floor', skinAt(y)?.spec.stair);
       }
       if (cell === floor.stairs) {
-        return findStairMark('down-floor', skin?.spec.stair);
+        return findStairMark('down-floor', skinAt(y)?.spec.stair);
+      }
+      // A grand staircase's steps, with the seal across its foot drawn over them while that is shut
+      const step = flightAt.get(cell);
+
+      if (step != null) {
+        const seal = doorAt.get(cell);
+        const shut = seal?.kind === 'seal' && seal.pair != null && !walk.beaten.has(seal.pair);
+
+        return findFlightMark(step, skinAt(y)?.spec.stair, shut);
       }
       const mark = marks.looks.get(cell);
 

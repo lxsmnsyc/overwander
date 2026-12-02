@@ -20,16 +20,17 @@ import {
 } from './experts';
 
 /**
- * The League tower: one run of eight floors behind a town's `EliteFour`
- * lot. Floors 1 to 3 (indices 0 to 2) are Victory Road, the landing sits
- * above them, floors 4 to 7 (indices 3 to 6) hold one Elite Four member
- * each, alone, and floor 8 (index 7) is the
- * Champion alone. Pure, so the browser, the server and the tests read
- * the same plan.
+ * The League tower: one run of four floors behind a town's `EliteFour`
+ * lot. Floors 1 to 3 (indices 0 to 2) are Victory Road, and floor 4
+ * (index 3, the landing) is the League itself: the four members' rooms
+ * one above the next, each joined to the next by a wide staircase that
+ * stays sealed until the member below is beaten, and past the fourth a
+ * longer staircase to the Champion's room. Pure, so the browser, the
+ * server and the tests read the same plan.
  */
 
 /** Every floor of the tower, Victory Road included */
-export const TOWER_FLOORS = 8;
+export const TOWER_FLOORS = 4;
 
 /**
  * The landing's floor index: the first Elite Four floor, where a climb
@@ -39,8 +40,11 @@ export const TOWER_FLOORS = 8;
  */
 export const LANDING_FLOOR = 3;
 
-/** The Champion's floor index, the tower's top */
-export const CHAMPION_FLOOR = TOWER_FLOORS - 1;
+/** The Elite Four member rooms of the League floor, before the Champion's room above them */
+export const MEMBER_ROOMS = 4;
+
+/** The room of the League floor that holds the Champion, the top one */
+export const CHAMPION_ROOM = MEMBER_ROOMS;
 
 /** How many pokemon a member's trainer fields */
 export const TRAINER_PARTY_SIZE = 4;
@@ -139,12 +143,41 @@ export function findLotLeague(chunkSeed: string, biome: Biome, cell: number): st
   return ELITE_MEMBER_LEAGUES[pool[Math.floor(rng.random() * pool.length)]];
 }
 
-/** The member who holds a ladder floor, or null below the landing and on the Champion's floor */
-export function getFloorMember(tower: TowerLeague, floor: number): EliteMember | null {
-  if (floor < LANDING_FLOOR || floor >= CHAMPION_FLOOR) {
+/**
+ * The room a foe's id names, on the floor it names: foe ids are
+ * `${floor}:${room}:${n}`. Null for an id that is not one
+ */
+export function readFoeRoom(foeId: string): { floor: number; room: number } | null {
+  const parts = foeId.split(':');
+  const floor = Number(parts[0]);
+  const room = Number(parts[1]);
+
+  if (parts.length !== 3 || !Number.isInteger(floor) || !Number.isInteger(room)) {
     return null;
   }
-  return tower.members[floor - LANDING_FLOOR] ?? null;
+  return { floor, room };
+}
+
+/** The member who holds a room of the League floor, or null for the Champion's room and any other */
+export function getRoomMember(tower: TowerLeague, room: number): EliteMember | null {
+  if (room < 0 || room >= MEMBER_ROOMS) {
+    return null;
+  }
+  return tower.members[room] ?? null;
+}
+
+/**
+ * The member a foe of the League floor is, read off its id: the one
+ * whose room the foe stands in. Null on Victory Road, for the Champion
+ * and for an id that names neither
+ */
+export function getFoeMember(tower: TowerLeague, foeId: string): EliteMember | null {
+  const where = readFoeRoom(foeId);
+
+  if (where?.floor !== LANDING_FLOOR) {
+    return null;
+  }
+  return getRoomMember(tower, where.room);
 }
 
 /** A spawn roll: the species, its individual value and its trait value */

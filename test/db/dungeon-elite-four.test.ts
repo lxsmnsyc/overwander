@@ -3,7 +3,7 @@ import { type Actor, actor, caughtRow, clearAll, sql } from './clients';
 import registerData from '../../src/data';
 import BattleOutcome from '../../src/model/battle-outcome';
 import {
-  CHAMPION_FLOOR,
+  CHAMPION_ROOM,
   LANDING_FLOOR,
   type TowerLeague,
 } from '../../src/data/overworld/dungeon-elite-four';
@@ -40,7 +40,7 @@ import {
   startDungeonFight,
 } from '../../src/server/dungeon-fights';
 import { readDungeonGates } from '../../src/server/dungeon-gates';
-import { advanceDungeonRun, getRunFloor, openDungeonRun } from '../../src/server/dungeons';
+import { getRunFloor, openDungeonRun } from '../../src/server/dungeons';
 import { getFoeSheet } from '../../src/canvas/dungeon/look';
 import { finishBattle } from '../../src/server/raids';
 import { claimStopReward, enterStop, startStopBattle } from '../../src/server/stops';
@@ -63,9 +63,9 @@ let chunkY: number;
 // The battle lock reads the real clock, so the fights run on it
 const NOW = Date.now();
 
-/** The guard (the member, or the Champion on the top floor) of a ladder floor */
-function getGuardId(floor: number): string {
-  return `${floor}:0:0`;
+/** The member of a room of the League floor, or the Champion in the top room */
+function getGuardId(room: number): string {
+  return `${LANDING_FLOOR}:${room}:0`;
 }
 
 async function plant(id: string, owner: string): Promise<void> {
@@ -110,11 +110,10 @@ async function fight(run: DungeonRunRecord, foe: string, outcome: BattleOutcome)
   await settleDungeonFight(player.uid, run.id, foe, started.battle, NOW);
 }
 
-/** Beat each member on the way up, climbing after each, to the Champion's floor */
+/** Beat each member in order, each room's stairs open once its member is down, to the Champion's room */
 async function climbToChampion(run: DungeonRunRecord): Promise<void> {
-  for (let floor = run.floor; floor < CHAMPION_FLOOR; floor++) {
-    await fight(run, getGuardId(floor), BattleOutcome.Won);
-    expect(await advanceDungeonRun(player.uid, run.id, NOW)).not.toBe('refused');
+  for (let room = 0; room < CHAMPION_ROOM; room++) {
+    await fight(run, getGuardId(room), BattleOutcome.Won);
   }
 }
 
@@ -241,9 +240,8 @@ describe('the climb', () => {
   it('fails the run on a lost fight, and the next climb starts at the landing again', async () => {
     const run = await open();
 
-    await fight(run, getGuardId(LANDING_FLOOR), BattleOutcome.Won);
-    await advanceDungeonRun(player.uid, run.id, NOW);
-    await fight(run, getGuardId(LANDING_FLOOR + 1), BattleOutcome.Lost);
+    await fight(run, getGuardId(0), BattleOutcome.Won);
+    await fight(run, getGuardId(1), BattleOutcome.Lost);
 
     const rows = await sql`select status from dungeon_runs where id = ${run.id}`;
 
@@ -254,7 +252,7 @@ describe('the climb', () => {
   it('keeps the member’s name and sheet on the battle row', async () => {
     const run = await open();
     const member = tower.members[0];
-    const started = await startDungeonFight(player.uid, run.id, getGuardId(LANDING_FLOOR), [], NOW);
+    const started = await startDungeonFight(player.uid, run.id, getGuardId(0), [], NOW);
 
     if (!isFightStart(started)) {
       throw new Error(`expected a battle, got ${JSON.stringify(started)}`);
@@ -266,7 +264,7 @@ describe('the climb', () => {
     let guard: FloorFoe | null = null;
 
     for (const foe of getRunFloor(run).foes) {
-      if (foe.id === getGuardId(LANDING_FLOOR)) {
+      if (foe.id === getGuardId(0)) {
         guard = foe;
       }
     }
@@ -283,17 +281,17 @@ describe('the climb', () => {
     const member = tower.members[0];
     const first = await open();
 
-    await fight(first, getGuardId(LANDING_FLOOR), BattleOutcome.Won);
+    await fight(first, getGuardId(0), BattleOutcome.Won);
     expect(await readWins(ELITE_MEMBER_HONORS[member])).toBe(1);
     expect(await readCounter(Foe.EliteFour)).toBe(1);
 
     // A trainer beats the party, and the member is beaten again in a
     // fresh climb the same window: nothing more
-    await fight(first, `${LANDING_FLOOR}:0:1`, BattleOutcome.Lost);
+    await fight(first, getGuardId(2), BattleOutcome.Lost);
 
     const second = await open();
 
-    await fight(second, getGuardId(LANDING_FLOOR), BattleOutcome.Won);
+    await fight(second, getGuardId(0), BattleOutcome.Won);
     expect(await readWins(ELITE_MEMBER_HONORS[member])).toBe(1);
     expect(await readCounter(Foe.EliteFour)).toBe(1);
   });
@@ -312,7 +310,7 @@ describe('the climb', () => {
 
     const before = await readGold();
 
-    await fight(run, getGuardId(CHAMPION_FLOOR), BattleOutcome.Won);
+    await fight(run, getGuardId(CHAMPION_ROOM), BattleOutcome.Won);
 
     // The Champion's purse is in the Gold table's band
     const purse = (await readGold()) - before;
@@ -350,7 +348,7 @@ describe('the Hall of Fame', () => {
            started_at, updated_at, generation)
         values
           (${id}, ${who.uid}, ${gate.key}, ${DungeonKind.EliteFour}, ${gate.cell}, ${at},
-           ${CHAMPION_FLOOR}, 'cleared', ${sql.json([`${id}-catch`])}, null, ${sql.json([])},
+           ${LANDING_FLOOR}, 'cleared', ${sql.json([`${id}-catch`])}, null, ${sql.json([])},
            ${at}, ${at + after}, ${WORLD_GENERATION})
       `;
     }

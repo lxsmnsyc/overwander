@@ -5,17 +5,19 @@ import { LEAGUE_HONORS } from '../../../../src/data/ids/awards';
 import { VICTORY_ROAD_FLOORS, getDungeonPurse } from '../../../../src/data/overworld/dungeon';
 import {
   ACE_LABEL,
-  CHAMPION_FLOOR,
   CHAMPION_LABEL,
+  CHAMPION_ROOM,
   LANDING_FLOOR,
   MEMBER_LABEL,
+  MEMBER_ROOMS,
   TOWER_FLOORS,
   TRAINER_PARTY_SIZE,
   createChampionParty,
   createMemberParty,
   createTrainerParty,
   findLotLeague,
-  getFloorMember,
+  getFoeMember,
+  getRoomMember,
   getTowerLeague,
   listTowerLeagues,
 } from '../../../../src/data/overworld/dungeon-elite-four';
@@ -62,11 +64,10 @@ function createRun(floor: number, cell = 7): DungeonRunRecord {
 }
 
 describe('the League tower plan', () => {
-  it('has eight floors: the road below the landing, four members, then the Champion', () => {
+  it('has four floors: the road below the landing, then the League on one floor', () => {
     expect(getRunFloorKinds()).toContain(DungeonKind.EliteFour);
-    expect(TOWER_FLOORS).toBe(8);
+    expect(TOWER_FLOORS).toBe(4);
     expect(LANDING_FLOOR).toBe(VICTORY_ROAD_FLOORS);
-    expect(CHAMPION_FLOOR).toBe(7);
 
     for (let floor = 0; floor < TOWER_FLOORS; floor++) {
       const drawn = drawRunFloor(createRun(floor));
@@ -76,30 +77,33 @@ describe('the League tower plan', () => {
         // Victory Road: an ace on the stairs and two in the rooms
         expect(tiers).toEqual([`guard:${ACE_LABEL}`, `room:${ACE_LABEL}`, `room:${ACE_LABEL}`]);
         expect(drawn.stairs).not.toBeNull();
-      } else if (floor < CHAMPION_FLOOR) {
-        expect(tiers).toEqual([`guard:${MEMBER_LABEL}`]);
-        expect(drawn.stairs).not.toBeNull();
       } else {
-        expect(tiers).toEqual([`boss:${CHAMPION_LABEL}`]);
+        // The four members, then the Champion, and no stairs: the floor is the top
+        expect(tiers).toEqual([
+          `boss:${CHAMPION_LABEL}`,
+          ...Array.from({ length: MEMBER_ROOMS }, () => `guard:${MEMBER_LABEL}`),
+        ]);
         expect(drawn.stairs).toBeNull();
       }
     }
   });
 
-  it('holds only its member on each member floor and the Champion alone on top, on every seed', () => {
-    for (let seed = 0; seed < 200; seed++) {
-      for (let floor = LANDING_FLOOR; floor < TOWER_FLOORS; floor++) {
-        const run = { ...createRun(floor), seedKey: `league-seed-${seed}` };
-        const foes = drawRunFloor(run).foes;
+  it('holds the four members in rooms 0 to 3 and the Champion in room 4, on every seed', () => {
+    for (let seed = 0; seed < 100; seed++) {
+      const run = { ...createRun(LANDING_FLOOR), seedKey: `league-seed-${seed}` };
+      const foes = drawRunFloor(run).foes;
 
-        expect(foes).toHaveLength(1);
-        expect(foes[0].label).toBe(floor < CHAMPION_FLOOR ? MEMBER_LABEL : CHAMPION_LABEL);
+      expect(foes).toHaveLength(MEMBER_ROOMS + 1);
+      for (const [room, foe] of foes.entries()) {
+        expect(foe.room).toBe(room);
+        expect(foe.id).toBe(`${LANDING_FLOOR}:${room}:0`);
+        expect(foe.label).toBe(room < CHAMPION_ROOM ? MEMBER_LABEL : CHAMPION_LABEL);
       }
     }
   });
 
   it('draws the same floor for the same run', () => {
-    expect(drawRunFloor(createRun(5))).toEqual(drawRunFloor(createRun(5)));
+    expect(drawRunFloor(createRun(3))).toEqual(drawRunFloor(createRun(3)));
   });
 
   it('seats each league in its own floor order, with its champion and badge case', () => {
@@ -113,20 +117,22 @@ describe('the League tower plan', () => {
       expect(honors).toEqual(LEAGUE_HONORS[league]);
       expect(tower.badges).toEqual(getEliteBadges(tower.members[0]));
       expect(tower.badges.length).toBeGreaterThanOrEqual(8);
-      expect(getFloorMember(tower, LANDING_FLOOR - 1)).toBeNull();
-      expect(getFloorMember(tower, CHAMPION_FLOOR)).toBeNull();
-      for (let floor = LANDING_FLOOR; floor < CHAMPION_FLOOR; floor++) {
-        expect(getFloorMember(tower, floor)).toBe(tower.members[floor - LANDING_FLOOR]);
+      expect(getFoeMember(tower, `${LANDING_FLOOR - 1}:0:0`)).toBeNull();
+      expect(getRoomMember(tower, CHAMPION_ROOM)).toBeNull();
+      for (let room = 0; room < MEMBER_ROOMS; room++) {
+        expect(getRoomMember(tower, room)).toBe(tower.members[room]);
+        expect(getFoeMember(tower, `${LANDING_FLOOR}:${room}:0`)).toBe(tower.members[room]);
       }
+      expect(getFoeMember(tower, `${LANDING_FLOOR}:${CHAMPION_ROOM}:0`)).toBeNull();
     }
   });
 
-  it('fields each ladder floor out of its member and the top out of the champion', () => {
+  it('fields each room out of its member and the top out of the champion', () => {
     for (const league of listTowerLeagues()) {
       const tower = getTowerLeague(league);
 
-      for (let floor = LANDING_FLOOR; floor < CHAMPION_FLOOR; floor++) {
-        const member = getFloorMember(tower, floor);
+      for (let floor = LANDING_FLOOR; floor < LANDING_FLOOR + MEMBER_ROOMS; floor++) {
+        const member = getRoomMember(tower, floor - LANDING_FLOOR);
 
         expect(member).not.toBeNull();
         if (member == null) {
@@ -187,7 +193,7 @@ describe('the League tower plan', () => {
         }
       }
     }
-    // Floors 4 to 8: four members alone, one Champion
+    // The League floor: four members, one Champion
     expect(low).toBe(4 * 50000 + 150000);
     expect(high).toBe(4 * 110000 + 300000);
   });

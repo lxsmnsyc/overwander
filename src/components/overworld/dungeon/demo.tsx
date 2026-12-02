@@ -1,10 +1,5 @@
 import { createEffect } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import {
-  CHAMPION_FLOOR,
-  CHAMPION_LABEL,
-  MEMBER_LABEL,
-} from '../../../data/overworld/dungeon-elite-four';
 import Landmark from '../../../data/overworld/landmark';
 import { createFloorWalk } from '../../../game/dungeon/rules';
 import createDungeonStore from '../../../game/dungeon/store';
@@ -17,6 +12,7 @@ import {
   generateFloor,
   ladderFloor,
 } from '../../../overworld/dungeon/floor';
+import { drawRunFloor } from '../../../overworld/dungeon/run-floor';
 import { Species } from '../../../data/ids/species';
 import type Chunk from '../../../overworld/chunk';
 import getWorld from '../../../overworld/current';
@@ -64,6 +60,8 @@ export const enum DemoFloor {
   Stair = 22,
   Frontier = 23,
   DarkLair = 24,
+  /** The Summit's last floor: the foyer, the long stairs and the legend's room */
+  SummitStairs = 25,
 }
 
 export const DEMO_FLOOR_OPTIONS: { value: DemoFloor; label: string }[] = [
@@ -83,12 +81,13 @@ export const DEMO_FLOOR_OPTIONS: { value: DemoFloor; label: string }[] = [
   { value: DemoFloor.Lair, label: 'Lair floor' },
   { value: DemoFloor.Hideout, label: 'Hideout floor' },
   { value: DemoFloor.Trail, label: 'Companion Trail floor' },
-  { value: DemoFloor.League1, label: 'League hall, first member' },
-  { value: DemoFloor.League2, label: 'League hall, second member' },
-  { value: DemoFloor.League3, label: 'League hall, third member' },
-  { value: DemoFloor.League4, label: 'League hall, fourth member' },
-  { value: DemoFloor.Champion, label: 'League hall, Champion' },
+  { value: DemoFloor.League1, label: 'League floor, first hall (sealed stairs)' },
+  { value: DemoFloor.League2, label: 'League floor, stairs between members' },
+  { value: DemoFloor.League3, label: 'League floor, foot of the Champion stairs' },
+  { value: DemoFloor.League4, label: 'League floor, Champion hall' },
+  { value: DemoFloor.Champion, label: 'League floor, fourth hall' },
   { value: DemoFloor.Summit, label: 'Summit floor' },
+  { value: DemoFloor.SummitStairs, label: 'Summit last floor, long stairs' },
   { value: DemoFloor.Stair, label: 'Endless Stair floor' },
   { value: DemoFloor.Frontier, label: 'Frontier floor' },
   { value: DemoFloor.DarkLair, label: 'Lair floor, dark room' },
@@ -401,43 +400,75 @@ function findShowSpot(floor: Floor): { index: number; cell: number } | null {
   return { index, cell };
 }
 
-/** The demo's League halls: the floor a pick stands on, a member's on the way up and the Champion's last */
-const LEAGUE_FLOORS = new Map<DemoFloor, number>([
-  [DemoFloor.League1, 3],
-  [DemoFloor.League2, 4],
-  [DemoFloor.League3, 5],
-  [DemoFloor.League4, 6],
-  [DemoFloor.Champion, 7],
+/**
+ * Where the demo stands the walker on the League floor for each pick, as a
+ * room and the row of it (from the room's top), and which members are
+ * beaten there. A flight is stood on by a row of the flight below room `n + 1`
+ */
+const LEAGUE_SPOTS = new Map<DemoFloor, { room: number; row: number; beaten: number }>([
+  [DemoFloor.League1, { room: 0, row: 4, beaten: 0 }],
+  [DemoFloor.League2, { room: 1, row: 4, beaten: 1 }],
+  [DemoFloor.League3, { room: 3, row: 4, beaten: 4 }],
+  [DemoFloor.League4, { room: 4, row: 4, beaten: 4 }],
+  [DemoFloor.Champion, { room: 3, row: 5, beaten: 3 }],
 ]);
+
+/** A floor of a run on the real drawing, the League's or the Summit's approach, with who is standing beaten */
+function drawApproachDemo(pick: DemoFloor): {
+  kind: DungeonKind;
+  floor: Floor;
+  at: number;
+  key?: string;
+  cell: number;
+  beaten: string[];
+} {
+  const spot = LEAGUE_SPOTS.get(pick);
+
+  if (spot == null) {
+    const run = { ...createDemoRun(DungeonKind.Summit, 4), seedKey: 'demo:8' };
+    const floor = drawRunFloor(run);
+    const flight = floor.flights?.[0];
+
+    // Standing at the foot of the long stairs
+    return {
+      kind: DungeonKind.Summit,
+      at: 4,
+      floor,
+      cell: flight == null ? floor.entry : (flight.y + flight.h) * floor.width + flight.x + 2,
+      beaten: [],
+    };
+  }
+
+  // The tower nearest the origin, drawn from its own key so the members are the league's
+  const key = findTowerKey() ?? undefined;
+  const run = { ...createDemoRun(DungeonKind.EliteFour, 3, key), seedKey: `${key ?? 'demo'}:0` };
+  const floor = drawRunFloor(run);
+  const room = floor.rooms[spot.room];
+  const beaten: string[] = [];
+
+  for (let member = 0; member < spot.beaten; member++) {
+    beaten.push(`3:${member}:0`);
+  }
+  return {
+    kind: DungeonKind.EliteFour,
+    at: 3,
+    key,
+    floor,
+    cell: (room.y + spot.row) * floor.width + room.x + (room.w >> 1) - 2,
+    beaten,
+  };
+}
 
 function drawDemoFloor(pick: DemoFloor): {
   kind: DungeonKind;
   floor: Floor;
   at: number;
   key?: string;
+  cell?: number;
+  beaten?: string[];
 } {
-  const hall = LEAGUE_FLOORS.get(pick);
-
-  // A hall of the tower nearest the origin, drawn from its own key so the member is the league's
-  if (hall != null) {
-    const key = findTowerKey() ?? undefined;
-
-    return {
-      kind: DungeonKind.EliteFour,
-      at: hall,
-      key,
-      floor: ladderFloor({
-        seedKey: `${key ?? 'demo'}:0`,
-        floor: hall,
-        kind: DungeonKind.EliteFour,
-        theme: null,
-        foes: [
-          hall === CHAMPION_FLOOR
-            ? { tier: 'boss', label: CHAMPION_LABEL }
-            : { tier: 'guard', label: MEMBER_LABEL },
-        ],
-      }),
-    };
+  if (LEAGUE_SPOTS.has(pick) || pick === DemoFloor.SummitStairs) {
+    return drawApproachDemo(pick);
   }
   if (pick === DemoFloor.Ladder) {
     return {
@@ -523,13 +554,13 @@ export default function DungeonDemoLayer(props: { floor: DemoFloor }): JSX.Eleme
         return;
       }
 
-      const { kind, floor, at, key } = drawDemoFloor(pick);
+      const { kind, floor, at, key, cell, beaten } = drawDemoFloor(pick);
       // A puzzle floor is shown from the middle of its best room
       const spot = PUZZLE_FLOORS.has(pick) ? findShowSpot(floor) : null;
 
       walk.set({
         ...createFloorWalk(floor),
-        cell: spot?.cell ?? floor.entry,
+        cell: spot?.cell ?? cell ?? floor.entry,
         puzzle:
           spot == null
             ? null
@@ -542,7 +573,7 @@ export default function DungeonDemoLayer(props: { floor: DemoFloor }): JSX.Eleme
           at,
           pick === DemoFloor.Trail ? (findTrailKey() ?? undefined) : key,
         ),
-        beaten: new Set(),
+        beaten: new Set(beaten ?? []),
         claimed: new Set(),
         engaged: new Set(),
         fighting: null,

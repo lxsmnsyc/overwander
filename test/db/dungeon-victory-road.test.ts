@@ -4,7 +4,6 @@ import { type Actor, actor, caughtRow, clearAll, sql } from './clients';
 import registerData from '../../src/data';
 import BattleOutcome from '../../src/model/battle-outcome';
 import {
-  CHAMPION_FLOOR,
   LANDING_FLOOR,
   TOWER_FLOORS,
   type TowerLeague,
@@ -197,7 +196,7 @@ describe('the first climb', () => {
 
     expect(run.floor).toBe(0);
 
-    const top = await climbTo(run, CHAMPION_FLOOR);
+    const top = await climbTo(run, LANDING_FLOOR);
 
     expect(top.id).toBe(run.id);
     expect(top.floor).toBe(TOWER_FLOORS - 1);
@@ -268,7 +267,7 @@ describe('a loss', () => {
   });
 
   it('above the landing restarts the next climb at the landing', async () => {
-    const run = await climbTo(await open(), LANDING_FLOOR + 1);
+    const run = await climbTo(await open(), LANDING_FLOOR);
 
     await fight(run, findFoe(run, 'guard'), BattleOutcome.Lost);
     expect(await readStatus(run)).toBe('failed');

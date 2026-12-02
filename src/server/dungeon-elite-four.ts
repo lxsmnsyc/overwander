@@ -9,7 +9,7 @@ import {
   createChampionParty,
   createMemberParty,
   createTrainerParty,
-  getFloorMember,
+  getFoeMember,
 } from '../data/overworld/dungeon-elite-four';
 import { CHAMPION_NAMES, ELITE_MEMBER_NAMES } from '../data/overworld/experts';
 import { getChampionTitle, getMemberMark } from '../data/overworld/dungeon-prizes';
@@ -67,7 +67,7 @@ function readRunTower(run: DungeonRunRecord): TowerLeague {
   return tower;
 }
 
-/** Who a tower foe fields, by its label and the floor it stands on */
+/** Who a tower foe fields, by its label and the room it stands in */
 function listTowerRoster(run: DungeonRunRecord, foe: DungeonFoe): Spawn[] {
   const tower = readRunTower(run);
   const seed = `${run.seedKey}:${foe.id}`;
@@ -77,7 +77,7 @@ function listTowerRoster(run: DungeonRunRecord, foe: DungeonFoe): Spawn[] {
   }
 
   // Below the landing an ace fields the league's first member's kind
-  const member = getFloorMember(tower, run.floor) ?? tower.members[0];
+  const member = getFoeMember(tower, foe.id) ?? tower.members[0];
 
   return foe.label === MEMBER_LABEL
     ? createMemberParty(member, seed)
@@ -85,13 +85,13 @@ function listTowerRoster(run: DungeonRunRecord, foe: DungeonFoe): Spawn[] {
 }
 
 /**
- * Who a tower foe is on the battle row: the Champion or the floor's
+ * Who a tower foe is on the battle row: the Champion or the room's
  * member by name, and any other foe an ace. The sheet is the board's
  * own (`getFoeSheet`), so the floor and the record show the same person
  */
 function describeTowerFoe(run: DungeonRunRecord, foe: DungeonFoe, floor: Floor): FoeFace | null {
   const tower = readRunTower(run);
-  const member = getFloorMember(tower, run.floor);
+  const member = getFoeMember(tower, foe.id);
 
   if (foe.label === CHAMPION_LABEL) {
     return {
@@ -152,7 +152,7 @@ async function payAward(
 }
 
 /**
- * A member beaten on their floor pays their mark, once per tower and
+ * A member beaten in their room pays their mark, once per tower and
  * window. Resolves the mark only when this win granted it, for the toast
  */
 async function payMemberMark(
@@ -164,7 +164,7 @@ async function payMemberMark(
     return undefined;
   }
 
-  const member = getFloorMember(readRunTower(run), run.floor);
+  const member = getFoeMember(readRunTower(run), foe.id);
   const uid = await readRunPlayer(transaction, run.id);
 
   if (

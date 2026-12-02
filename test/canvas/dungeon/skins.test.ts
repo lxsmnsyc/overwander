@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getFloorLook } from '../../../src/canvas/dungeon/look';
+import { getFloorLook, readSkinAt } from '../../../src/canvas/dungeon/look';
 import readRunner from '../../../src/canvas/dungeon/runner';
 import { registerSkin } from '../../../src/canvas/dungeon/skins';
 import drawBase from '../../../src/canvas/dungeon/skins/looks/base';
@@ -8,6 +8,7 @@ import { readHex } from '../../../src/canvas/dungeon/skins/pixels';
 import { SKIN_BASE } from '../../../src/canvas/overworld/terrain-tiles';
 import { DungeonKind } from '../../../src/model/dungeon-record';
 import { type Floor, ladderFloor } from '../../../src/overworld/dungeon/floor';
+import { drawRunFloor } from '../../../src/overworld/dungeon/run-floor';
 
 /**
  * The dungeon looks: which kind is drawn in which, the rim a drawn
@@ -24,6 +25,22 @@ const ALL = {
   sw: true,
   se: true,
 };
+
+/** The League floor of a run, drawn the way the game draws it */
+function drawLeague(): Floor {
+  return drawRunFloor({
+    id: 'run',
+    ref: { kind: DungeonKind.EliteFour, key: 'looks', cell: 0, windowAt: 0 },
+    floor: 3,
+    status: 'active',
+    party: [],
+    partner: null,
+    seedKey: 'looks:0',
+    startedAt: 0,
+    updatedAt: 0,
+    beaten: [],
+  });
+}
 
 function drawLadder(kind: DungeonKind, floor: number): Floor {
   return ladderFloor({
@@ -64,13 +81,29 @@ describe('which kind is drawn in which look', () => {
     ).toBeNull();
   });
 
-  it('draws the tower from its landing up as halls, the Champion in the grandest', () => {
-    const member = getFloorLook(DungeonKind.EliteFour, drawLadder(DungeonKind.EliteFour, 4)).skin;
-    const champion = getFloorLook(DungeonKind.EliteFour, drawLadder(DungeonKind.EliteFour, 7)).skin;
+  it('draws the League floor as five halls, the Champion in the grandest', () => {
+    const floor = drawLeague();
+    const look = getFloorLook(DungeonKind.EliteFour, floor);
 
-    expect(member?.spec.name.startsWith('hall-')).toBe(true);
-    expect(champion?.spec.name).toBe('hall-champion');
-    expect(member?.spec.carpet).not.toBeNull();
+    expect(look.halls).toHaveLength(5);
+    expect(look.halls?.[4].spec.name).toBe('hall-champion');
+    for (const hall of look.halls?.slice(0, 4) ?? []) {
+      expect(hall.spec.name.startsWith('hall-')).toBe(true);
+      expect(hall.spec.carpet).not.toBeNull();
+    }
+  });
+
+  it('gives each hall its own rows of the floor, changing half way up a flight', () => {
+    const floor = drawLeague();
+    const look = getFloorLook(DungeonKind.EliteFour, floor);
+
+    for (const [index, room] of floor.rooms.entries()) {
+      expect(readSkinAt(look, floor, room.y + 2)).toBe(look.halls?.[index]);
+    }
+    for (const flight of floor.flights ?? []) {
+      expect(readSkinAt(look, floor, flight.y + flight.h - 1)).toBe(look.halls?.[flight.from]);
+      expect(readSkinAt(look, floor, flight.y)).toBe(look.halls?.[flight.from + 1]);
+    }
   });
 
   it('gives each look ids from the drawn range, apart from every other look', () => {
@@ -118,20 +151,19 @@ describe('the rim of a drawn terrain', () => {
 });
 
 describe('the carpet of a hall', () => {
-  it('runs from the way in to the foot of the stairs and on down the aisle', () => {
-    const floor = drawLadder(DungeonKind.EliteFour, 4);
+  it("runs from the way in to the Champion's seat and on down the aisle", () => {
+    const floor = drawLeague();
     const carpet = readRunner(floor);
-    const front = (floor.stairs ?? 0) + floor.width;
+    const seat = floor.foes.find((foe) => foe.tier === 'boss')?.cell ?? -1;
 
-    expect(carpet.has(front)).toBe(true);
-    expect(carpet.has(front + floor.width)).toBe(true);
-    // The cells that draw the stairs themselves stay bare
+    expect(carpet.has(seat)).toBe(true);
+    expect(carpet.has(seat + floor.width)).toBe(true);
+    // The cell that draws the way in itself stays bare
     expect(carpet.has(floor.entry)).toBe(false);
-    expect(carpet.has(floor.stairs ?? -1)).toBe(false);
   });
 
   it('is kept for the floor it was read from', () => {
-    const floor = drawLadder(DungeonKind.EliteFour, 5);
+    const floor = drawLeague();
 
     expect(readRunner(floor)).toBe(readRunner(floor));
   });

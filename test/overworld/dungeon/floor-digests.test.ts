@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { type Floor, type FloorRequest, generateFloor } from '../../../src/overworld/dungeon/floor';
+import { drawRunFloor } from '../../../src/overworld/dungeon/run-floor';
 import { PuzzleTheme } from '../../../src/overworld/dungeon/puzzles/index';
 
 /**
@@ -97,4 +98,44 @@ describe('floor digests', () => {
       expect(digest).toBe(DIGESTS[String(theme)]);
     });
   }
+});
+
+/**
+ * The League's one floor and the Summit's last floor, drawn by the kinds from
+ * dungeon-grand-approaches on. They are hand-built, so the digest holds the
+ * lengths, the seals and where each foe stands; the themed floors above are
+ * untouched by that node
+ */
+function digestApproaches(floor: number, kind: number): string {
+  const hash = createHash('sha256');
+
+  for (const seed of ['digest:a', 'digest:b']) {
+    hash.update(
+      describeFloor(
+        drawRunFloor({
+          id: 'run',
+          ref: { kind, key: `1:${kind}:0:0,0:0`, cell: 0, windowAt: 0 },
+          floor,
+          status: 'active',
+          party: [],
+          partner: null,
+          seedKey: seed,
+          startedAt: 0,
+          updatedAt: 0,
+          beaten: [],
+        }),
+      ),
+    );
+  }
+  return hash.digest('hex').slice(0, 16);
+}
+
+describe('grand approach digests', () => {
+  it('draws the League floor as it was first drawn', () => {
+    expect(digestApproaches(3, ELITE_FOUR)).toBe('c276e751cc135e6e');
+  });
+
+  it('draws the Summit last floor as it was first drawn', () => {
+    expect(digestApproaches(4, SUMMIT)).toBe('0cf2f2646e96169b');
+  });
 });

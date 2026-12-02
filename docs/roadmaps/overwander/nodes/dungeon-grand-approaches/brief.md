@@ -49,10 +49,10 @@ The last stretch of the Summit and the League is a walk up wide staircases rathe
 
 ## Acceptance
 
-- [ ] Summit: the legend floor is reached by a staircase of at least N cells (N agreed from the renders), walkable, drawn wide.
-- [ ] League: the four member rooms on one floor, in order, each staircase closed until the member before is beaten; the Champion's staircase after the fourth.
-- [ ] Staircase lengths keep the order Summit > Champion > Elite Four links; a test checks it.
-- [ ] A run stored on an old League or Summit floor index loads and puts the player on the matching new floor; a test covers it.
-- [ ] Changed floor digests listed in the outcome; no other kind's digest changes.
+- [x] Summit: the legend floor is reached by a staircase of at least N cells (N agreed from the renders), walkable, drawn wide.
+- [x] League: the four member rooms on one floor, in order, each staircase closed until the member before is beaten; the Champion's staircase after the fourth.
+- [x] Staircase lengths keep the order Summit > Champion > Elite Four links; a test checks it.
+- [x] A run stored on an old League or Summit floor index loads and puts the player on the matching new floor; a test covers it.
+- [x] Changed floor digests listed in the outcome; no other kind's digest changes.
 - [ ] Renders approved by the maintainer.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] Typecheck and oxlint on touched files pass.

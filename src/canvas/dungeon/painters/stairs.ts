@@ -19,12 +19,12 @@ export type StairLook = 'up-floor' | 'up-wall' | 'down-floor' | 'down-wall';
 
 const SIZE = 16;
 
-type Rgba = readonly [number, number, number, number];
+export type Rgba = readonly [number, number, number, number];
 
 const CLEAR: Rgba = [0, 0, 0, 0];
 
 /** What a stair is painted in: the cave's grey stone unless a look gives it its own */
-interface Colours {
+export interface Colours {
   dark: Rgba;
   deep: Rgba;
   frameLit: Rgba;
@@ -33,7 +33,7 @@ interface Colours {
   riser: Rgba;
 }
 
-const CAVE: Colours = {
+export const CAVE: Colours = {
   dark: [10, 8, 16, 255],
   deep: [22, 18, 30, 255],
   frameLit: [176, 168, 154, 255],
@@ -43,7 +43,7 @@ const CAVE: Colours = {
 };
 
 /** A look's palette read as pixels */
-function readColours(palette: StairPalette | null): Colours {
+export function readColours(palette: StairPalette | null): Colours {
   if (palette == null) {
     return CAVE;
   }
@@ -119,7 +119,7 @@ export function readStairPixel(
 }
 
 /** Mixes two pixels, `share` of the way from the first to the second */
-function mixPixel(one: Rgba, two: Rgba, share: number): Rgba {
+export function mixPixel(one: Rgba, two: Rgba, share: number): Rgba {
   return [
     Math.round(one[0] + (two[0] - one[0]) * share),
     Math.round(one[1] + (two[1] - one[1]) * share),

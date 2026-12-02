@@ -1,7 +1,7 @@
 ---
 id: dungeon-wall-minimum
 title: Dungeon walls at least 3x3, with clean side texture
-status: active
+status: done
 priority: should
 type: bug
 outline: false

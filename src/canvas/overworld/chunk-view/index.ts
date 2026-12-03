@@ -2880,7 +2880,7 @@ export default function createChunkView(
      * A flight of stairs cut into a wall stands behind the window in the wall's tile, so its
      * faces go down first, the far ones before the near, and the ground is laid over them
      */
-    const paintSolids = (inFront: boolean): void => {
+    const paintSolids = (): void => {
       if (!laidBack || ground.solids == null) {
         return;
       }
@@ -2891,15 +2891,6 @@ export default function createChunkView(
         const home = shifted({ x: solid.x, y: solid.y });
 
         for (const face of solid.faces) {
-          // A face out past its cell's south edge stands on the floor in front, over the ground
-          let out = false;
-
-          for (const point of face.points) {
-            out ||= point[2] > 1 + 1e-6;
-          }
-          if (out !== inFront) {
-            continue;
-          }
           const corners: ProjectedPoint[] = [];
           let middle = 0;
 
@@ -2962,7 +2953,7 @@ export default function createChunkView(
       // time the way it was. Smoothing off for the pass: these are
       // pixel tiles, and grown to the size of a cell they lose the
       // edges they are drawn with
-      paintSolids(false);
+      paintSolids();
       context.save();
       context.imageSmoothingEnabled = false;
       for (const { square } of drawn) {
@@ -2970,7 +2961,6 @@ export default function createChunkView(
         paintGround(square, slopedQuad(square));
       }
       context.restore();
-      paintSolids(true);
     }
 
     /**

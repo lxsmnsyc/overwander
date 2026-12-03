@@ -106,9 +106,6 @@ const DOORWAY_TREAD = 0.3;
 const DOORWAY_RISER = 0.22;
 /** The lit front edge of each tread, in cells */
 const DOORWAY_NOSE = 0.05;
-/** How many treads of the way up stand out on the floor in front of the wall, and the rail along their sides, in cells */
-const DOORWAY_STOOP = 2;
-const DOORWAY_RAIL = 0.12;
 /** Where the window in each wall look starts, from the top of the tile */
 const WINDOW_TOPS: Record<StairLook, number> = {
   'up-floor': 0,
@@ -268,10 +265,8 @@ export function buildDoorwayFlight(
   const right = WINDOW_RIGHT;
   const ceiling = rise * (1 - DOORWAY_LINTEL);
 
-  // The way up starts out on the floor in front of the wall, so its sides stand in the room
-  const stoop = up ? DOORWAY_STOOP * DOORWAY_TREAD : 0;
   // As many treads as the rock behind holds, and no higher than the ceiling going up
-  const fits = Math.floor((reach - DOORWAY_TREAD / 2) / DOORWAY_TREAD) + (up ? DOORWAY_STOOP : 0);
+  const fits = Math.floor((reach - DOORWAY_TREAD / 2) / DOORWAY_TREAD);
   const treads = Math.max(
     2,
     up ? Math.min(fits, Math.floor((ceiling - DOORWAY_RISER) / DOORWAY_RISER)) : fits,
@@ -281,12 +276,10 @@ export function buildDoorwayFlight(
 
   for (let step = 0; step < treads; step++) {
     // Measured down from the cell's north edge, so the flight runs past it into the rock behind
-    const south = 1 + stoop - step * DOORWAY_TREAD;
+    const south = 1 - step * DOORWAY_TREAD;
     const north = south - DOORWAY_TREAD;
     const top = heightOf(step);
     const along = step / (treads - 1);
-    // A tread out in the room, in front of the wall's face
-    const outside = north >= 1 - 1e-6;
 
     // Both ways darken as they go back under the ceiling; the way up ends on a lit landing
     const landing = up && step === treads - 1;
@@ -334,20 +327,16 @@ export function buildDoorwayFlight(
     // The cheeks stand from the tread to the ceiling
     const fade = 0.15 + along * 0.6;
 
-    // Out in the room they are the flight's sides, from the floor to a rail over the tread
-    const foot = outside ? 0 : top;
-    const head = outside ? top + DOORWAY_RAIL : ceiling;
-
     for (const [across, colour] of [
-      [left, mixRgb(lit, dark, outside ? 0 : fade)],
-      [right, mixRgb(shade, dark, outside ? 0 : fade)],
+      [left, mixRgb(lit, dark, fade)],
+      [right, mixRgb(shade, dark, fade)],
     ] as const) {
       faces.push({
         points: [
-          [across, foot, south],
-          [across, foot, north],
-          [across, head, north],
-          [across, head, south],
+          [across, top, south],
+          [across, top, north],
+          [across, ceiling, north],
+          [across, ceiling, south],
         ],
         colour,
       });
@@ -355,7 +344,7 @@ export function buildDoorwayFlight(
   }
 
   // The back wall where the flight turns out of sight, darkest at the foot
-  const end = 1 + stoop - treads * DOORWAY_TREAD;
+  const end = 1 - treads * DOORWAY_TREAD;
   const last = heightOf(treads - 1);
 
   for (let band = 0; band < 3; band++) {

@@ -32,7 +32,7 @@ Since `dungeon-wall-minimum` the wall faces are rock to the top, but the corner 
 
 ## Acceptance
 
-- [ ] Inside and outside corners of walls show only wall art on every dungeon kind and terrain, in both renderers, at desktop and phone.
-- [ ] Before and after zoomed renders of each corner shape, checked in the real game with its UI (dungeon-game-ui-check).
-- [ ] A test on the cell layers of both corner shapes.
-- [ ] No floor digest changes.
+- [x] Inside and outside corners of walls show only wall art on every dungeon kind and terrain, in both renderers, at desktop and phone.
+- [x] Before and after zoomed renders of each corner shape, checked in the real game with its UI (dungeon-game-ui-check).
+- [x] A test on the cell layers of both corner shapes.
+- [x] No floor digest changes.

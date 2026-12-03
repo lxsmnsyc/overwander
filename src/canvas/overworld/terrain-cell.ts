@@ -293,18 +293,25 @@ export function layersAt(
     const face = pack.of(look.biome(x, y), 'face');
 
     if (face != null && !enclosed(near)) {
-      const spin = standing && !face.upright ? downhill(near) : 0;
       // The side of a wall on the laid-back board shows rock from top to bottom: the
       // grass lip, sand rim or snow cap of the tile belongs to the wall's top edge
       const rock = standing && look.role(x, y) === 'wall';
+      // A wall's face is always turned to fall the way the wall does, upright art or not:
+      // the quad slopes down its low side, and courses of rock run across that slope
+      const spin = standing && (rock || !face.upright) ? downhill(near) : 0;
       const turnedNear = turned(near, spin);
 
       cliff = true;
+      // A wall stands on no ground: the corners of its tile are rounded, and the
+      // ground under or painted into them would show as a patch of floor
+      if (rock) {
+        lays.length = 0;
+      }
       lays.push({
         terrain: face,
         // A wall's face is always the tile's bottom row, whatever the diagonals say
         near: rock ? { ...turnedNear, n: true, s: false } : turnedNear,
-        over: ground?.tone ?? null,
+        over: rock ? null : (ground?.tone ?? null),
         whole: true,
         step: stepOf('cliffs'),
         spin,

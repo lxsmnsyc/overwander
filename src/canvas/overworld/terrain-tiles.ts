@@ -412,6 +412,8 @@ export class Terrain {
       return whole;
     }
     context.imageSmoothingEnabled = false;
+    // The rounded corners of the tile are transparent: the rock's own fill is behind them
+    context.drawImage(this.fill(), 0, 0);
     context.drawImage(whole, 0, WALL_LIP, 16, 16 - WALL_LIP, 0, 0, 16, 16);
     this.tiles.set(key, made);
     return made;

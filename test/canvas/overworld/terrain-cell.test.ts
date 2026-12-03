@@ -137,4 +137,40 @@ describe('the side of a wall on the laid-back board', () => {
 
     expect(lays.some((lay) => lay.rock === true)).toBe(false);
   });
+
+  it('lays nothing under a wall, at an outside corner or an inside one', () => {
+    // (0,0) is an outside corner of the block, and the cell beside a notch in it an inside one
+    const notched: CellLook = {
+      ...wall(),
+      role: (x, y) => (rock(x, y) && !(x >= 3 && y >= 3) ? 'wall' : 'ground'),
+      bare: (x, y) => rock(x, y) && !(x >= 3 && y >= 3),
+      level: (x, y) => (rock(x, y) && !(x >= 3 && y >= 3) ? 1 : 0),
+    };
+
+    for (const [x, y] of [
+      [0, 0],
+      [4, 0],
+      [2, 2],
+      [3, 2],
+      [2, 3],
+    ]) {
+      const lays = layersAt(pack, notched, x, y, true);
+
+      // One tile, the face: no ground under it, and none painted into the tile's corners
+      expect(lays, `${x},${y}`).toHaveLength(1);
+      expect(lays[0].rock, `${x},${y}`).toBe(true);
+      expect(lays[0].over, `${x},${y}`).toBeNull();
+    }
+  });
+
+  it('turns each side of a wall to fall the way the wall does', () => {
+    // The quarters a face is turned back by, picked so the low side reads as south
+    const spin = (x: number, y: number): number | undefined =>
+      layersAt(pack, wall(), x, y, true).find((lay) => lay.rock === true)?.spin;
+
+    expect(spin(2, 4)).toBe(0);
+    expect(spin(2, 0)).toBe(2);
+    expect(spin(4, 2)).toBe(1);
+    expect(spin(0, 2)).toBe(3);
+  });
 });

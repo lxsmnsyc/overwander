@@ -104,6 +104,8 @@ const COLOURS: Partial<Record<FloorTile, string>> = {
   [FloorTile.Hole]: '#111014',
   [FloorTile.Current]: '#2e76b4',
   [FloorTile.Sandbar]: '#eedaa4',
+  [FloorTile.Void]: '#2a2630',
+  [FloorTile.Plank]: '#d8b878',
 };
 
 /** Each way's step across and down: north, east, south, west */

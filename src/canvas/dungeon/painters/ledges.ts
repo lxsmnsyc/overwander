@@ -1,148 +1,212 @@
-import { FloorTile } from '../../../data/overworld/dungeon-floors';
-import type { Direction } from '../../../data/overworld/dungeon-floors';
-import type { Floor } from '../../../overworld/dungeon/floor';
-import { readLedgeLips } from '../../../overworld/dungeon/puzzles/ledges';
-import type { ProjectedPoint } from '../../overworld/board';
-import type { PaintedCell, TilePainterSpec } from '../painters';
+import { type Direction, FloorTile } from '../../../data/overworld/dungeon-floors';
+import type { CellMark } from '../../../overworld/board/ground';
+import type { LedgeLook } from '../../../overworld/dungeon/puzzles/ledges';
+import type { TilePainterSpec } from '../painters';
+import type { StairPalette } from '../skins/types';
+import { type Rgba, makeMark } from './ice';
+import { type Colours, readColours } from './stairs';
 
 /**
- * The ledge rooms' lips. A lip is a one-way edge on level ground: the
- * walker hops down over it and cannot climb back. It is drawn as the
- * overworld draws a step between terrace levels, a cliff: a pale lit
- * top, a lit edge, the rock face under the edge in shade, and the
- * ground below it shadowed, with a chevron on the top pointing the way
- * down. The ground stays one level, so the cell is flat; a lip facing
- * south has its face hang over the ground beyond.
+ * The ledge rooms' tiles, none painted over the board: each is laid into
+ * the floor as a cell mark (`board-floor.ts` asks `findLedgeMark` for each
+ * cell of a ledge room), so the walker is drawn over them.
+ * - a plank is wooden decking, boards across the walk with dark seams. A
+ *   side that borders the void carries a dark edge, a lit lip and a
+ *   shadow beyond it, so a walkway reads as standing over the drop. A
+ *   reward platform carries a gold coin;
+ * - the void is the dark under the scaffold, with faint braces far below;
+ * - a ramp is a short slope of boards with a low rail down each side, the
+ *   boards lighter toward the end it rises to and a chevron pointing that
+ *   way.
+ * They are drawn in the stair palette of the dungeon's look (tread for
+ * the light wood, riser for the dark, the frame for the rails, the
+ * doorway's dark for the void), so each kind of dungeon has its own.
  */
 
-const TOP = '#d8ceb0';
-const EDGE = '#f3ecd4';
-const FACE = '#6b5f50';
-const FOOT = '#473f35';
-const CHEVRON = '#8a7a5c';
-const SHADOW = 'rgba(20, 16, 10, 0.26)';
-
-/** Where along the way down, from the back of the cell to its edge, each part of the lip lies */
-const TOP_FROM = 0.12;
-const EDGE_FROM = 0.62;
-const FACE_FROM = 0.72;
-const FOOT_FROM = 0.88;
-
-/** How far the shadow reaches past the edge, in cells */
-const SHADOW_REACH = 0.4;
-
-/** How far a south-facing face hangs under the edge, as a share of the cell's height on screen */
-const HANG = 0.42;
-
-const LIPS = new WeakMap<Floor, Map<number, Direction>>();
-
 export default function createLedgePainters(): TilePainterSpec[] {
-  return [{ tile: FloorTile.Ledge, paint: paintLedgeCell }];
+  const none = (): void => undefined;
+
+  return [
+    { tile: FloorTile.Ledge, paint: none },
+    { tile: FloorTile.Void, paint: none },
+    { tile: FloorTile.Plank, paint: none },
+  ];
 }
 
-function findLips(floor: Floor): Map<number, Direction> {
-  let lips = LIPS.get(floor);
+const SIZE = 16;
 
-  if (lips == null) {
-    lips = readLedgeLips(floor);
-    LIPS.set(floor, lips);
-  }
-  return lips;
+const MARKS = new Map<string, CellMark>();
+
+/** The boards' own colours, which each look's tones are warmed toward */
+const WOOD: Rgba = [196, 150, 92, 255];
+const WOOD_DARK: Rgba = [88, 58, 34, 255];
+/** The lit end of a ramp's boards */
+const WOOD_LIT: Rgba = [244, 214, 150, 255];
+
+function mixPixel(one: Rgba, two: Rgba, share: number): Rgba {
+  return [
+    Math.round(one[0] + (two[0] - one[0]) * share),
+    Math.round(one[1] + (two[1] - one[1]) * share),
+    Math.round(one[2] + (two[2] - one[2]) * share),
+    255,
+  ];
 }
 
-function fillPolygon(
-  target: CanvasRenderingContext2D,
-  points: ProjectedPoint[],
-  colour: string,
-): void {
-  target.beginPath();
-  for (const [at, point] of points.entries()) {
-    if (at === 0) {
-      target.moveTo(point.x, point.y);
-    } else {
-      target.lineTo(point.x, point.y);
-    }
+/** The mark a cell of a ledge room is laid with, made once for each look and palette */
+export function findLedgeMark(look: LedgeLook, palette: StairPalette | null): CellMark {
+  const tint = palette == null ? 'cave' : `${palette.tread.join(',')}:${palette.dark.join(',')}`;
+  let id = 'void';
+
+  if (look.kind === 'plank') {
+    id = `plank:${look.open}:${look.reward ? 'gold' : 'plain'}`;
+  } else if (look.kind === 'ramp') {
+    id = `ramp:${look.facing}`;
   }
-  target.closePath();
-  target.fillStyle = colour;
-  target.fill();
+
+  const name = `ledge:${id}:${tint}`;
+  const kept = MARKS.get(name);
+
+  if (kept != null) {
+    return kept;
+  }
+
+  const stone = readColours(palette);
+  // The look's own tones, warmed toward wood, so each kind's walkways are its own boards
+  const colours: Colours = {
+    ...stone,
+    tread: mixPixel(stone.tread, WOOD, 0.55),
+    riser: mixPixel(stone.riser, WOOD_DARK, 0.55),
+  };
+  const made = makeMark(name, (x, y) => {
+    if (look.kind === 'plank') {
+      return readPlankPixel(look.open, look.reward, x, y, colours);
+    }
+    return look.kind === 'ramp'
+      ? readRampPixel(look.facing, x, y, colours)
+      : readVoidPixel(x, y, colours);
+  });
+
+  MARKS.set(name, made);
+  return made;
 }
 
-function paintLedgeCell(target: CanvasRenderingContext2D, at: PaintedCell): void {
-  const facing = findLips(at.floor).get(at.cell);
+/** One pixel of the void: the dark, with braces far down that join across cells */
+export function readVoidPixel(x: number, y: number, colours: Colours): Rgba {
+  const beam = x % 8 === 3 || y % 8 === 3;
+  const cross = (x + y) % 8 === 0;
 
-  if (facing == null) {
-    return;
+  if (beam) {
+    return mixPixel(colours.dark, colours.deep, 0.9);
+  }
+  return cross ? mixPixel(colours.dark, colours.deep, 0.45) : colours.dark;
+}
+
+/** How far a pixel lies inside the edge of a side that borders void, 0 at the edge */
+function readEdgeDepth(open: number, x: number, y: number): number {
+  let depth = SIZE;
+
+  if ((open & 1) !== 0) {
+    depth = Math.min(depth, y);
+  }
+  if ((open & 2) !== 0) {
+    depth = Math.min(depth, SIZE - 1 - x);
+  }
+  if ((open & 4) !== 0) {
+    depth = Math.min(depth, SIZE - 1 - y);
+  }
+  if ((open & 8) !== 0) {
+    depth = Math.min(depth, x);
+  }
+  return depth;
+}
+
+/** One pixel of a plank: boards across the walk, an edge toward the void, a coin on a reward */
+export function readPlankPixel(
+  open: number,
+  reward: boolean,
+  x: number,
+  y: number,
+  colours: Colours,
+): Rgba {
+  const depth = readEdgeDepth(open, x, y);
+
+  if (depth === 0) {
+    return colours.dark;
+  }
+  if (depth === 1) {
+    return mixPixel(colours.riser, colours.dark, 0.5);
+  }
+  if (depth === 2) {
+    return colours.frameLit;
   }
 
-  // The cell's corners clockwise from the far left; a point is read by how far across
-  // (left to right) and how far down (far to near) the cell it lies
-  const [farLeft, farRight, nearRight, nearLeft] = at.corners;
-  const height = Math.abs(nearLeft.y - farLeft.y);
+  // The coin: a gold disc with a lit rim
+  if (reward) {
+    const out = Math.hypot(x - 7.5, y - 7.5);
 
-  function pointAt(across: number, down: number): ProjectedPoint {
-    const topX = farLeft.x + (farRight.x - farLeft.x) * across;
-    const topY = farLeft.y + (farRight.y - farLeft.y) * across;
-    const bottomX = nearLeft.x + (nearRight.x - nearLeft.x) * across;
-    const bottomY = nearLeft.y + (nearRight.y - nearLeft.y) * across;
-
-    return { x: topX + (bottomX - topX) * down, y: topY + (bottomY - topY) * down, scale: 1 };
-  }
-
-  // A point by how far it lies toward the edge the lip drops over (`along`, 0 at the back, 1
-  // at the edge) and how far across that edge (`side`, 0 to 1)
-  function lipPoint(along: number, side: number): ProjectedPoint {
-    if (facing === 2) {
-      return pointAt(side, along);
+    if (out > 3.2 && out < 4.2) {
+      return [150, 104, 20, 255];
     }
-    if (facing === 0) {
-      return pointAt(1 - side, 1 - along);
+    if (out < 4.2) {
+      return out < 1.6 ? [255, 238, 150, 255] : [240, 190, 50, 255];
     }
-    return facing === 1 ? pointAt(along, 1 - side) : pointAt(1 - along, side);
   }
 
-  function band(from: number, to: number): ProjectedPoint[] {
-    return [lipPoint(from, 0), lipPoint(to, 0), lipPoint(to, 1), lipPoint(from, 1)];
-  }
+  // Boards run across the walk, four rows each, with a dark seam between and a grain
+  const seam = y % 4 === 3;
+  const grain = (x * 5 + Math.floor(y / 4) * 7) % 11 === 0;
+  const board = Math.floor(y / 4) % 2 === 0 ? 0.0 : 0.25;
 
-  target.save();
-  // The ground below the edge is shadowed
-  fillPolygon(target, band(1, 1 + SHADOW_REACH), SHADOW);
-  // A south-facing face hangs over the ground beyond, which the camera sees
+  if (seam) {
+    return colours.riser;
+  }
+  if (depth === 3) {
+    return mixPixel(colours.tread, colours.riser, 0.35);
+  }
+  return mixPixel(colours.tread, colours.riser, grain ? 0.45 : board);
+}
+
+/** A pixel turned to a frame where the ramp rises north: how far across it lies and how far along */
+function readRampFrame(facing: Direction, x: number, y: number): [across: number, along: number] {
+  if (facing === 1) {
+    return [y, x];
+  }
   if (facing === 2) {
-    const hang = height * HANG;
-    const foot = band(1, 1).map((point) => ({ ...point, y: point.y + hang }));
-
-    fillPolygon(target, [...band(1, 1).slice(0, 2), foot[1], foot[0]], FACE);
-    fillPolygon(
-      target,
-      [
-        { ...foot[0], y: foot[0].y - hang * 0.35 },
-        { ...foot[1], y: foot[1].y - hang * 0.35 },
-        foot[1],
-        foot[0],
-      ],
-      FOOT,
-    );
+    return [SIZE - 1 - x, y];
   }
-  fillPolygon(target, band(TOP_FROM, EDGE_FROM), TOP);
-  fillPolygon(target, band(EDGE_FROM, FACE_FROM), EDGE);
-  fillPolygon(target, band(FACE_FROM, FOOT_FROM), FACE);
-  fillPolygon(target, band(FOOT_FROM, 1), FOOT);
+  return facing === 3 ? [y, SIZE - 1 - x] : [x, SIZE - 1 - y];
+}
 
-  // A chevron on the top, pointing the way down
-  const back = lipPoint(0.3, 0.28);
-  const tip = lipPoint(0.52, 0.5);
-  const other = lipPoint(0.3, 0.72);
+/** One pixel of a ramp: rails down both sides, boards lighter toward the way it rises, a chevron */
+export function readRampPixel(facing: Direction, x: number, y: number, colours: Colours): Rgba {
+  const [across, along] = readRampFrame(facing, x, y);
+  const side = Math.min(across, SIZE - 1 - across);
 
-  target.strokeStyle = CHEVRON;
-  target.lineWidth = Math.max(2, height * 0.09);
-  target.lineCap = 'round';
-  target.lineJoin = 'round';
-  target.beginPath();
-  target.moveTo(back.x, back.y);
-  target.lineTo(tip.x, tip.y);
-  target.lineTo(other.x, other.y);
-  target.stroke();
-  target.restore();
+  // The low rails: a dark post line, a lit top
+  if (side === 0) {
+    return colours.dark;
+  }
+  if (side === 1) {
+    return colours.frameLit;
+  }
+  if (side === 2) {
+    return colours.frameShade;
+  }
+
+  // The chevron, its point toward the way the ramp rises
+  const reach = Math.abs(across - 7.5);
+  const band = along - (11 - reach * 0.9);
+
+  if (reach <= 4.6 && band >= -0.6 && band < 2.2) {
+    return colours.dark;
+  }
+
+  // Boards across the slope, darker low and lighter high, a seam between each two
+  const seam = along % 3 === 2;
+  const rise = along / (SIZE - 1);
+
+  if (seam) {
+    return mixPixel(colours.riser, colours.dark, 0.35);
+  }
+  return mixPixel(colours.tread, WOOD_LIT, 0.2 + rise * 0.8);
 }

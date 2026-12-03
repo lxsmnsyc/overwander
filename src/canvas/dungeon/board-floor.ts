@@ -26,6 +26,8 @@ import { findBarrierMark, findButtonMark } from './painters/barriers';
 import { findArrowMark, findSpinnerMark, findStopMark } from './painters/conveyors';
 import { type FlightPart, findFlightMark, findMatMark } from './painters/flight';
 import { findStairMark } from './painters/stairs';
+import { findLedgeMark } from './painters/ledges';
+import { readLedgeLooks } from '../../overworld/dungeon/puzzles/ledges';
 import { findCurrentMark, findSandbarMark } from './painters/currents';
 import { findCrackedMark } from './painters/cracked';
 import { type DoorLook, findDoorMark, findKeyMark } from './painters/doors';
@@ -66,8 +68,8 @@ import readRunner from './runner';
  * longer stands in anybody's way.
  *
  * What a puzzle room stands up goes through the terrain too, never as a
- * picture laid over it. A ledge room's lips are flat marks drawn by the
- * ledge painter over level ground. A boulder is the board's own scenery, standing
+ * picture laid over it. A ledge room's planks, void and ramps are marks laid
+ * into the floor by the ledge painter. A boulder is the board's own scenery, standing
  * where the walker's state puts it, so it sorts behind walls and people
  * and takes the board's light. A boulder room's holes, switches and
  * barriers are marks laid into the floor itself, under everything that
@@ -438,6 +440,7 @@ export function readFloorBoard(
   // A board cell's floor cell; off the grid it is rock, which nothing below asks about
   const cellAt = (x: number, y: number): number => (originY + y) * floor.width + originX + x;
   const marks = readBoulderMarks(walk);
+  const ledgeLooks = readLedgeLooks(floor);
   const cracks = readBrokenTiles(walk);
 
   // A tile still cracking stands whole until it gives way
@@ -548,6 +551,11 @@ export function readFloorBoard(
         const shut = seal?.kind === 'seal' && seal.pair != null && !walk.beaten.has(seal.pair);
 
         return findFlightMark(step, skinAt(y)?.spec.stair, shut);
+      }
+      const ledge = ledgeLooks.get(cell);
+
+      if (ledge != null) {
+        return findLedgeMark(ledge, skinAt(y)?.spec.stair ?? null);
       }
       const mark = marks.looks.get(cell);
 

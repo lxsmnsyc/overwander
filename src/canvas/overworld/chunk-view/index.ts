@@ -54,7 +54,7 @@ import paintSky, { CAVERN, type Lamp, batchSky, batchWash, paintCavern } from '.
 import createTwist from '../../../canvas/overworld/twist';
 import { localNow } from '../../../auth/clock';
 import loadSpeciesSprite from '../../../canvas/sprites/species-sprites';
-import drawTileQuad, { grownQuad } from '../../../canvas/overworld/tile-quad';
+import drawTileQuad, { findCornerDiagonal, grownQuad } from '../../../canvas/overworld/tile-quad';
 import loadTerrainTiles, {
   type TerrainTiles,
   asTerrainId,
@@ -2616,9 +2616,10 @@ export default function createChunkView(
       sheet: HTMLCanvasElement,
       corners: ProjectedPoint[],
       square?: BoardCell,
+      through = false,
     ): void => {
       if (batch == null) {
-        drawTileQuad(context, sheet, { x: 0, y: 0 }, 16, corners);
+        drawTileQuad(context, sheet, { x: 0, y: 0 }, 16, corners, 0, through);
         return;
       }
       const lit = square == null || !isLit(lighting) ? undefined : tileLight(square);
@@ -2645,7 +2646,15 @@ export default function createChunkView(
       if (cell == null) {
         return false;
       }
-      layTile(cell, corners, square);
+      // A wall's corner cell is split through the corner that stands apart, as the scene splits it
+      let through = false;
+
+      if (laidBack && look.role(square.x, square.y) === 'wall') {
+        const [farLeft, farRight, nearRight, nearLeft] = cornerLifts(square);
+
+        through = !findCornerDiagonal(farLeft, farRight, nearRight, nearLeft);
+      }
+      layTile(cell, corners, square, through);
       return true;
     };
 

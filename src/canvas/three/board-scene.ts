@@ -20,6 +20,7 @@ import { SKY_BANDS } from '../overworld/daylight';
 import parseColour, { type Colour } from '../gl/colour';
 import { VIEW_RADIUS } from '../../overworld/board';
 import { SQUARES } from '../../overworld/grid';
+import { findCornerDiagonal } from '../overworld/tile-quad';
 import { FLAT_PITCH, PITCH } from '../overworld/tilt';
 import { TERRAIN_TILE, type TerrainTiles } from '../overworld/terrain-tiles';
 import type { BoardSolid } from '../../overworld/board/ground';
@@ -446,11 +447,17 @@ export default function createBoardScene(
         positions[spot + 11] = near;
 
         // Split along whichever diagonal joins the two corners nearest in height,
-        // so a slope across the cell is one plane rather than a zigzag
+        // so a slope across the cell is one plane rather than a zigzag. A wall's
+        // corner cell, where one corner stands apart from the other three, is split
+        // through that corner instead: two slopes, one for each wall that meets there
         const start = cell * 4;
         const join = cell * 6;
+        const wall = laidBack && look.role(origin[0] + x, origin[1] + z) === 'wall';
+        const across = wall
+          ? findCornerDiagonal(farLeft, farRight, nearRight, nearLeft)
+          : Math.abs(farRight - nearLeft) < Math.abs(farLeft - nearRight);
 
-        if (Math.abs(farRight - nearLeft) < Math.abs(farLeft - nearRight)) {
+        if (across) {
           joins[join] = start;
           joins[join + 1] = start + 3;
           joins[join + 2] = start + 1;

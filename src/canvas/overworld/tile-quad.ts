@@ -61,6 +61,29 @@ export function grownQuad(corners: ProjectedPoint[]): { x: number; y: number }[]
   return [spot(low, low), spot(high, low), spot(high, high), spot(low, high)];
 }
 
+/**
+ * Whether a cell is split along its far right to near left diagonal. A wall's corner
+ * cell has one corner apart from the other three, and is split through that corner,
+ * so each half is the slope of one of the two walls that meet there. Any other cell
+ * is split along the diagonal joining the two corners nearest in height
+ */
+export function findCornerDiagonal(
+  farLeft: number,
+  farRight: number,
+  nearRight: number,
+  nearLeft: number,
+): boolean {
+  // A far left or near right corner apart from the other three: split through those two
+  if (farRight === nearLeft && (farRight === nearRight) !== (farRight === farLeft)) {
+    return false;
+  }
+  // A far right or near left corner apart from the other three: split through those two
+  if (farLeft === nearRight && (farLeft === nearLeft) !== (farLeft === farRight)) {
+    return true;
+  }
+  return Math.abs(farRight - nearLeft) < Math.abs(farLeft - nearRight);
+}
+
 /** How far a corner may stand off the parallelogram of the other three, in pixels, before the cell is cut in two */
 const WARP = 2;
 
@@ -137,13 +160,42 @@ export default function drawTileQuad(
   tile: number,
   corners: ProjectedPoint[],
   turns = 0,
+  through = false,
 ): void {
   const [far, right, last, left] = tileCorners(corners, turns);
   const offX = last.x - (right.x + left.x - far.x);
   const offY = last.y - (right.y + left.y - far.y);
 
   // A corner sunk or lifted by itself (a wall's corner cell) leaves the fourth corner
-  // off the parallelogram, so the cell is drawn as the two triangles it is made of
+  // off the parallelogram, so the cell is drawn as the two triangles it is made of.
+  // `through` splits it along the far to last diagonal, as a wall's corner cell is
+  if (Math.hypot(offX, offY) > WARP && through) {
+    drawHalf(
+      context,
+      sheet,
+      spot,
+      tile,
+      [far, right, last],
+      [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1 },
+      ],
+    );
+    drawHalf(
+      context,
+      sheet,
+      spot,
+      tile,
+      [far, last, left],
+      [
+        { x: 0, y: 0 },
+        { x: 1, y: 1 },
+        { x: 0, y: 1 },
+      ],
+    );
+    return;
+  }
   if (Math.hypot(offX, offY) > WARP) {
     drawHalf(
       context,

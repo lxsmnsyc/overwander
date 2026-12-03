@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import drawTileQuad, { grownQuad, tileCorners } from '../../../src/canvas/overworld/tile-quad';
+import drawTileQuad, {
+  findCornerDiagonal,
+  grownQuad,
+  tileCorners,
+} from '../../../src/canvas/overworld/tile-quad';
 import type { ProjectedPoint } from '../../../src/canvas/overworld/board';
 
 /**
@@ -129,5 +133,24 @@ describe('drawing a tile on a quad the canvas cannot take whole', () => {
     expect(near(mapped(second, 1, 0), 10, 0)).toBe(true);
     expect(near(mapped(second, 1, 1), 10, 22)).toBe(true);
     expect(near(mapped(second, 0, 1), 0, 10)).toBe(true);
+  });
+});
+
+describe('the diagonal a wall corner cell is split along', () => {
+  it('runs through the corner that stands apart, so both halves slope', () => {
+    // Corners: far left, far right, near right, near left. False splits far left to near right
+    // An outside corner: only the far left stands high
+    expect(findCornerDiagonal(2, 0, 0, 0)).toBe(false);
+    // An inside corner: only the near right lies low
+    expect(findCornerDiagonal(2, 2, 0, 2)).toBe(false);
+    // The same corners the other way round
+    expect(findCornerDiagonal(0, 2, 0, 0)).toBe(true);
+    expect(findCornerDiagonal(2, 2, 2, 0)).toBe(true);
+  });
+
+  it('keeps the diagonal of the nearest heights everywhere else', () => {
+    // A straight slope falling south: either diagonal is one plane, the old rule picks it
+    expect(findCornerDiagonal(2, 2, 0, 0)).toBe(false);
+    expect(findCornerDiagonal(0, 0, 0, 0)).toBe(false);
   });
 });

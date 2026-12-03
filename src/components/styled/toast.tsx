@@ -406,9 +406,11 @@ export default function ToastProvider(props: ParentProps): JSX.Element {
             Reversed, so the newest is the one against the top edge and
             the older ones are pushed down under it. The player is
             looking at the middle of the board, which is what puts them
-            there rather than in a corner */}
+            there rather than in a corner. A screen with a bar of its own
+            along the top (a dungeon's) sets `--toast-top` on the root to
+            keep them under it */}
             <ul
-              class="pointer-events-none fixed top-3 left-1/2 z-[100] m-0 flex -translate-x-1/2
+              class="pointer-events-none fixed top-[var(--toast-top,0.75rem)] left-1/2 z-[100] m-0 flex -translate-x-1/2
             list-none flex-col-reverse items-center gap-2 p-0"
             >
               <For each={toasts()}>

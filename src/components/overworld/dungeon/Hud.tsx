@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onCleanup } from 'solid-js';
+import { For, Show, createSignal, onCleanup, onSettled } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { DungeonWalk } from '../../../game/dungeon/store';
 import { createLoad } from '../../app/create-load';
@@ -25,6 +25,9 @@ const PARTY_PACE = 15_000;
 const PANEL =
   'rounded-[10px] bg-[rgba(22,27,38,0.86)] text-[#e8ecf3] shadow-float backdrop-blur-sm';
 
+/** Where toasts start while a floor is up: the row's inset and its height with the waiting line shown, and a gap */
+const TOAST_TOP = '6.75rem';
+
 /** The bar's colour: green while healthy, gold past half, red near down */
 function pickBarFill(share: number): string {
   if (share > 0.5) {
@@ -44,6 +47,15 @@ export default function DungeonHud(props: {
 }): JSX.Element {
   const said = (): ReturnType<typeof describeHud> => describeHud(props.walk);
   const [pace, setPace] = createSignal(0);
+  // A toast drops in at the top centre, which on a phone is the whole width
+  // of this row, so while the floor is up the toasts start under it
+  onSettled(() => {
+    document.documentElement.style.setProperty('--toast-top', TOAST_TOP);
+    return () => {
+      document.documentElement.style.removeProperty('--toast-top');
+    };
+  });
+
   const timer = setInterval(() => {
     setPace((count) => count + 1);
   }, PARTY_PACE);

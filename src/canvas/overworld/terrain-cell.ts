@@ -62,7 +62,49 @@ interface Lay {
   rock?: boolean;
   /** Whether it is the corner cell where two walls meet, which has no mark of the face's in its middle */
   joint?: boolean;
+  /**
+   * The half of the cell it covers, named by the corner it holds off the diagonal: the
+   * triangle of every corner but the opposite one. A joint is mitred, a half for each wall
+   */
+  half?: Corner;
 }
+
+/** A corner of a cell. */
+type Corner = 'nw' | 'ne' | 'sw' | 'se';
+
+/**
+ * By the low corner of a joint, its two halves: the corner each holds off the diagonal,
+ * and the side its wall falls toward. The half by the side wall falls the way the
+ * wall that runs across does, and the half by the cross wall the way the side wall does
+ */
+const MITRE: Record<Corner, readonly (readonly [Corner, 'n' | 's' | 'e' | 'w'])[]> = {
+  se: [
+    ['ne', 's'],
+    ['sw', 'e'],
+  ],
+  sw: [
+    ['nw', 's'],
+    ['se', 'w'],
+  ],
+  ne: [
+    ['se', 'n'],
+    ['nw', 'e'],
+  ],
+  nw: [
+    ['sw', 'n'],
+    ['ne', 'w'],
+  ],
+};
+
+/** Each corner as [across, down] in the cell, in pixels once scaled by the cell's size. */
+const CORNER_SPOT: Record<Corner, [number, number]> = {
+  nw: [0, 0],
+  ne: [1, 0],
+  sw: [0, 1],
+  se: [1, 1],
+};
+
+const OPPOSITE: Record<Corner, Corner> = { nw: 'se', ne: 'sw', sw: 'ne', se: 'nw' };
 
 /** The steps, in the order the ground is laid. */
 export const STEPS = ['water', 'deep', 'ground', 'shore', 'paving', 'cliffs', 'blends'] as const;
@@ -100,7 +142,7 @@ function keyOf(lays: Lay[]): string {
           `${near.nw ? 1 : 0}${near.ne ? 1 : 0}${near.sw ? 1 : 0}${near.se ? 1 : 0}`;
 
     parts.push(
-      `${one.terrain.name}:${mask}:${one.whole ? 'w' : 'q'}${one.rock === true ? 'r' : ''}${one.joint === true ? 'j' : ''}:${one.over == null ? '' : one.over.join(',')}:${one.spin ?? 0}`,
+      `${one.terrain.name}:${mask}:${one.whole ? 'w' : 'q'}${one.rock === true ? 'r' : ''}${one.joint === true ? 'j' : ''}${one.half ?? ''}:${one.over == null ? '' : one.over.join(',')}:${one.spin ?? 0}`,
     );
   }
   return parts.join('|');
@@ -137,6 +179,43 @@ function downhill(near: Around): number {
     }
   }
   return 0;
+}
+
+/**
+ * The two halves of the cell where two walls meet, from the one corner of it that is low.
+ * The half on the side of the wall that runs across falls the way that wall does, and
+ * so does the half on the side of the wall that runs down
+ */
+function findMitre(near: Around): { corner: Corner; spin: number; near: Around }[] {
+  // The low corner, and the side of the cell each of its two walls falls toward
+  let low: Corner = 'se';
+
+  for (const corner of ['nw', 'ne', 'sw', 'se'] as const) {
+    if (!near[corner]) {
+      low = corner;
+    }
+  }
+  const halves: { corner: Corner; spin: number; near: Around }[] = [];
+
+  // Each half holds the corner beside the low one on its wall's side, and falls the way its wall does
+  for (const [corner, fall] of MITRE[low]) {
+    const slope: Around = {
+      n: true,
+      s: true,
+      e: true,
+      w: true,
+      nw: true,
+      ne: true,
+      sw: true,
+      se: true,
+    };
+
+    slope[fall] = false;
+    const spin = downhill(slope);
+
+    halves.push({ corner, spin, near: { ...turned(slope, spin), n: true, s: false } });
+  }
+  return halves;
 }
 
 /**
@@ -312,27 +391,37 @@ export function layersAt(
         lays.length = 0;
       }
       // A wall cell with rock on all four sides has only a diagonal low: it is the corner where
-      // two walls meet, and one tile cannot face both. It takes the front face, unturned, since
-      // a turned one would lay a pillar or a course across the crease of its sunken corner
+      // two walls meet. It is mitred along the diagonal through its low corner, and each half
+      // carries on the face of the wall beside it, turned to fall the way that wall does
       const joint = rock && near.n && near.s && near.e && near.w;
-      const faceSpin = joint ? 0 : spin;
-      let faceNear: Around = turnedNear;
 
-      if (rock) {
-        faceNear = { ...(joint ? near : turnedNear), n: true, s: false };
+      if (joint) {
+        // The first half is laid whole and the second cut over it, so no seam shows on the diagonal
+        for (const [index, half] of findMitre(near).entries()) {
+          lays.push({
+            terrain: face,
+            near: half.near,
+            over: null,
+            whole: true,
+            step: stepOf('cliffs'),
+            spin: half.spin,
+            rock,
+            joint,
+            half: index === 0 ? undefined : half.corner,
+          });
+        }
+      } else {
+        lays.push({
+          terrain: face,
+          // A wall's face is always the tile's bottom row, whatever the diagonals say
+          near: rock ? { ...turnedNear, n: true, s: false } : turnedNear,
+          over: rock ? null : (ground?.tone ?? null),
+          whole: true,
+          step: stepOf('cliffs'),
+          spin,
+          rock,
+        });
       }
-
-      lays.push({
-        terrain: face,
-        // A wall's face is always the tile's bottom row, whatever the diagonals say
-        near: faceNear,
-        over: rock ? null : (ground?.tone ?? null),
-        whole: true,
-        step: stepOf('cliffs'),
-        spin: faceSpin,
-        rock,
-        joint,
-      });
     }
   }
   // Bare rock keeps its ground only under a cliff, which the art's gaps show through
@@ -449,17 +538,34 @@ export default function terrainCell(
       art = one.terrain.tile(one.near, one.over, one.whole);
     }
 
+    // A half of a mitred joint is cut to its triangle: every corner of the cell but the opposite one
+    if (one.half != null) {
+      const skipped = OPPOSITE[one.half];
+
+      context.save();
+      context.beginPath();
+      for (const [corner, [cx, cy]] of Object.entries(CORNER_SPOT)) {
+        if (corner !== skipped) {
+          context.lineTo(cx * SIZE, cy * SIZE);
+        }
+      }
+      context.closePath();
+      context.clip();
+    }
     // Laid back by the quarter it was picked in, so a shore's rim lands on
     // the side the water actually is and a cliff's face on the low side
-    if ((one.spin ?? 0) !== 0) {
+    if ((one.spin ?? 0) === 0) {
+      context.drawImage(art, 0, 0);
+    } else {
       context.save();
       context.translate(SIZE / 2, SIZE / 2);
       context.rotate((-(one.spin ?? 0) * Math.PI) / 2);
       context.drawImage(art, -SIZE / 2, -SIZE / 2);
       context.restore();
-      continue;
     }
-    context.drawImage(art, 0, 0);
+    if (one.half != null) {
+      context.restore();
+    }
   }
   if (mark != null) {
     context.drawImage(mark.art, 0, 0);

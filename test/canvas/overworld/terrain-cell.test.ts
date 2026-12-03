@@ -156,14 +156,16 @@ describe('the side of a wall on the laid-back board', () => {
     ]) {
       const lays = layersAt(pack, notched, x, y, true);
 
-      // One tile, the face: no ground under it, and none painted into the tile's corners
-      expect(lays, `${x},${y}`).toHaveLength(1);
-      expect(lays[0].rock, `${x},${y}`).toBe(true);
-      expect(lays[0].over, `${x},${y}`).toBeNull();
+      // Only the face, one tile or a mitred pair: no ground under it, and none painted into the tile's corners
+      expect(lays.length, `${x},${y}`).toBe(x === 2 && y === 2 ? 2 : 1);
+      for (const lay of lays) {
+        expect(lay.rock, `${x},${y}`).toBe(true);
+        expect(lay.over, `${x},${y}`).toBeNull();
+      }
     }
   });
 
-  it('lays the front face, unturned, where two walls meet', () => {
+  it('mitres the cell where two walls meet, each half turned like its wall', () => {
     // The cell beside the notch has rock on all four sides and only a diagonal low
     const notched: CellLook = {
       ...wall(),
@@ -173,10 +175,16 @@ describe('the side of a wall on the laid-back board', () => {
     };
     const joint = layersAt(pack, notched, 2, 2, true);
 
-    expect(joint).toHaveLength(1);
+    // The low corner is the south-east: the half by the east side carries on the wall falling
+    // south, and the half by the south side, cut over it, the wall falling east
+    expect(joint).toHaveLength(2);
     expect(joint[0].joint).toBe(true);
     expect(joint[0].spin).toBe(0);
-    expect(joint[0].near?.s).toBe(false);
+    expect(joint[0].half).toBeUndefined();
+    expect(joint[1].joint).toBe(true);
+    expect(joint[1].spin).toBe(1);
+    expect(joint[1].half).toBe('sw');
+    expect(joint[1].near?.s).toBe(false);
     // A cell on the notch's side is turned to fall the way that side does
     expect(layersAt(pack, notched, 2, 3, true)[0].spin).toBe(1);
   });

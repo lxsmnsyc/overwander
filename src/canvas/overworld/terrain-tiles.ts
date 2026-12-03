@@ -305,6 +305,11 @@ function maskOf(near: Around): number {
  */
 const WALL_LIP = 6;
 
+/** The columns of a joint tile drawn over from beside them: 4 wide, from column 2 onto column 6 */
+const JOINT_FROM = 2;
+const JOINT_AT = 6;
+const JOINT_WIDTH = 4;
+
 /** One terrain of one biome, as the board draws it. */
 export class Terrain {
   readonly name: string;
@@ -415,6 +420,33 @@ export class Terrain {
     // The rounded corners of the tile are transparent: the rock's own fill is behind them
     context.drawImage(this.fill(), 0, 0);
     context.drawImage(whole, 0, WALL_LIP, 16, 16 - WALL_LIP, 0, 0, 16, 16);
+    this.tiles.set(key, made);
+    return made;
+  }
+
+  /**
+   * Where two walls meet: the wall's face with its middle columns drawn over
+   * from the columns beside them. The face's own marks (an arrow slit, a
+   * pillar, a trim) stand in the middle of a tile, and in a corner cell, cut
+   * across by the crease of its sunken corner, they read as a notch
+   */
+  joint(near: Around, over: Tone | null): HTMLCanvasElement {
+    const key = `joint|${maskOf(near)}|${over == null ? '' : over.join(',')}`;
+    const known = this.tiles.get(key);
+
+    if (known != null) {
+      return known;
+    }
+    const whole = this.wall(near, over);
+    const made = canvasOf(16, 16);
+    const context = made.getContext('2d');
+
+    if (context == null || this.piece.art == null) {
+      return whole;
+    }
+    context.imageSmoothingEnabled = false;
+    context.drawImage(whole, 0, 0);
+    context.drawImage(whole, JOINT_FROM, 0, JOINT_WIDTH, 16, JOINT_AT, 0, JOINT_WIDTH, 16);
     this.tiles.set(key, made);
     return made;
   }

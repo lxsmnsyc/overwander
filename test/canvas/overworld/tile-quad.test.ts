@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { grownQuad, tileCorners } from '../../../src/canvas/overworld/tile-quad';
+import drawTileQuad, { grownQuad, tileCorners } from '../../../src/canvas/overworld/tile-quad';
 import type { ProjectedPoint } from '../../../src/canvas/overworld/board';
 
 /**
@@ -49,5 +49,85 @@ describe('the corners a tile hangs from', () => {
     const grown = grownQuad(CELL);
 
     expect(Math.abs(grown[0].x - CELL[0].x)).toBeLessThan(0.5);
+  });
+});
+
+/** Any image: the recorder never reads it */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+const SHEET = {} as CanvasImageSource;
+
+/** A context that records what a tile was drawn with */
+function recorder(): { context: CanvasRenderingContext2D; draws: number[][]; clips: number } {
+  const state = { draws: [] as number[][], clips: 0, matrix: [1, 0, 0, 1, 0, 0] };
+  const fake = {
+    save: () => {},
+    restore: () => {},
+    beginPath: () => {},
+    moveTo: () => {},
+    lineTo: () => {},
+    closePath: () => {},
+    clip: () => {
+      state.clips += 1;
+    },
+    transform: (...matrix: number[]) => {
+      state.matrix = matrix;
+    },
+    drawImage: () => {
+      state.draws.push([...state.matrix]);
+    },
+  };
+
+  return {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    context: fake as unknown as CanvasRenderingContext2D,
+    draws: state.draws,
+    get clips() {
+      return state.clips;
+    },
+  };
+}
+
+/** Where a transform puts a point of the tile */
+function mapped(matrix: number[], u: number, v: number): [number, number] {
+  return [matrix[0] * u + matrix[2] * v + matrix[4], matrix[1] * u + matrix[3] * v + matrix[5]];
+}
+
+describe('drawing a tile on a quad the canvas cannot take whole', () => {
+  it('draws a cell on the usual tilt in one piece', () => {
+    const { context, draws } = recorder();
+
+    drawTileQuad(context, SHEET, { x: 0, y: 0 }, 16, [
+      { x: 0, y: 0, scale: 1 },
+      { x: 10, y: 0, scale: 1 },
+      { x: 10.4, y: 10, scale: 1 },
+      { x: 0, y: 10, scale: 1 },
+    ]);
+    expect(draws).toHaveLength(1);
+  });
+
+  it('draws a cell with one corner sunk as two triangles that reach all four corners', () => {
+    // The far corner drops 12 pixels, as the lowest ground meeting it does at a wall's corner
+    const corners: ProjectedPoint[] = [
+      { x: 0, y: 0, scale: 1 },
+      { x: 10, y: 0, scale: 1 },
+      { x: 10, y: 22, scale: 1 },
+      { x: 0, y: 10, scale: 1 },
+    ];
+    const recorded = recorder();
+
+    drawTileQuad(recorded.context, SHEET, { x: 0, y: 0 }, 16, corners);
+    expect(recorded.draws).toHaveLength(2);
+    expect(recorded.clips).toBe(2);
+
+    const [first, second] = recorded.draws;
+    const near = (a: [number, number], x: number, y: number): boolean =>
+      Math.abs(a[0] - x) < 1e-6 && Math.abs(a[1] - y) < 1e-6;
+
+    expect(near(mapped(first, 0, 0), 0, 0)).toBe(true);
+    expect(near(mapped(first, 1, 0), 10, 0)).toBe(true);
+    expect(near(mapped(first, 0, 1), 0, 10)).toBe(true);
+    expect(near(mapped(second, 1, 0), 10, 0)).toBe(true);
+    expect(near(mapped(second, 1, 1), 10, 22)).toBe(true);
+    expect(near(mapped(second, 0, 1), 0, 10)).toBe(true);
   });
 });

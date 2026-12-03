@@ -61,6 +61,75 @@ export function grownQuad(corners: ProjectedPoint[]): { x: number; y: number }[]
   return [spot(low, low), spot(high, low), spot(high, high), spot(low, high)];
 }
 
+/** How far a corner may stand off the parallelogram of the other three, in pixels, before the cell is cut in two */
+const WARP = 2;
+
+/** How much a triangle's clip is grown about its middle, so the two halves overlap and leave no hairline */
+const CLIP_GROWTH = 1.03;
+
+type Point = { x: number; y: number };
+
+/**
+ * One half of a cell: the tile's `uv` corners mapped on three screen points
+ * by their own affine transform, and clipped to that triangle
+ */
+function drawHalf(
+  context: CanvasRenderingContext2D,
+  sheet: CanvasImageSource,
+  spot: Point,
+  tile: number,
+  points: [Point, Point, Point],
+  uv: [Point, Point, Point],
+): void {
+  const [p0, p1, p2] = points;
+  const [t0, t1, t2] = uv;
+  const du1x = t1.x - t0.x;
+  const du1y = t1.y - t0.y;
+  const du2x = t2.x - t0.x;
+  const du2y = t2.y - t0.y;
+  const ds1x = p1.x - p0.x;
+  const ds1y = p1.y - p0.y;
+  const ds2x = p2.x - p0.x;
+  const ds2y = p2.y - p0.y;
+  const det = du1x * du2y - du1y * du2x;
+  const a = (ds1x * du2y - ds2x * du1y) / det;
+  const c = (ds2x * du1x - ds1x * du2x) / det;
+  const b = (ds1y * du2y - ds2y * du1y) / det;
+  const d = (ds2y * du1x - ds1y * du2x) / det;
+  const e = p0.x - a * t0.x - c * t0.y;
+  const f = p0.y - b * t0.x - d * t0.y;
+  const middleX = (p0.x + p1.x + p2.x) / 3;
+  const middleY = (p0.y + p1.y + p2.y) / 3;
+
+  context.save();
+  context.beginPath();
+  for (const [index, point] of points.entries()) {
+    const x = middleX + (point.x - middleX) * CLIP_GROWTH;
+    const y = middleY + (point.y - middleY) * CLIP_GROWTH;
+
+    if (index === 0) {
+      context.moveTo(x, y);
+    } else {
+      context.lineTo(x, y);
+    }
+  }
+  context.closePath();
+  context.clip();
+  context.transform(a, b, c, d, e, f);
+  context.drawImage(
+    sheet,
+    spot.x,
+    spot.y,
+    tile,
+    tile,
+    -OVERLAP,
+    -OVERLAP,
+    1 + OVERLAP * 2,
+    1 + OVERLAP * 2,
+  );
+  context.restore();
+}
+
 export default function drawTileQuad(
   context: CanvasRenderingContext2D,
   sheet: CanvasImageSource,
@@ -69,8 +138,39 @@ export default function drawTileQuad(
   corners: ProjectedPoint[],
   turns = 0,
 ): void {
-  const [far, right, , left] = tileCorners(corners, turns);
+  const [far, right, last, left] = tileCorners(corners, turns);
+  const offX = last.x - (right.x + left.x - far.x);
+  const offY = last.y - (right.y + left.y - far.y);
 
+  // A corner sunk or lifted by itself (a wall's corner cell) leaves the fourth corner
+  // off the parallelogram, so the cell is drawn as the two triangles it is made of
+  if (Math.hypot(offX, offY) > WARP) {
+    drawHalf(
+      context,
+      sheet,
+      spot,
+      tile,
+      [far, right, left],
+      [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 0, y: 1 },
+      ],
+    );
+    drawHalf(
+      context,
+      sheet,
+      spot,
+      tile,
+      [right, last, left],
+      [
+        { x: 1, y: 0 },
+        { x: 1, y: 1 },
+        { x: 0, y: 1 },
+      ],
+    );
+    return;
+  }
   context.save();
   context.transform(right.x - far.x, right.y - far.y, left.x - far.x, left.y - far.y, far.x, far.y);
   context.drawImage(

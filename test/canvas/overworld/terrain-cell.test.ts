@@ -163,6 +163,24 @@ describe('the side of a wall on the laid-back board', () => {
     }
   });
 
+  it('lays the front face, unturned, where two walls meet', () => {
+    // The cell beside the notch has rock on all four sides and only a diagonal low
+    const notched: CellLook = {
+      ...wall(),
+      role: (x, y) => (rock(x, y) && !(x >= 3 && y >= 3) ? 'wall' : 'ground'),
+      bare: (x, y) => rock(x, y) && !(x >= 3 && y >= 3),
+      level: (x, y) => (rock(x, y) && !(x >= 3 && y >= 3) ? 1 : 0),
+    };
+    const joint = layersAt(pack, notched, 2, 2, true);
+
+    expect(joint).toHaveLength(1);
+    expect(joint[0].joint).toBe(true);
+    expect(joint[0].spin).toBe(0);
+    expect(joint[0].near?.s).toBe(false);
+    // A cell on the notch's side is turned to fall the way that side does
+    expect(layersAt(pack, notched, 2, 3, true)[0].spin).toBe(1);
+  });
+
   it('turns each side of a wall to fall the way the wall does', () => {
     // The quarters a face is turned back by, picked so the low side reads as south
     const spin = (x: number, y: number): number | undefined =>

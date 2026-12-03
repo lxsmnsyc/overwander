@@ -58,6 +58,8 @@ interface Lay {
   spin?: number;
   /** Whether it is the side face of a wall, cut to the rock rows of the tile */
   rock?: boolean;
+  /** Whether it is the corner cell where two walls meet, which has no mark of the face's in its middle */
+  joint?: boolean;
 }
 
 /** The steps, in the order the ground is laid. */
@@ -96,7 +98,7 @@ function keyOf(lays: Lay[]): string {
           `${near.nw ? 1 : 0}${near.ne ? 1 : 0}${near.sw ? 1 : 0}${near.se ? 1 : 0}`;
 
     parts.push(
-      `${one.terrain.name}:${mask}:${one.whole ? 'w' : 'q'}${one.rock === true ? 'r' : ''}:${one.over == null ? '' : one.over.join(',')}:${one.spin ?? 0}`,
+      `${one.terrain.name}:${mask}:${one.whole ? 'w' : 'q'}${one.rock === true ? 'r' : ''}${one.joint === true ? 'j' : ''}:${one.over == null ? '' : one.over.join(',')}:${one.spin ?? 0}`,
     );
   }
   return parts.join('|');
@@ -307,15 +309,27 @@ export function layersAt(
       if (rock) {
         lays.length = 0;
       }
+      // A wall cell with rock on all four sides has only a diagonal low: it is the corner where
+      // two walls meet, and one tile cannot face both. It takes the front face, unturned, since
+      // a turned one would lay a pillar or a course across the crease of its sunken corner
+      const joint = rock && near.n && near.s && near.e && near.w;
+      const faceSpin = joint ? 0 : spin;
+      let faceNear: Around = turnedNear;
+
+      if (rock) {
+        faceNear = { ...(joint ? near : turnedNear), n: true, s: false };
+      }
+
       lays.push({
         terrain: face,
         // A wall's face is always the tile's bottom row, whatever the diagonals say
-        near: rock ? { ...turnedNear, n: true, s: false } : turnedNear,
+        near: faceNear,
         over: rock ? null : (ground?.tone ?? null),
         whole: true,
         step: stepOf('cliffs'),
-        spin,
+        spin: faceSpin,
         rock,
+        joint,
       });
     }
   }
@@ -425,6 +439,8 @@ export default function terrainCell(
     let art: HTMLCanvasElement;
     if (one.near == null) {
       art = one.terrain.fill();
+    } else if (one.joint === true) {
+      art = one.terrain.joint(one.near, one.over);
     } else if (one.rock === true) {
       art = one.terrain.wall(one.near, one.over);
     } else {

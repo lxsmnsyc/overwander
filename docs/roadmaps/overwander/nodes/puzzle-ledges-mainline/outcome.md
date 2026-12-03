@@ -30,3 +30,7 @@
 - About half of real rooms (doors off the middle, adjacent sides, corner columns) keep a best-effort layout without the tempting drop. A constructive generator would fix that.
 - Generation is slower (about 0.3 s a floor); the theme 9 cases of `walls`, `stairs` and `puzzle-state` take 100 to 180 s against a 180 s timeout and failed once when run in parallel with the whole dungeon suite. Raising their timeout, or a faster search, is needed.
 - Existing runs on Victory Road floor 1 see different rooms.
+
+## Dropped
+
+The maintainer did not approve the samples and dropped the ledge puzzle on 2026-12-03. `puzzle-ledges-drop` removes it. Only the `loadPainters` fix from this node stays.

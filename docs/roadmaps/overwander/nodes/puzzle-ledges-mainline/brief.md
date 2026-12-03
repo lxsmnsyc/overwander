@@ -1,7 +1,7 @@
 ---
 id: puzzle-ledges-mainline
 title: Ledge rooms as one-way hops
-status: active
+status: done
 priority: must
 type: feature
 outline: false

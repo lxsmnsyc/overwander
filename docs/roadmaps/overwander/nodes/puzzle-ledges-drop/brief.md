@@ -1,7 +1,7 @@
 ---
 id: puzzle-ledges-drop
 title: Drop the ledge puzzle room
-status: todo
+status: active
 priority: must
 type: chore
 outline: false

@@ -67,6 +67,7 @@ export default function drawFacility(): SkinSpec {
     lamp: '#d6f4ff',
     backdrop: '#07101e',
     upright: true,
+    outdoors: false,
     ambient: 0.7,
   };
 }

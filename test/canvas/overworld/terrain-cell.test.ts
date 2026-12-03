@@ -231,6 +231,16 @@ describe('the side of a wall on the laid-back board', () => {
     expect(layersAt(pack, wall(), 2, 4, true)[0].terrain.name).toBe('mountain-face');
   });
 
+  it('lays the top of a covered sloped wall amid its rock, and keeps the slope at its rim', () => {
+    const covered: CellLook = { ...wall(), covered: (x, y) => rock(x, y) };
+
+    expect(layersAt(pack, covered, 2, 2, true).map((lay) => lay.terrain.name)).toEqual([
+      'mountain-top',
+    ]);
+    expect(layersAt(pack, covered, 2, 4, true)[0].terrain.name).toBe('mountain-face');
+    expect(layersAt(pack, wall(), 2, 2, true)).toHaveLength(0);
+  });
+
   it('turns each side of a wall to fall the way the wall does', () => {
     // The quarters a face is turned back by, picked so the low side reads as south
     const spin = (x: number, y: number): number | undefined =>

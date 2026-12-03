@@ -4455,11 +4455,15 @@ export default function createChunkView(
 
         // Drawn in the middle whatever the ground has slid to, so
         // they are placed there rather than on the cell the loop is
-        // carrying
+        // carrying, and at the height they have got to on a climb: the
+        // cell's own is the end of the step, and on the way down it lies
+        // under the tread they are still crossing, which then hides their feet
+        const height = laidBack ? underfoot.at : 0;
+
         standingOn = {
-          spot: { x: midCell.x, z: midCell.y, y: liftOf(midCell) * BOARD_SPAN },
+          spot: { x: midCell.x, z: midCell.y, y: height * BOARD_SPAN },
           middle: afoot,
-          floor: floorOf(midCell, liftOf(midCell)),
+          floor: floorOf(midCell, height),
         };
         marks?.depth(standingOn.floor);
 

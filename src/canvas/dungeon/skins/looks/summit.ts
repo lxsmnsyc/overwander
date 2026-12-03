@@ -73,6 +73,7 @@ export default function drawSummit(): SkinSpec {
     lamp: '#e4f2ff',
     backdrop: '#6f8cb4',
     upright: false,
+    outdoors: true,
     ambient: 0.8,
   };
 }

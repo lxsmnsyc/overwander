@@ -18,6 +18,11 @@
 - Gap: when the camera is turned so a stair's wall is the near one, the wall is cut to a rim but the flight still stands under it.
 - Renders: `renders/tall-*.png`, `renders/doorway-stair-*.png`.
 
+## Follow-up: the Summit under the open sky
+
+- The Summit drew rock walls round each room with its sky showing where the rock beyond should be, so it read as a cave under a sky. It now stands outdoors (`SkinSpec.outdoors`, true for the Summit alone): all its rock draws its snowy top, and the rim by the floor keeps its slope.
+- The player stepping down a flight had their feet hidden by the tread they were crossing: their depth was read at the end of the step, below them. It is now read at the height they are drawn at (`chunk-view`, `standingOn`).
+
 ## Tests
 
 - `pnpm exec vitest run test/canvas`: 451 passed. New cases cover the top-only upright cell, the doorway flight's pitch and cut, which skins are upright, the near-wall cut at two turns, and `isFaceShown`.

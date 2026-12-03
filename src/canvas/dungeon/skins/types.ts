@@ -47,6 +47,11 @@ export interface SkinSpec {
    * rather than falling away in a slope of rock as a cave's or a mountain's do
    */
   upright: boolean;
+  /**
+   * Whether the place is under the open sky: all its rock draws its top, as a mountain's
+   * does, rather than falling away into the dark over a cave's walls
+   */
+  outdoors: boolean;
   /** How much light reaches the whole floor, from 0 (the cave's black) to 1: a hall is lit, a lair is not */
   ambient: number;
 }

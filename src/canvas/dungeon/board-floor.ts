@@ -551,6 +551,10 @@ export function readFloorBoard(
     faceMark: (x, y) => findDoorway(x, y),
     // The rock a doorway's flight runs back through draws its top, to roof the flight
     covered: (x, y) => {
+      // Under the open sky the mountain's whole mass shows its top, not only the rim by the floor
+      if (rock(x, y) && (skinAt(y) ?? skin)?.spec.outdoors === true) {
+        return true;
+      }
       for (let back = 1; back < 3; back++) {
         if (!rock(x, y + back)) {
           return false;

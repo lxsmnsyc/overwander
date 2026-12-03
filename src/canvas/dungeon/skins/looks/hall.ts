@@ -44,6 +44,7 @@ export function drawMemberHall(name: string, accent: Rgb): SkinSpec {
     lamp: '#fff0cf',
     backdrop: '#0c0a14',
     upright: true,
+    outdoors: false,
     ambient: 0.5,
   };
 }
@@ -74,6 +75,7 @@ export function drawChampionHall(): SkinSpec {
     lamp: '#fff3d0',
     backdrop: '#120a12',
     upright: true,
+    outdoors: false,
     ambient: 0.62,
   };
 }

@@ -588,11 +588,14 @@ export function layersAt(
     const here = level(x, y);
     const near = around(x, y, (cx, cy) => level(cx, cy) >= here);
     const face = pack.of(look.biome(x, y), 'face');
-    const top = standing && look.upright?.(x, y) === true ? pack.of(look.biome(x, y), 'top') : null;
+    const upright = look.upright?.(x, y) === true;
+    const covered = look.covered?.(x, y) === true;
+    const top = standing && (upright || covered) ? pack.of(look.biome(x, y), 'top') : null;
 
     // An upright wall's tile is only its top, trimmed on each side that drops away: its faces
-    // stand on their own beside it, and nothing of the ground shows under it
-    if (top != null && (!enclosed(near) || look.covered?.(x, y) === true)) {
+    // stand on their own beside it, and nothing of the ground shows under it. A covered cell
+    // amid a sloped wall's rock lays its top whole, and its rim keeps the slope
+    if (top != null && (upright ? !enclosed(near) || covered : enclosed(near))) {
       cliff = true;
       lays.length = 0;
       lays.push({ terrain: top, near, over: null, whole: true, step: stepOf('cliffs') });

@@ -87,6 +87,21 @@ describe('which kind is drawn in which look', () => {
     }
   });
 
+  it('puts only the Summit under the open sky, the one look with a sky behind it', () => {
+    for (const kind of [
+      DungeonKind.Hideout,
+      DungeonKind.Frontier,
+      DungeonKind.EndlessStair,
+      DungeonKind.Lair,
+      DungeonKind.CompanionTrail,
+    ]) {
+      expect(getFloorLook(kind, drawLadder(kind, 1)).skin?.spec.outdoors, `${kind}`).toBe(false);
+    }
+    expect(
+      getFloorLook(DungeonKind.Summit, drawLadder(DungeonKind.Summit, 1)).skin?.spec.outdoors,
+    ).toBe(true);
+  });
+
   it('keeps Victory Road and the tower below its landing a cave', () => {
     expect(
       getFloorLook(DungeonKind.VictoryRoad, drawLadder(DungeonKind.VictoryRoad, 1)).skin,

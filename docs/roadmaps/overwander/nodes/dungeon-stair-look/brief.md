@@ -16,7 +16,7 @@ owns:
   - src/canvas/dungeon/painters/stairs.ts src/canvas/dungeon/skins/ src/canvas/dungeon/board-floor.ts
 shared: []
 provides: []
-depends_on: [puzzle-ledges-drop]
+depends_on: []
 ---
 
 # Floor stairs drawn like a modern mainline staircase

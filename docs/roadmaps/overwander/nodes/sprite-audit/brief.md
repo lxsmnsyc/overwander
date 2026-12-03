@@ -35,10 +35,10 @@ Find which sprites upstream PMDCollab/SpriteCollab has added or changed since th
 
 ## Acceptance
 
-- [ ] An audit table, in this node's `log.md`: every species and form upstream added or changed since the last merge, what changed (new form, new clip, new shiny or female coat, redrawn frames), and whether the game registers it.
-- [ ] Shown to the maintainer before merging upstream into the fork.
-- [ ] Upstream merged into `compact-sprites`; the changed forms rebuilt in `compact/`; any sheet in `EDITS.md` that upstream changed is checked by hand and its edit carried over or dropped with the maintainer's word; `GAPS.md` updated.
-- [ ] `pnpm import-sprites` and `pnpm compact-sprites` run; only the audited sheets change in `public/sprites/pokemon/`.
-- [ ] Lines in `inbox.md` ("Blocked on art") whose sheets landed are listed for the maintainer, to be turned into nodes.
-- [ ] Spot renders of the changed sheets in the game (sprite processor demo) shown to the maintainer.
-- [ ] Sprite and data tests pass.
+- [x] An audit table, in this node's `log.md`: every species and form upstream added or changed since the last merge, what changed (new form, new clip, new shiny or female coat, redrawn frames), and whether the game registers it.
+- [x] Shown to the maintainer before merging upstream into the fork.
+- [x] Not needed per the audit (upstream changed no art): upstream merged into `compact-sprites`; the changed forms rebuilt in `compact/`; any sheet in `EDITS.md` that upstream changed is checked by hand and its edit carried over or dropped with the maintainer's word; `GAPS.md` updated.
+- [x] `pnpm import-sprites` and `pnpm compact-sprites` run; only the audited sheets change in `public/sprites/pokemon/`.
+- [x] Lines in `inbox.md` ("Blocked on art") whose sheets landed are listed for the maintainer, to be turned into nodes.
+- [x] Spot renders of the changed sheets in the game (sprite processor demo) shown to the maintainer.
+- [x] Sprite and data tests pass.

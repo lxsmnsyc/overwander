@@ -8774,27 +8774,27 @@
       }
     },
     "public/sprites/pokemon/alola/1074102/regular.png": {
-      "digest": "d23ce6059c3e74f8",
-      "bytes": 6075,
+      "digest": "8426991119fab560",
+      "bytes": 6202,
       "width": 167,
       "height": 185,
       "compact": {
-        "at": "2026-09-26T08:23:19Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 6075,
-        "bytes": 6075
+        "was": 6202,
+        "bytes": 6202
       }
     },
     "public/sprites/pokemon/alola/1074102/shiny.png": {
-      "digest": "2aafb84cdc2e1b12",
-      "bytes": 6140,
+      "digest": "ff9ac3f66f2d813c",
+      "bytes": 6100,
       "width": 167,
       "height": 185,
       "compact": {
-        "at": "2026-10-08T10:24:20Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 6140,
-        "bytes": 6140
+        "was": 6100,
+        "bytes": 6100
       }
     },
     "public/sprites/pokemon/alola/1074103/regular.png": {
@@ -8810,15 +8810,15 @@
       }
     },
     "public/sprites/pokemon/alola/1074103/shiny.png": {
-      "digest": "31e21290756dcf1f",
-      "bytes": 8548,
+      "digest": "398e9f115561ea18",
+      "bytes": 8468,
       "width": 320,
       "height": 148,
       "compact": {
-        "at": "2026-10-08T10:24:20Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 8548,
-        "bytes": 8548
+        "was": 8468,
+        "bytes": 8468
       }
     },
     "public/sprites/pokemon/alola/1074501/regular.png": {
@@ -13142,12 +13142,12 @@
       }
     },
     "public/sprites/pokemon/galar/847/shiny.png": {
-      "digest": "c1ea864839e08b8a",
+      "digest": "86fb5a6a6f6d3588",
       "bytes": 5694,
       "width": 99,
       "height": 302,
       "compact": {
-        "at": "2026-10-08T10:56:26Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
         "was": 5694,
         "bytes": 5694
@@ -23750,27 +23750,27 @@
       }
     },
     "public/sprites/pokemon/kalos/1071805/regular.png": {
-      "digest": "68502ac1d8f27d8f",
-      "bytes": 114101,
-      "width": 922,
-      "height": 1026,
+      "digest": "91750611060822ca",
+      "bytes": 102422,
+      "width": 706,
+      "height": 1206,
       "compact": {
-        "at": "2026-10-14T02:41:54Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 114101,
-        "bytes": 114101
+        "was": 102422,
+        "bytes": 102422
       }
     },
     "public/sprites/pokemon/kalos/1071805/shiny.png": {
-      "digest": "5f460abe03c031e8",
-      "bytes": 112703,
-      "width": 922,
-      "height": 1026,
+      "digest": "162fdba9d3401efc",
+      "bytes": 101771,
+      "width": 706,
+      "height": 1206,
       "compact": {
-        "at": "2026-10-14T02:41:54Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 112703,
-        "bytes": 112703
+        "was": 101771,
+        "bytes": 101771
       }
     },
     "public/sprites/pokemon/kalos/1071901/regular.png": {
@@ -25622,27 +25622,27 @@
       }
     },
     "public/sprites/pokemon/kanto/1000601/regular.png": {
-      "digest": "1a8aad6214d04b6b",
-      "bytes": 8672,
-      "width": 163,
-      "height": 282,
+      "digest": "d92eed5bd3ca66ff",
+      "bytes": 7455,
+      "width": 202,
+      "height": 183,
       "compact": {
-        "at": "2026-09-23T02:17:47Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 8672,
-        "bytes": 8672
+        "was": 7455,
+        "bytes": 7455
       }
     },
     "public/sprites/pokemon/kanto/1000601/shiny.png": {
-      "digest": "21e271ae9db4a4be",
-      "bytes": 8481,
-      "width": 163,
-      "height": 282,
+      "digest": "99025e333aa06a0e",
+      "bytes": 7462,
+      "width": 202,
+      "height": 183,
       "compact": {
-        "at": "2026-09-23T02:17:47Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 8481,
-        "bytes": 8481
+        "was": 7462,
+        "bytes": 7462
       }
     },
     "public/sprites/pokemon/kanto/1006501/regular.png": {
@@ -25970,15 +25970,15 @@
       }
     },
     "public/sprites/pokemon/kanto/104/shiny.png": {
-      "digest": "a5d21e48e8da925a",
-      "bytes": 8236,
+      "digest": "c55924f50e03d722",
+      "bytes": 8270,
       "width": 163,
       "height": 224,
       "compact": {
-        "at": "2026-09-01T13:31:22Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 8236,
-        "bytes": 8236
+        "was": 8270,
+        "bytes": 8270
       }
     },
     "public/sprites/pokemon/kanto/105/regular.png": {
@@ -27362,12 +27362,12 @@
       }
     },
     "public/sprites/pokemon/kanto/16/shiny.png": {
-      "digest": "38599858cc465d0a",
+      "digest": "ce76f3fe6a02c9e8",
       "bytes": 3356,
       "width": 111,
       "height": 127,
       "compact": {
-        "at": "2026-09-01T13:31:22Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
         "was": 3356,
         "bytes": 3356
@@ -30650,27 +30650,27 @@
       }
     },
     "public/sprites/pokemon/paldea/908/regular.png": {
-      "digest": "8dea4eb68a8fbf38",
-      "bytes": 17355,
-      "width": 377,
-      "height": 236,
+      "digest": "fca93f3196c2e81d",
+      "bytes": 16449,
+      "width": 305,
+      "height": 267,
       "compact": {
-        "at": "2026-10-13T09:42:37Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 17355,
-        "bytes": 17355
+        "was": 16449,
+        "bytes": 16449
       }
     },
     "public/sprites/pokemon/paldea/908/shiny.png": {
-      "digest": "aff16af2889ba994",
-      "bytes": 17355,
-      "width": 377,
-      "height": 236,
+      "digest": "6d65822a0ddcf4d9",
+      "bytes": 16449,
+      "width": 305,
+      "height": 267,
       "compact": {
-        "at": "2026-10-13T09:42:37Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 17355,
-        "bytes": 17355
+        "was": 16449,
+        "bytes": 16449
       }
     },
     "public/sprites/pokemon/paldea/909/regular.png": {
@@ -31226,27 +31226,27 @@
       }
     },
     "public/sprites/pokemon/paldea/933/regular.png": {
-      "digest": "15dcb0f42d9ef4d4",
-      "bytes": 6368,
-      "width": 156,
-      "height": 217,
+      "digest": "c1c11fc2dd0c0357",
+      "bytes": 6766,
+      "width": 225,
+      "height": 145,
       "compact": {
-        "at": "2026-10-13T10:16:21Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 6368,
-        "bytes": 6368
+        "was": 6766,
+        "bytes": 6766
       }
     },
     "public/sprites/pokemon/paldea/933/shiny.png": {
-      "digest": "7590aa602e72c018",
-      "bytes": 6405,
-      "width": 156,
-      "height": 217,
+      "digest": "54c1a82eeaf36ecf",
+      "bytes": 6864,
+      "width": 225,
+      "height": 145,
       "compact": {
-        "at": "2026-10-13T10:16:21Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 6405,
-        "bytes": 6405
+        "was": 6864,
+        "bytes": 6864
       }
     },
     "public/sprites/pokemon/paldea/934/regular.png": {
@@ -36998,27 +36998,27 @@
       }
     },
     "public/sprites/pokemon/unova/494/regular.png": {
-      "digest": "efc59d733aea714a",
-      "bytes": 8660,
-      "width": 190,
-      "height": 321,
+      "digest": "1c6d7a9446217a2a",
+      "bytes": 5505,
+      "width": 152,
+      "height": 172,
       "compact": {
-        "at": "2026-09-18T13:29:15Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 8660,
-        "bytes": 8660
+        "was": 5505,
+        "bytes": 5505
       }
     },
     "public/sprites/pokemon/unova/494/shiny.png": {
-      "digest": "3ee39a7f3bacc422",
-      "bytes": 8527,
-      "width": 190,
-      "height": 321,
+      "digest": "f5e7261ad0f62562",
+      "bytes": 5523,
+      "width": 152,
+      "height": 172,
       "compact": {
-        "at": "2026-09-18T13:29:15Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 8527,
-        "bytes": 8527
+        "was": 5523,
+        "bytes": 5523
       }
     },
     "public/sprites/pokemon/unova/495/regular.png": {
@@ -40646,27 +40646,27 @@
       }
     },
     "public/sprites/pokemon/unova/643/regular.png": {
-      "digest": "4c3a162f21b9be37",
-      "bytes": 58898,
-      "width": 763,
-      "height": 574,
+      "digest": "2f3b1237e274bef6",
+      "bytes": 58205,
+      "width": 447,
+      "height": 1000,
       "compact": {
-        "at": "2026-09-18T12:16:23Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 58898,
-        "bytes": 58898
+        "was": 58205,
+        "bytes": 58205
       }
     },
     "public/sprites/pokemon/unova/643/shiny.png": {
-      "digest": "7d373686c12464d9",
-      "bytes": 58735,
-      "width": 763,
-      "height": 574,
+      "digest": "59422237caedcadb",
+      "bytes": 57564,
+      "width": 447,
+      "height": 1000,
       "compact": {
-        "at": "2026-09-18T12:16:23Z",
+        "at": "2026-12-03T01:02:05Z",
         "as": "already compact",
-        "was": 58735,
-        "bytes": 58735
+        "was": 57564,
+        "bytes": 57564
       }
     },
     "public/sprites/pokemon/unova/644/regular.png": {

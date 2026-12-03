@@ -1,7 +1,7 @@
 ---
 id: sprite-audit
 title: Sync new and updated sheets from SpriteCollab
-status: active
+status: done
 priority: should
 type: feature
 outline: false

@@ -213,21 +213,19 @@ function drawSample(
     const rx = (cell % width) - room.x;
     const ry = Math.floor(cell / width) - room.y;
     const inside = rx >= 0 && ry >= 0 && rx < room.w && ry < room.h;
-    if (ledges && inside && !isTile(tiles, cell, FloorTile.Wall)) {
-      const level = ledges.levels[ry * room.w + rx] ?? 0;
-      fill = level === 0 ? fill : `hsl(40, 30%, ${Math.max(35, 80 + level * 12)}%)`;
+    const lip = ledges && inside ? (ledges.lips[ry * room.w + rx] ?? -1) : -1;
+    if (lip >= 0) {
+      fill = 'hsl(40, 45%, 75%)';
     }
     parts.push(
       `<rect x="${x}" y="${y}" width="${size}" height="${size}" fill="${fill}" stroke="#0002"/>`,
     );
     const [cx, cy] = getCentre(cell);
-    if (ledges && inside && !isTile(tiles, cell, FloorTile.Wall)) {
-      const level = ledges.levels[ry * room.w + rx] ?? 0;
-      if (level !== 0) {
-        parts.push(
-          `<text x="${cx}" y="${cy + 4}" font-size="${size * 0.4}" text-anchor="middle" fill="#0008">${level}</text>`,
-        );
-      }
+    if (lip >= 0) {
+      // An arrow on a lip, pointing the way it is hopped
+      parts.push(
+        `<text x="${cx}" y="${cy + size * 0.16}" font-size="${size * 0.5}" font-weight="700" text-anchor="middle" fill="#7a5a12">${'^>v<'[lip]}</text>`,
+      );
     }
     if (isTile(tiles, cell, FloorTile.BarrierA) || isTile(tiles, cell, FloorTile.BarrierB)) {
       const letter = isTile(tiles, cell, FloorTile.BarrierA) ? 'A' : 'B';
@@ -256,14 +254,6 @@ function drawSample(
         `<path d="M${cx - half * 0.6},${cy - half * 0.5} L${cx},${cy} L${cx - half * 0.2},${cy + half * 0.6} M${cx},${cy} L${cx + half * 0.6},${cy - half * 0.2}" stroke="#7a5a2a" fill="none"/>`,
       );
     }
-  }
-
-  // Ramps of a ledge room
-  for (const cell of ledges?.ramps ?? []) {
-    const [cx, cy] = getCentre(cell);
-    parts.push(
-      `<text x="${cx}" y="${cy + size * 0.18}" font-size="${size * 0.45}" font-weight="700" text-anchor="middle" fill="#2e7d32">R</text>`,
-    );
   }
 
   // Stops carry a small square, so they read as stops and not as shade

@@ -253,8 +253,8 @@ const FULL_SHOW: Partial<Record<number, number>> = {
 
 /**
  * How well a puzzle room shows its theme, 0 for not at all: a boulder
- * room with two boulders and its holes or barriers, a ledge room with a
- * trench running across under the camera, a gate room with the most gates
+ * room with two boulders and its holes or barriers, a ledge room with
+ * the most lips, a gate room with the most gates
  */
 function scoreShowRoom(puzzle: FloorPuzzle): number {
   const { built } = puzzle;
@@ -266,19 +266,11 @@ function scoreShowRoom(puzzle: FloorPuzzle): number {
     return readBoulderState(built, null).boulders.length >= 2 && goals > 0 ? 1 + goals : 0;
   }
   if (puzzle.theme === PuzzleTheme.Ledges) {
-    const { levels, ramps } = readLedgeRoom(built);
-    const { w } = built.room;
-    let across = false;
+    const { lips } = readLedgeRoom(built);
+    const count = lips.filter((facing) => facing >= 0).length;
 
-    for (let row = 0; row < levels.length; row += w) {
-      let sunk = true;
-
-      for (let at = row; at < row + w; at++) {
-        sunk &&= levels[at] < 0;
-      }
-      across ||= sunk;
-    }
-    return ramps.length === 0 ? 0 : 1 + (across ? 2 : 0);
+    // More lips make the room read as a maze of edges
+    return count === 0 ? 0 : 1 + Math.min(count, 12);
   }
   if (puzzle.theme === PuzzleTheme.Gates) {
     return readGateRoom(built).gates.length;

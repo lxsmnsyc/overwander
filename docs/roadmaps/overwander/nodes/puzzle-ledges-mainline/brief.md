@@ -33,7 +33,7 @@ The reworked ledge room (`puzzle-ledges-rework`) grows random pits with ramps. I
 
 ## Acceptance
 
-- [ ] The room is one ground level with ledge lips as one-way edges, drawn as the overworld's own ledge (a lip, hop down only), not pits and ramps.
+- [x] The room is one ground level with ledge lips as one-way edges, drawn as the overworld's own ledge (a lip, hop down only), not pits and ramps.
 - [ ] Samples of 3 or 4 room layouts rendered in the real game, shown to and approved by the maintainer before the generator is finished.
-- [ ] The tempting straight way is cut by a ledge that drops you short; the solution loops round; a dead-end drop costs a walk back; no softlock.
-- [ ] Tests over 30 seeds per depth: solvable, no softlock, the loop and dead-end rules; Ledges digests updated and listed.
+- [x] The tempting straight way is cut by a ledge that drops you short; the solution loops round; a dead-end drop costs a walk back; no softlock.
+- [x] Tests over 30 seeds per depth: solvable, no softlock, the loop and dead-end rules; Ledges digests updated and listed.

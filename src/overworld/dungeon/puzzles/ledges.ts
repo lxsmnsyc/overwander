@@ -30,7 +30,8 @@ import {
  * a way back is a walk round the end of one.
  *
  * Lips face the way down, the doorway's side toward the exit, or
- * sideways, never back up. The layout is searched for, not drawn by
+ * sideways, never back up and never north: a room whose exit lies
+ * north is built from east and west lips alone. The layout is searched for, not drawn by
  * hand: segments of lip are set, moved and taken away until the room
  * has the shape of the genre. The straight way from the entry to the
  * exit crosses a lip that drops the walker short of the goal, into
@@ -61,16 +62,19 @@ export function readLedgeRoom(built: BuiltRoom): LedgeRoom {
 }
 
 /** How many layouts are grown from bare ground before the closest is kept */
-const ROUNDS = 30;
+const ROUNDS = 8;
 
 /** How many changes are tried on one layout */
-const STEPS = 2500;
+const STEPS = 1500;
 
 /** What scoreLedgePuzzle gives a room that meets the whole brief */
 const FULL_SCORE = 5;
 
 /** How many changes are tried after a layout meets the brief, to tidy it */
 const TIDY_STEPS = 200;
+
+/** How much worse a step may be and still be kept now and then */
+const SLIP = 0.5;
 
 /** The most lip segments a room holds */
 const MAX_SEGMENTS = 5;
@@ -296,8 +300,9 @@ function buildLedgeRoom(
   // segments of lip, a change kept when the room is still fair and no further from the brief.
   // Once it meets the brief the changes go on to take things away, so the room reads as a few
   // long edges
-  for (let round = 0; round < ROUNDS && !(best != null && best.score >= FULL_SCORE); round++) {
+  for (let round = 0; round < ROUNDS * 8 && !(best != null && best.score >= FULL_SCORE); round++) {
     let layout: Layout = { bands: [], segments: [] };
+    let peak: { layout: Layout; score: number; cost: number } | null = null;
     let score = -1;
     let cost = Infinity;
     let left = STEPS;
@@ -318,17 +323,23 @@ function buildLedgeRoom(
       const gained = scoreLedgePuzzle(measure);
       const spent = countCells(next) + 3 * (next.segments.length + next.bands.length);
 
-      if (gained > score || (gained === score && (score < FULL_SCORE || spent <= cost))) {
+      // A step that is no worse is kept; a little worse is kept now and then, to leave a plateau
+      const slips = score < FULL_SCORE && gained >= score - SLIP && rollBelow(rng, 8) === 0;
+
+      if (gained > score || (gained === score && (score < FULL_SCORE || spent <= cost)) || slips) {
         if (gained >= FULL_SCORE && score < FULL_SCORE) {
           left = step + TIDY_STEPS;
         }
         layout = next;
         score = gained;
         cost = spent;
+        if (peak == null || gained > peak.score || (gained === peak.score && spent <= peak.cost)) {
+          peak = { layout, score, cost };
+        }
       }
     }
-    if (score >= 0 && (best == null || score > best.score)) {
-      best = { layout, score };
+    if (peak != null && (best == null || peak.score > best.score)) {
+      best = { layout: peak.layout, score: peak.score };
     }
   }
   if (best == null) {
@@ -419,8 +430,8 @@ export interface LedgeMeasure {
   straight: number;
   /**
    * Drops the straight way offers that cost: a hop from a cell on a straight way (one on a
-   * shortest line to the exit that the entry reaches without turning back) that lands nearer the exit
-   * and at least `SHORT_COST` moves farther from it by the room's rules than the cell it left
+   * shortest line to the exit that the entry reaches without turning back) that lands no farther from the exit
+   * along the way down and at least `SHORT_COST` moves farther from it by the room's rules than the cell it left
    */
   tempting: number;
   /** The most any such drop costs: how many moves farther from the exit it lands than it left */
@@ -442,13 +453,22 @@ const SHORT_COST = 4;
 const LOOP_MIN = 3;
 
 /** How many moves longer than the straight way a room's shortest way must be */
-const LENGTH_EXTRA = 8;
+const LENGTH_EXTRA = 5;
 
 function measureApart(grid: LedgeGrid, from: number, to: number): number {
   return (
     Math.abs((from % grid.w) - (to % grid.w)) +
     Math.abs(Math.floor(from / grid.w) - Math.floor(to / grid.w))
   );
+}
+
+/** How far a cell is from the exit along the room's way down, the cells across it left out */
+function measureGap(grid: LedgeGrid, world: LedgeWorld, cell: number): number {
+  const vertical = world.down % 2 === 0;
+  const at = vertical ? Math.floor(cell / grid.w) : cell % grid.w;
+  const goal = vertical ? Math.floor(world.exit / grid.w) : world.exit % grid.w;
+
+  return Math.abs(at - goal);
 }
 
 /** A ledge grid read straight from a layout */
@@ -472,15 +492,15 @@ function measureGrid(grid: LedgeGrid, world: LedgeWorld): LedgeMeasure | null {
   const size = grid.w * grid.h;
 
   // Every cell reached from the entry, by distance, with the cells one move on from each
+  // (four slots a cell, -1 for a move that goes nowhere)
   const from = new Int32Array(size).fill(-1);
   const parent = new Int32Array(size).fill(-1);
   const order: number[] = [entry];
-  const moves = new Map<number, number[]>();
+  const moves = new Int32Array(size * 4).fill(-1);
 
   from[entry] = 0;
   for (let head = 0; head < order.length; head++) {
     const cell = order[head];
-    const next: number[] = [];
 
     for (const direction of DIRECTIONS) {
       const to = moveLedges(grid, cell, direction);
@@ -488,28 +508,29 @@ function measureGrid(grid: LedgeGrid, world: LedgeWorld): LedgeMeasure | null {
       if (to === cell) {
         continue;
       }
-      next.push(to);
+      moves[cell * 4 + direction] = to;
       if (from[to] < 0) {
         from[to] = from[cell] + 1;
         parent[to] = cell;
         order.push(to);
       }
     }
-    moves.set(cell, next);
   }
   if (from[exit] < 0) {
     return null;
   }
 
-  // Each reached cell's distance to the exit, over the moves reversed
-  const back = new Map<number, number[]>();
+  // Each reached cell's distance to the exit, over the moves reversed: each cell keeps a
+  // linked list of the moves that end on it
+  const backHead = new Int32Array(size).fill(-1);
+  const backNext = new Int32Array(size * 4).fill(-1);
 
   for (const cell of order) {
-    for (const to of moves.get(cell) ?? []) {
-      const before = back.get(to) ?? [];
-
-      before.push(cell);
-      back.set(to, before);
+    for (let slot = cell * 4; slot < cell * 4 + 4; slot++) {
+      if (moves[slot] >= 0) {
+        backNext[slot] = backHead[moves[slot]];
+        backHead[moves[slot]] = slot;
+      }
     }
   }
 
@@ -518,7 +539,9 @@ function measureGrid(grid: LedgeGrid, world: LedgeWorld): LedgeMeasure | null {
 
   toExit[exit] = 0;
   for (let head = 0; head < queue.length; head++) {
-    for (const before of back.get(queue[head]) ?? []) {
+    for (let slot = backHead[queue[head]]; slot >= 0; slot = backNext[slot]) {
+      const before = slot >> 2;
+
       if (toExit[before] < 0) {
         toExit[before] = toExit[queue[head]] + 1;
         queue.push(before);
@@ -553,15 +576,17 @@ function measureGrid(grid: LedgeGrid, world: LedgeWorld): LedgeMeasure | null {
   }
 
   // The ground the walker reaches without hopping, to say whether the exit needs a lip
-  const walked = new Set<number>([entry]);
+  const walked = new Uint8Array(size);
   const walk = [entry];
+
+  walked[entry] = 1;
 
   for (let head = 0; head < walk.length; head++) {
     for (const direction of DIRECTIONS) {
       const to = stepGrid(grid, walk[head], direction);
 
-      if (to >= 0 && grid.rock[to] === 0 && grid.lip[to] < 0 && !walked.has(to)) {
-        walked.add(to);
+      if (to >= 0 && grid.rock[to] === 0 && grid.lip[to] < 0 && walked[to] === 0) {
+        walked[to] = 1;
         walk.push(to);
       }
     }
@@ -579,10 +604,13 @@ function measureGrid(grid: LedgeGrid, world: LedgeWorld): LedgeMeasure | null {
     ) {
       continue;
     }
-    for (const to of moves.get(cell) ?? []) {
+    for (let slot = cell * 4; slot < cell * 4 + 4; slot++) {
+      const to = moves[slot];
+
       if (
+        to >= 0 &&
         measureApart(grid, cell, to) >= 2 &&
-        measureApart(grid, to, exit) < measureApart(grid, cell, exit) &&
+        measureGap(grid, world, to) <= measureGap(grid, world, cell) &&
         toExit[to] >= toExit[cell]
       ) {
         shortfall = Math.max(shortfall, toExit[to] - toExit[cell]);
@@ -599,7 +627,7 @@ function measureGrid(grid: LedgeGrid, world: LedgeWorld): LedgeMeasure | null {
     shortfall,
     loop,
     dropsAfterLoop,
-    forced: !walked.has(exit),
+    forced: walked[exit] === 0,
     open,
   };
 }
@@ -734,17 +762,9 @@ function reshapeLedges(rng: AleaRNG, world: LedgeWorld, layout: Layout): Layout 
       return null;
     }
 
-    // A facing: down more often than either side, never back
-    const side = rollBelow(rng, 5);
-    let turn = 0;
-
-    if (side === 3) {
-      turn = 1;
-    } else if (side === 4) {
-      turn = 3;
-    }
-
-    const facing = turnDirection(world.down, turn);
+    // A facing: the way down more often than either side, never back and never north,
+    // so a room whose exit lies north is built from east and west lips alone
+    const facing = pickFacing(rng, world.down);
     // The segment lies across the way it faces
     const along: Direction = facing % 2 === 0 ? 1 : 2;
     const length = 2 + rollBelow(rng, 5);
@@ -769,6 +789,24 @@ function reshapeLedges(rng: AleaRNG, world: LedgeWorld, layout: Layout): Layout 
   return isLayoutFair(world, { bands, segments }) ? { bands, segments } : null;
 }
 
+/** The facings a room's lips may take, the way down listed twice so it is drawn more often */
+function listFacings(down: Direction): Direction[] {
+  const facings: Direction[] = [];
+
+  for (const facing of [down, down, turnDirection(down, 1), turnDirection(down, 3)]) {
+    if (facing !== 0) {
+      facings.push(facing);
+    }
+  }
+  return facings.length === 0 ? [1, 3] : facings;
+}
+
+function pickFacing(rng: AleaRNG, down: Direction): Direction {
+  const facings = listFacings(down);
+
+  return facings[rollBelow(rng, facings.length)];
+}
+
 /**
  * Whether a layout is fair: no rock or lip on a doorway or the cells
  * round one, every lip with open ground to stand on and to land on, and
@@ -778,6 +816,13 @@ function isLayoutFair(world: LedgeWorld, layout: Layout): boolean {
   const { room } = world;
   const rock = flattenBands(room, layout.bands);
   const taken = new Uint8Array(room.w * room.h);
+
+  // Every band is joined to the rock round the room, so none is an island the wall mend must widen
+  for (const band of layout.bands) {
+    if (band.x > 0 && band.y > 0 && band.x + band.w < room.w && band.y + band.h < room.h) {
+      return false;
+    }
+  }
 
   for (const segment of layout.segments) {
     for (const cell of segment.cells) {

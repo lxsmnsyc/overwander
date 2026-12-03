@@ -273,9 +273,9 @@ function isDoorOpen(
 }
 
 /**
- * Whether a walker may stand on `to` outside a puzzle room. A ledge is
- * walked as floor, as the solver does, until the data says which way
- * it drops. A foe stands in the way until the server says it is beaten
+ * Whether a walker may stand on `to` outside a puzzle room. A ledge room's
+ * lips are hopped inside the room by its own `step`, never stood on, so
+ * outside one a ledge tile does not occur. A foe stands in the way until the server says it is beaten
  */
 function canStand(walk: FloorWalk, to: number, openings: FloorOpenings): boolean {
   const { floor } = walk;

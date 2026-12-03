@@ -18,3 +18,16 @@ Samples (windows of `pnpm dungeon:open league 1 <1796256000000 + k>`, Victory Ro
 Images: `renders/sample-<n>-game.png` and `sample-<n>-diagram.png` (blue solution, orange tempting way, red the short drop, purple the walk back).
 
 Not done: tests (`test/overworld/dungeon/puzzles/ledges.test.ts` still targets the pit model and fails to type-check), digests, tuning success rate (about 1 in 9 rooms reach the full brief in 30 rounds; floors redraw otherwise, the best layout is kept), doorways on adjacent sides, the Ledges demo room, `docs` and the comment in `motion.ts`.
+
+## Phase 2 (2026-12-03)
+
+Maintainer decisions: lips never face north (a room whose exit lies north is built from east and west lips alone); rock bands stay; the lip look stays.
+
+- Facings: `listFacings` gives the way down (twice), and both sides, minus north; down = north leaves east and west.
+- The tempting drop is read along the way down (a hop that lands no farther from the exit along that axis), so a sideways hop counts in an exit-north room. Before, "nearer by Manhattan" made it impossible with centred doors and sideways lips.
+- `LENGTH_EXTRA` 8 to 5: at 8 only about 1 centred room in 10 met the brief; at 5, every one of the 720 test rooms does.
+- Every band touches the room's rim (nudges had moved bands off it, leaving thin islands).
+- Search: small nudges, occasional slips to leave a plateau, the best layout of a round kept, up to 64 rounds. `measureGrid` on typed arrays (3x faster, same digest).
+- Real floors: about 40 to 50 percent of rooms (doors off the middle, on adjacent sides, in a corner column) reach the full brief; the rest keep the best layout found, which is solvable, forced, loops and strands nobody, but may lack the tempting drop.
+- Cost: theme 9 floors take about 0.3 s each; `walls`, `stairs` and `puzzle-state` theme 9 cases take about 100 to 180 s each (their timeout is 180 s) on a busy machine, up from seconds.
+- Renders: `renders/exit-north-desktop-game.png` (window +3, exit north, east and west lips only, 1440x900) and `renders/phone-game.png` (window +76, 390x844, flat board). `sample-1..4` were taken before these changes, with the old generator; sample 2 (north lips) is superseded by `exit-north-desktop-game.png`.

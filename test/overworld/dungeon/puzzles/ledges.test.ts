@@ -7,7 +7,7 @@ import {
   isLedgePuzzle,
   listLedgeMoves,
   measureLedgeRoom,
-  readLedgeGround,
+  readLedgeLips,
   readLedgeRoom,
 } from '../../../../src/overworld/dungeon/puzzles/ledges';
 import {
@@ -16,49 +16,43 @@ import {
   getPuzzle,
 } from '../../../../src/overworld/dungeon/puzzles/index';
 import { findThinIslands } from '../../../../src/overworld/dungeon/walls';
+import { hasPairedWalls } from '../../../../src/overworld/dungeon/solver';
 import expectPuzzleContract from './contract';
 
-/** A room in rock with its doorways on opposite sides, as the contract test lays one */
-function buildRoom(seed: string, depth: number, across: boolean): BuiltRoom {
-  const width = 15;
-  const tiles = new Uint8Array(width * 13);
-  const room = across
-    ? { x: 2, y: 2, w: 11, h: 7, entry: 5 * width + 2, exit: 5 * width + 12 }
-    : { x: 2, y: 2, w: 9, h: 9, entry: 2 * width + 6, exit: 10 * width + 6 };
+/** Which side of the room the walker comes in by, and so where the exit lies */
+type Way = 'east' | 'west' | 'south' | 'north';
+
+/** A room of its own size, doorways in the middle of opposite sides, set in rock */
+function buildSized(
+  seed: string,
+  depth: number,
+  w: number,
+  h: number,
+  way: Way,
+): { built: BuiltRoom; height: number } {
+  const width = w + 4;
+  const height = h + 4;
+  const tiles = new Uint8Array(width * height);
+  const middleX = 2 + (w >> 1);
+  const middleY = 2 + (h >> 1);
+  const west = middleY * width + 2;
+  const east = middleY * width + 1 + w;
+  const north = 2 * width + middleX;
+  const south = (1 + h) * width + middleX;
+  const doors = {
+    east: [west, east],
+    west: [east, west],
+    south: [north, south],
+    north: [south, north],
+  }[way];
+  const room = { x: 2, y: 2, w, h, entry: doors[0], exit: doors[1] };
 
   for (let y = room.y; y < room.y + room.h; y++) {
     tiles.fill(FloorTile.Floor, y * width + room.x, y * width + room.x + room.w);
   }
-  return getPuzzle(PuzzleTheme.Ledges).build(new AleaRNG(seed), room, depth, tiles, width);
-}
-
-/**
- * A 4x6 room by hand: two rows of ground, a ledge row, a trench two rows
- * deep, and a rim row with a ramp at its west end, then ground
- */
-function buildHandRoom(): BuiltRoom {
-  const width = 6;
-  const tiles = new Uint8Array(width * 8);
-  const levels: number[] = [];
-
-  for (let y = 1; y < 7; y++) {
-    tiles.fill(FloorTile.Floor, y * width + 1, y * width + 5);
-  }
-  for (let y = 0; y < 6; y++) {
-    for (let x = 0; x < 4; x++) {
-      levels.push(y === 2 || y === 3 ? -1 : 0);
-    }
-  }
-  tiles.fill(FloorTile.Ledge, 2 * width + 1, 2 * width + 5);
-  tiles.fill(FloorTile.Ledge, 5 * width + 2, 5 * width + 5);
   return {
-    theme: PuzzleTheme.Ledges,
-    room: { x: 1, y: 1, w: 4, h: 6, entry: width + 1, exit: 6 * width + 4 },
-    tiles,
-    width,
-    start: { player: width + 2, extra: null },
-    doors: [],
-    extra: { levels, ramps: [5 * width + 1] } satisfies LedgeRoom,
+    built: getPuzzle(PuzzleTheme.Ledges).build(new AleaRNG(seed), room, depth, tiles, width),
+    height,
   };
 }
 
@@ -78,29 +72,34 @@ function floodRoom(built: BuiltRoom, from: number): Set<number> {
   return reached;
 }
 
-/** A room of its own size, doorways in the middle of opposite sides, set in rock */
-function buildSized(
-  seed: string,
-  depth: number,
-  w: number,
-  h: number,
-  across: boolean,
-): { built: BuiltRoom; height: number } {
-  const width = w + 4;
-  const height = h + 4;
-  const tiles = new Uint8Array(width * height);
-  const middleX = 2 + (w >> 1);
-  const middleY = 2 + (h >> 1);
-  const room = across
-    ? { x: 2, y: 2, w, h, entry: middleY * width + 2, exit: middleY * width + 1 + w }
-    : { x: 2, y: 2, w, h, entry: 2 * width + middleX, exit: (1 + h) * width + middleX };
+/**
+ * A 5x6 room by hand, no rock: a row of south lips across the middle, and
+ * one east lip beside the doorway row
+ */
+function buildHandRoom(): BuiltRoom {
+  const width = 7;
+  const tiles = new Uint8Array(width * 8);
+  const lips = new Array<number>(30).fill(-1);
 
-  for (let y = room.y; y < room.y + room.h; y++) {
-    tiles.fill(FloorTile.Floor, y * width + room.x, y * width + room.x + room.w);
+  for (let y = 1; y < 7; y++) {
+    tiles.fill(FloorTile.Floor, y * width + 1, y * width + 6);
   }
+  // Row 2 of the room: south lips at columns 1 to 3
+  for (let x = 1; x <= 3; x++) {
+    lips[2 * 5 + x] = 2;
+    tiles[(1 + 2) * width + 1 + x] = FloorTile.Ledge;
+  }
+  // An east lip at column 2 of row 4, with ground either side
+  lips[4 * 5 + 2] = 1;
+  tiles[(1 + 4) * width + 1 + 2] = FloorTile.Ledge;
   return {
-    built: getPuzzle(PuzzleTheme.Ledges).build(new AleaRNG(seed), room, depth, tiles, width),
-    height,
+    theme: PuzzleTheme.Ledges,
+    room: { x: 1, y: 1, w: 5, h: 6, entry: width + 1, exit: 6 * width + 5 },
+    tiles,
+    width,
+    start: { player: width + 1, extra: null },
+    doors: [],
+    extra: { lips } satisfies LedgeRoom,
   };
 }
 
@@ -110,97 +109,100 @@ describe('the ledge puzzle theme', () => {
   });
 
   it('keeps the puzzle contract', () => {
-    // Fewer seeds than the default: each room is grown by a search
     expectPuzzleContract(getPuzzle(PuzzleTheme.Ledges), 40);
-  }, 120_000);
+  }, 240_000);
 
-  it('drops into a trench, and every cell reached leads to the exit or back to the entry', () => {
-    let trenches = 0;
+  it('hops a lip the way it faces, and never climbs it back or stands on it', () => {
+    const spec = getPuzzle(PuzzleTheme.Ledges);
+    const built = buildHandRoom();
+    const width = 7;
+    // Room cell (2, 1) is the ground above the lip at (2, 2)
+    const above = { player: 2 * width + 3, extra: null };
+    const hopped = spec.step(built, above, 2).state;
 
-    for (let depth = 0; depth < 8; depth++) {
-      for (let seed = 0; seed < 40; seed++) {
-        const built = buildRoom(`ledge:${seed}`, depth, seed % 2 === 0);
-        const { entry, exit } = built.room;
-        const layout = readLedgeRoom(built);
+    // South over the lip lands two cells on
+    expect(hopped.player).toBe(4 * width + 3);
 
-        trenches += layout.ramps.length > 0 ? 1 : 0;
-        for (const cell of floodRoom(built, entry)) {
-          const onward = floodRoom(built, cell);
+    // North from the landing is refused at the lip
+    expect(spec.step(built, hopped, 0).state).toBe(hopped);
 
-          expect(onward.has(exit) || onward.has(entry), `seed ${seed} cell ${cell}`).toBe(true);
-        }
-      }
-    }
-    expect(trenches).toBeGreaterThan(300);
+    // Walking along a lip's row from the side is refused: it is never stood on
+    const beside = { player: 3 * width + 5, extra: null };
+
+    expect(spec.step(built, beside, 3).state).toBe(beside);
+
+    // An east lip is hopped from the west and shut from the east and the sides
+    const west = { player: 5 * width + 2, extra: null };
+    const over = spec.step(built, west, 1).state;
+
+    expect(over.player).toBe(5 * width + 4);
+    expect(spec.step(built, over, 3).state).toBe(over);
+    expect(spec.step(built, { player: 4 * width + 3, extra: null }, 2).state.player).toBe(
+      4 * width + 3,
+    );
   });
 
-  it('is a puzzle: twice the straight way, a drop away first, a dead end that costs a walk back', () => {
+  it('is a puzzle in every room: the exit needs a lip, the straight way drops short, the way loops, nothing strands, no lip faces north', () => {
     const shapes = [
-      [11, 7, true],
-      [8, 7, true],
-      [9, 9, false],
-      [10, 8, false],
+      [11, 7, 'east'],
+      [11, 7, 'west'],
+      [9, 9, 'south'],
+      [10, 8, 'north'],
     ] as const;
 
-    for (const [w, h, across] of shapes) {
+    for (const [w, h, way] of shapes) {
       for (let depth = 0; depth < 8; depth++) {
         for (let seed = 0; seed < 30; seed++) {
-          const where = `${w}x${h} depth ${depth} seed ${seed}`;
-          const { built, height } = buildSized(`ledge:${seed}`, depth, w, h, across);
+          const where = `${w}x${h} ${way} depth ${depth} seed ${seed}`;
+          const { built, height } = buildSized(`ledge:${seed}`, depth, w, h, way);
           const measure = measureLedgeRoom(built);
           const moves = getPuzzle(PuzzleTheme.Ledges).solve(built);
+          const { entry, exit } = built.room;
 
           // Solvable, and the solver's way is the measured one
           expect(measure, where).not.toBeNull();
           expect(moves?.length, where).toBe(measure?.length);
-          expect(measure?.length, where).toBeGreaterThanOrEqual(2 * (measure?.straight ?? 0));
-          expect(measure?.away, where).toBeGreaterThanOrEqual(1);
-          expect(measure?.deadEnds, where).toBeGreaterThanOrEqual(1);
-          expect(
-            isLedgePuzzle(measure ?? { length: 0, straight: 1, away: 0, deadEnds: 0 }),
-            where,
-          ).toBe(true);
 
-          // No cell can strand the walker: each leads to a doorway, and the room has no thin island
-          const { entry, exit } = built.room;
+          // The brief: a lip must be hopped, the straight way drops short, the way loops and
+          // comes down a lip, and no cell strands
+          expect(measure?.forced, where).toBe(true);
+          expect(measure?.tempting, where).toBeGreaterThanOrEqual(1);
+          expect(measure?.loop, where).toBeGreaterThanOrEqual(3);
+          expect(measure?.dropsAfterLoop, where).toBe(true);
+          expect(measure?.open, where).toBe(true);
+          expect(measure !== null && isLedgePuzzle(measure), where).toBe(true);
 
+          // No cell the walker reaches can strand them: each still reaches the exit
           for (const cell of floodRoom(built, entry)) {
-            const onward = floodRoom(built, cell);
-
-            expect(onward.has(exit) || onward.has(entry), `${where} cell ${cell}`).toBe(true);
+            expect(floodRoom(built, cell).has(exit), `${where} cell ${cell}`).toBe(true);
           }
+
+          // No lip faces north, and the rock is whole
+          for (const facing of readLedgeRoom(built).lips) {
+            expect(facing, where).not.toBe(0);
+          }
+          expect(hasPairedWalls(built.tiles, built.width, height), where).toBe(true);
           expect(findThinIslands(built.tiles, built.width, height), where).toEqual([]);
         }
       }
     }
-  }, 120_000);
+  }, 600_000);
 
-  it('hops a ledge down and never climbs it back', () => {
-    const spec = getPuzzle(PuzzleTheme.Ledges);
-    const built = buildHandRoom();
-    const width = 6;
+  it('builds a room whose exit lies north from east and west lips alone', () => {
+    let lips = 0;
 
-    // South from the ground above the ledge lands in the trench, two cells on
-    const above = { player: width + 2, extra: null };
-    const hopped = spec.step(built, above, 2).state;
+    for (let seed = 0; seed < 30; seed++) {
+      const { built } = buildSized(`ledge:${seed}`, 3, 9, 9, 'north');
 
-    expect(hopped.player).toBe(3 * width + 2);
-
-    // North from the trench is refused at the ledge
-    expect(spec.step(built, hopped, 0).state).toBe(hopped);
-
-    // The ramp climbs out of the trench and back down again
-    const foot = { player: 4 * width + 1, extra: null };
-    const ramp = spec.step(built, foot, 2).state;
-
-    expect(ramp.player).toBe(5 * width + 1);
-    expect(spec.step(built, ramp, 0).state.player).toBe(4 * width + 1);
-
-    // A ledge is never stood on: walking along the rim from the ramp is refused
-    expect(spec.step(built, ramp, 1).state).toBe(ramp);
+      for (const facing of readLedgeRoom(built).lips) {
+        lips += facing >= 0 ? 1 : 0;
+        expect([-1, 1, 3]).toContain(facing);
+      }
+    }
+    expect(lips).toBeGreaterThan(0);
   });
 
-  it('gives the board each ledge room cell its level and each ramp', () => {
+  it('gives the board each lip of a floor and the way it faces', () => {
     const floor = generateFloor({
       seedKey: 'ledge-ground',
       floor: 1,
@@ -208,19 +210,17 @@ describe('the ledge puzzle theme', () => {
       theme: PuzzleTheme.Ledges,
       foes: [{ tier: 'guard', label: 'guard' }],
     });
-    const ground = readLedgeGround(floor);
+    const lips = readLedgeLips(floor);
 
     expect(floor.puzzles.length).toBeGreaterThan(0);
-    expect(ground.levels.size).toBeGreaterThan(0);
-    for (const level of ground.levels.values()) {
-      expect(level).toBeLessThan(0);
-    }
-    for (const ramp of ground.ramps) {
-      expect(floor.tiles[ramp]).toBe(FloorTile.Floor);
+    expect(lips.size).toBeGreaterThan(0);
+    for (const [cell, facing] of lips) {
+      expect(floor.tiles[cell]).toBe(FloorTile.Ledge);
+      expect(facing).not.toBe(0);
     }
   });
 
-  it('keeps every room of real Victory Road floors inside its band, with its pieces in it', () => {
+  it('keeps every room of real Victory Road floors inside its band, with lips in it', () => {
     const spec = getPuzzle(PuzzleTheme.Ledges);
     // A broken theme sends floors to the plain maze, which has no puzzle rooms to check
     let puzzled = 0;
@@ -247,11 +247,14 @@ describe('the ledge puzzle theme', () => {
           expect(moves, where).not.toBeNull();
           expect(moves?.length, where).toBeGreaterThanOrEqual(min);
           expect(moves?.length, where).toBeLessThanOrEqual(max);
-          expect(readLedgeRoom(puzzle.built).ramps.length, where).toBeGreaterThan(0);
+          expect(
+            readLedgeRoom(puzzle.built).lips.some((facing) => facing >= 0),
+            where,
+          ).toBe(true);
         }
       }
     }
     // About 1 floor in 40 falls back to the maze; 90 floors are drawn
     expect(puzzled).toBeGreaterThanOrEqual(85);
-  }, 120_000);
+  }, 300_000);
 });

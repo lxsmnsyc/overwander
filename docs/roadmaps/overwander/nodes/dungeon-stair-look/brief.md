@@ -1,7 +1,7 @@
 ---
 id: dungeon-stair-look
 title: Floor stairs drawn like a modern mainline staircase
-status: todo
+status: active
 priority: must
 type: feature
 outline: false

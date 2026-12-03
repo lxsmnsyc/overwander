@@ -10,6 +10,13 @@
 - Near walls: a wall that would hide the ground behind it from the camera is cut down to a rim (`readWallLevel`, `CUT_RIM`), as in the mainline buildings. The cut follows the camera's quarter turn. Without it, a player standing on the south row of the League hall was hidden behind the wall.
 - No face drops into rock that draws nothing (`isFaceShown`), which removed long faces running off into the dark below a room.
 
+## Follow-up: taller walls, back faces culled
+
+- An upright wall stands one level over its own (`UPRIGHT_EXTRA`): four cell widths, which the camera's tilt shows as about two tiles. The walk layer and the stair's own rise do not change.
+- A tall face is cut into bands one level high (`splitFace`), so its art repeats rather than stretching. The stair window is in the band at the foot.
+- A face turned away from the camera is culled: `FrontSide` with outward winding in WebGL, and a winding test on screen in the 2D fallback.
+- Renders: `renders/tall-*.png`.
+
 ## Tests
 
 - `pnpm exec vitest run test/canvas`: 450 passed. New cases cover the top-only upright cell, the upright stair, which skins are upright, the near-wall cut at two turns, and `isFaceShown`.

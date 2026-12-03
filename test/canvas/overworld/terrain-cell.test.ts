@@ -3,9 +3,11 @@ import Biome, { isOpenSea } from '../../../src/data/ids/biome';
 import {
   CUT_RIM,
   type CellLook,
+  UPRIGHT_EXTRA,
   isFaceShown,
   layersAt,
   readWallLevel,
+  splitFace,
 } from '../../../src/canvas/overworld/terrain-cell';
 import type { TerrainRole, TerrainTiles } from '../../../src/canvas/overworld/terrain-tiles';
 
@@ -254,11 +256,11 @@ describe('an upright wall in front of the camera', () => {
     // The camera looks north: the south wall would hide the floor, the north one backs it
     expect(read(2, 4)).toBe(CUT_RIM);
     expect(read(2, 5)).toBe(CUT_RIM);
-    expect(read(2, 0)).toBe(1);
-    expect(read(0, 2)).toBe(1);
+    expect(read(2, 0)).toBe(1 + UPRIGHT_EXTRA);
+    expect(read(0, 2)).toBe(1 + UPRIGHT_EXTRA);
     // Turned half round, the north wall is the near one
     expect(read(2, 0, 2)).toBe(CUT_RIM);
-    expect(read(2, 4, 2)).toBe(1);
+    expect(read(2, 4, 2)).toBe(1 + UPRIGHT_EXTRA);
   });
 
   it('drops a face only to ground, or to a wall that is drawn', () => {
@@ -266,5 +268,20 @@ describe('an upright wall in front of the camera', () => {
     expect(isFaceShown(level, upright, 0, 0)).toBe(true);
     // Rock two cells from the floor draws nothing, so no face drops into it
     expect(isFaceShown(level, upright, -1, 2)).toBe(false);
+  });
+});
+
+describe('the bands of an upright face', () => {
+  it('repeats a tile for each level and shows the top of one in a short band', () => {
+    const bands = splitFace(0, 0, 5, 2);
+
+    expect(bands.map((band) => band.from)).toEqual([
+      [0, 2],
+      [2, 4],
+      [4, 5],
+    ]);
+    expect(bands.map((band) => band.share)).toEqual([1, 1, 0.5]);
+    // A rim lower than a tile is one band showing its top
+    expect(splitFace(0, 0, 0.3, 2)).toEqual([{ from: [0, 0.3], to: [0, 0.3], share: 0.15 }]);
   });
 });

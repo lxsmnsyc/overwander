@@ -6,6 +6,7 @@ import {
   Color,
   DoubleSide,
   DynamicDrawUsage,
+  FrontSide,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -30,6 +31,7 @@ import terrainCell, {
   composeFace,
   isFaceShown,
   readWallLevel,
+  splitFace,
 } from '../overworld/terrain-cell';
 import SceneMarks from './scene-marks';
 import createGateMeshes, { type GateMeshes, type ScenePlacedGate } from './gate-mesh';
@@ -358,7 +360,8 @@ export default function createBoardScene(
   const faceMaterial = new MeshBasicMaterial({
     map: faceTexture,
     alphaTest: 0.5,
-    side: DoubleSide,
+    // A face turned away from the camera is always behind its wall's top
+    side: FrontSide,
     vertexColors: true,
   });
   const faceShape = new BufferGeometry();
@@ -381,7 +384,7 @@ export default function createBoardScene(
     const slots = new Map<HTMLCanvasElement, number>();
     const points: number[] = [];
     const uvs: number[] = [];
-    const laid: { slot: number; at: number }[] = [];
+    const laid: { slot: number; at: number; share: number }[] = [];
 
     faceCells = [];
 
@@ -422,21 +425,37 @@ export default function createBoardScene(
             continue;
           }
 
-          let slot = slots.get(art);
-
-          if (slot == null) {
-            slot = slots.size;
-            slots.set(art, slot);
-          }
-
           const fromX = x - middle + side.from[0];
           const fromZ = z - middle + side.from[1];
           const toX = x - middle + side.to[0];
           const toZ = z - middle + side.to[1];
 
-          laid.push({ slot, at: points.length / 3 });
-          points.push(fromX, top, fromZ, toX, top, toZ, toX, lowTo, toZ, fromX, lowFrom, fromZ);
-          faceCells.push([x, z]);
+          // A band of face for each level, the stair's window in the one at the foot
+          for (const [index, band] of splitFace(lowFrom, lowTo, top, STEP).entries()) {
+            const tile = index === 0 ? art : composeFace(face, null);
+            let slot = slots.get(tile);
+
+            if (slot == null) {
+              slot = slots.size;
+              slots.set(tile, slot);
+            }
+            laid.push({ slot, at: points.length / 3, share: band.share });
+            points.push(
+              fromX,
+              band.from[1],
+              fromZ,
+              toX,
+              band.to[1],
+              toZ,
+              toX,
+              band.to[0],
+              toZ,
+              fromX,
+              band.from[0],
+              fromZ,
+            );
+            faceCells.push([x, z]);
+          }
         }
       }
     }
@@ -453,17 +472,20 @@ export default function createBoardScene(
         paint.drawImage(art, slot * TILE, 0);
       }
     }
-    for (const { slot } of laid) {
+    for (const { slot, share } of laid) {
       const u0 = (slot * TILE + 0.5) / facePage.width;
       const u1 = (slot * TILE + TILE - 0.5) / facePage.width;
+      // A short band shows the top of the tile
+      const foot = 1 - share;
 
-      uvs.push(u0, 1, u1, 1, u1, 0, u0, 0);
+      uvs.push(u0, 1, u1, 1, u1, foot, u0, foot);
     }
 
     const order: number[] = [];
 
     for (const { at } of laid) {
-      order.push(at, at + 1, at + 2, at, at + 2, at + 3);
+      // Wound counter-clockwise seen from outside the wall, so the side facing away is culled
+      order.push(at, at + 2, at + 1, at, at + 3, at + 2);
     }
     faceShape.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
     faceShape.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2));

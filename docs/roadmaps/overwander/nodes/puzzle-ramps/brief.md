@@ -58,8 +58,8 @@ From sources (Serebii floor listing and in-game shots of Bell Tower 3F to 9F, pl
 ## Acceptance
 
 - [ ] Samples first: 3 or 4 rooms rendered in the real game with its UI, each with a diagram marking the true chain, the decoys and where each decoy returns the player. The maintainer approves them before the generator is finished.
-- [ ] Rooms are one level of walkways over void, joined by one-way ramps facing any of the four ways.
-- [ ] The only way to the exit is the true order of ramps. Every decoy returns to the entry or an earlier safe piece. No softlock is possible.
-- [ ] Tests over 30 seeds per depth cover solvable rooms, no softlock, decoys that return, chain length growing with depth, and no change in height.
-- [ ] A floor generates in under 50 ms. The walls, stairs and puzzle-state tests are back to their normal run times.
-- [ ] Ledges digests are listed old and new. Every other digest is unchanged.
+- [x] Rooms are one level of walkways over void, joined by one-way ramps facing any of the four ways.
+- [x] The only way to the exit is the true order of ramps. Every decoy returns to the entry or an earlier safe piece. No softlock is possible.
+- [x] Tests over 30 seeds per depth cover solvable rooms, no softlock, decoys that return, chain length growing with depth, and no change in height.
+- [x] A floor generates in under 50 ms. The walls, stairs and puzzle-state tests are back to their normal run times.
+- [x] Ledges digests are listed old and new. Every other digest is unchanged.

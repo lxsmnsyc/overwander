@@ -72,6 +72,11 @@ export interface PuzzleRoomSpec {
    */
   size?: RoomSize;
   /**
+   * The floor cells where the room holds a pickup, which the floor makes into stashes the
+   * walker opens by facing them, as a stash in a dead end is
+   */
+  stashes?(built: BuiltRoom): number[];
+  /**
    * Present on a floor-level theme: the floor is laid out as the theme's wing, sealed
    * rooms joined only by its moves, in place of rooms joined by corridors. `solve`,
    * `step` and `band` then work on the built wing.

@@ -2580,6 +2580,7 @@ export default function createChunkView(
       level: (x: number, y: number) => ground.level(x, y),
       seam: (x: number, y: number) => ground.seam(x, y),
       bare: (x: number, y: number) => ground.bare?.(x, y) === true,
+      corner: (x: number, y: number) => ground.corner?.(x, y) ?? null,
       mark: (x: number, y: number, standing: boolean) => ground.mark?.(x, y, standing) ?? null,
     };
 

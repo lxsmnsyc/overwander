@@ -70,6 +70,12 @@ export interface BoardGround {
    */
   bare?: (x: number, y: number) => boolean;
   /**
+   * How low the ground lies at the corner that is the top left of a cell, in levels, where
+   * the board's own rule (the lowest of the four cells that meet there) is not it: a
+   * dungeon's chasm and ramps. Null leaves the rule to hold
+   */
+  corner?: (x: number, y: number) => number | null;
+  /**
    * A mark laid into the ground of a cell, where the board has one: a
    * dungeon's hole, switch or floor barrier, drawn as part of the floor
    */

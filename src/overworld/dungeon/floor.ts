@@ -343,6 +343,20 @@ function drawFloor(request: FloorRequest, seed: string, fine: boolean): Floor | 
     return null;
   }
 
+  // A room that holds pickups of its own makes each a stash
+  for (const puzzle of puzzles) {
+    const cells = getPuzzle(puzzle.theme).stashes?.(puzzle.built) ?? [];
+
+    for (const [at, cell] of cells.entries()) {
+      contents.stashes.push({
+        id: `${request.floor}:${puzzle.room}:room${at}`,
+        room: puzzle.room,
+        cell,
+        branch: false,
+      });
+    }
+  }
+
   // Rock the board would draw as a pyramid is widened or opened once the floor's contents are
   // placed, since a block carved into a wall can leave one; a floor it cannot mend is drawn again
   const walled: WallPuzzle[] = [];

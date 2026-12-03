@@ -55,12 +55,12 @@ function mixPixel(one: Rgba, two: Rgba, share: number): Rgba {
 /** The mark a cell of a ledge room is laid with, made once for each look and palette */
 export function findLedgeMark(look: LedgeLook, palette: StairPalette | null): CellMark {
   const tint = palette == null ? 'cave' : `${palette.tread.join(',')}:${palette.dark.join(',')}`;
-  let id = 'void';
+  let id = `void:${look.kind === 'void' ? look.high : 0}`;
 
   if (look.kind === 'plank') {
-    id = `plank:${look.open}:${look.reward ? 'gold' : 'plain'}`;
+    id = `plank:${look.open}`;
   } else if (look.kind === 'ramp') {
-    id = `ramp:${look.facing}`;
+    id = `ramp:${look.facing}:${look.part}`;
   }
 
   const name = `ledge:${id}:${tint}`;
@@ -79,26 +79,36 @@ export function findLedgeMark(look: LedgeLook, palette: StairPalette | null): Ce
   };
   const made = makeMark(name, (x, y) => {
     if (look.kind === 'plank') {
-      return readPlankPixel(look.open, look.reward, x, y, colours);
+      return readPlankPixel(look.open, x, y, colours);
     }
     return look.kind === 'ramp'
       ? readRampPixel(look.facing, x, y, colours)
-      : readVoidPixel(x, y, colours);
+      : readVoidPixel(look.high, x, y, colours);
   });
 
   MARKS.set(name, made);
   return made;
 }
 
-/** One pixel of the void: the dark, with braces far down that join across cells */
-export function readVoidPixel(x: number, y: number, colours: Colours): Rgba {
+/**
+ * One pixel of the void: the dark under the scaffold, with braces far down that join across
+ * cells. A side that borders a plank is shadowed by it, so the drop reads as deep
+ */
+export function readVoidPixel(high: number, x: number, y: number, colours: Colours): Rgba {
   const beam = x % 8 === 3 || y % 8 === 3;
   const cross = (x + y) % 8 === 0;
+  let base = mixPixel(colours.dark, colours.deep, 0.35);
 
   if (beam) {
-    return mixPixel(colours.dark, colours.deep, 0.9);
+    base = mixPixel(colours.dark, colours.deep, 0.9);
+  } else if (cross) {
+    base = mixPixel(colours.dark, colours.deep, 0.6);
   }
-  return cross ? mixPixel(colours.dark, colours.deep, 0.45) : colours.dark;
+
+  // The nearer a pixel lies to a walkway, the more of the walkway's shadow it takes
+  const depth = readEdgeDepth(high, x, y);
+
+  return depth < 6 ? mixPixel(base, colours.deep, 0.7 - depth * 0.1) : base;
 }
 
 /** How far a pixel lies inside the edge of a side that borders void, 0 at the edge */
@@ -120,14 +130,8 @@ function readEdgeDepth(open: number, x: number, y: number): number {
   return depth;
 }
 
-/** One pixel of a plank: boards across the walk, an edge toward the void, a coin on a reward */
-export function readPlankPixel(
-  open: number,
-  reward: boolean,
-  x: number,
-  y: number,
-  colours: Colours,
-): Rgba {
+/** One pixel of a plank: boards across the walk and an edge toward the void */
+export function readPlankPixel(open: number, x: number, y: number, colours: Colours): Rgba {
   const depth = readEdgeDepth(open, x, y);
 
   if (depth === 0) {
@@ -138,18 +142,6 @@ export function readPlankPixel(
   }
   if (depth === 2) {
     return colours.frameLit;
-  }
-
-  // The coin: a gold disc with a lit rim
-  if (reward) {
-    const out = Math.hypot(x - 7.5, y - 7.5);
-
-    if (out > 3.2 && out < 4.2) {
-      return [150, 104, 20, 255];
-    }
-    if (out < 4.2) {
-      return out < 1.6 ? [255, 238, 150, 255] : [240, 190, 50, 255];
-    }
   }
 
   // Boards run across the walk, four rows each, with a dark seam between and a grain
@@ -193,12 +185,13 @@ export function readRampPixel(facing: Direction, x: number, y: number, colours: 
     return colours.frameShade;
   }
 
-  // The chevron, its point toward the way the ramp rises
+  // The chevron, its point toward the way the ramp rises: a broad dark band with a bright edge,
+  // so the direction reads on the flat board where there is no slope to see
   const reach = Math.abs(across - 7.5);
   const band = along - (11 - reach * 0.9);
 
-  if (reach <= 4.6 && band >= -0.6 && band < 2.2) {
-    return colours.dark;
+  if (reach <= 5.4 && band >= -1.8 && band < 3.4) {
+    return band < -0.8 || band >= 2.4 ? colours.frameLit : colours.dark;
   }
 
   // Boards across the slope, darker low and lighter high, a seam between each two

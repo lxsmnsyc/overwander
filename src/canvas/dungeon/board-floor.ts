@@ -27,7 +27,11 @@ import { findArrowMark, findSpinnerMark, findStopMark } from './painters/conveyo
 import { type FlightPart, findFlightMark, findMatMark } from './painters/flight';
 import { findStairMark } from './painters/stairs';
 import { findLedgeMark } from './painters/ledges';
-import { readLedgeLooks } from '../../overworld/dungeon/puzzles/ledges';
+import {
+  LEDGE_DROP,
+  readLedgeCells,
+  readLedgeCorner,
+} from '../../overworld/dungeon/puzzles/ledges';
 import { findCurrentMark, findSandbarMark } from './painters/currents';
 import { findCrackedMark } from './painters/cracked';
 import { type DoorLook, findDoorMark, findKeyMark } from './painters/doors';
@@ -440,7 +444,7 @@ export function readFloorBoard(
   // A board cell's floor cell; off the grid it is rock, which nothing below asks about
   const cellAt = (x: number, y: number): number => (originY + y) * floor.width + originX + x;
   const marks = readBoulderMarks(walk);
-  const ledgeLooks = readLedgeLooks(floor);
+  const ledgeLooks = readLedgeCells(floor);
   const cracks = readBrokenTiles(walk);
 
   // A tile still cracking stands whole until it gives way
@@ -501,8 +505,18 @@ export function readFloorBoard(
 
         return climb[row] + (rock(x, y) ? 1 : 0);
       }
+      // A ledge room's void lies deep and a ramp rises over the planks
+      const ledge = ledgeLooks.get(cellAt(x, y));
+
+      if (ledge?.kind === 'void') {
+        return -LEDGE_DROP;
+      }
+      if (ledge?.kind === 'ramp') {
+        return ledge.rise;
+      }
       return rock(x, y) ? 1 : 0;
     },
+    corner: (x, y) => readLedgeCorner(floor, originX + x, originY + y),
     // A flight is a face with a way through: drawn as a slope, never as a cliff
     seam: (x, y) => !rock(x, y) && flightAt.has(cellAt(x, y)),
     bare: (x, y) => rock(x, y),

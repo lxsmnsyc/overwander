@@ -38,6 +38,8 @@ export interface CellLook {
   seam?: (x: number, y: number) => boolean;
   /** Whether nothing is drawn here but a cliff and the ground under it: a cave's rock. */
   bare?: (x: number, y: number) => boolean;
+  /** How low the ground lies at a cell's top left corner, in levels, where the lowest of four is not it. */
+  corner?: (x: number, y: number) => number | null;
   /**
    * A mark laid into the ground itself, over every layer of the cell,
    * where the caller has one: a dungeon's hole, switch or floor barrier.

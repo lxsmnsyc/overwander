@@ -391,6 +391,12 @@ export default function createBoardScene(
      */
     const sunken = (cx: number, cz: number): number => {
       let low = Number.POSITIVE_INFINITY;
+      // A chasm and a ramp name their own corners: the lowest of four cells would sink a plank's edge
+      const named = laidBack ? look.corner?.(origin[0] + cx, origin[1] + cz) : null;
+
+      if (named != null) {
+        return named * STEP;
+      }
 
       for (const [ox, oz] of SQUARES) {
         const ax = cx + ox;

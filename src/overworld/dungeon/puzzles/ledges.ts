@@ -67,7 +67,8 @@ export type LedgeRampKind = 'chain' | 'decoy' | 'funnel' | 'return';
 
 /** One ramp: the cell it stands on, the way it faces and the pieces it joins */
 export interface LedgeRamp {
-  cell: number;
+  /** The `GAP` cells it covers, in the order the walker crosses them */
+  cells: number[];
   facing: Direction;
   /** Indices into `pieces` */
   from: number;
@@ -85,7 +86,7 @@ export interface LedgeRoom {
   ramps: LedgeRamp[];
   /** Piece indices from the entry piece to the exit piece */
   chain: number[];
-  /** The middle cell of each reward platform, as room indices */
+  /** The cell a reward stands on in each reward platform, as room indices: a stash the walker faces and opens */
   rewards: number[];
 }
 
@@ -107,7 +108,10 @@ const STEP_X = [0, 1, 0, -1];
 const STEP_Y = [-1, 0, 1, 0];
 
 /** How many lattices are cut, and how many chains drawn on each, before the length gives way */
-const LATTICES = 32;
+const LATTICES = 24;
+
+/** The width of the void between two slots, in cells: a ramp is this long and the drop beside it is this wide */
+const GAP = 2;
 const DRAWS = 5;
 
 /** How many slots of a branch are new at most */
@@ -124,7 +128,8 @@ export default function createLedgePuzzle(): PuzzleRoomSpec {
     band: getLedgeBand,
     step: stepLedgeRoom,
     tiles: [FloorTile.Ledge, FloorTile.Void, FloorTile.Plank],
-    size: [15, 17, 11, 13],
+    size: [23, 25, 17, 19],
+    stashes: listLedgeStashes,
   };
 }
 
@@ -169,6 +174,10 @@ function getLedgeGrid(built: BuiltRoom): LedgeGrid {
 
     grid.shut[index] = tile === FloorTile.Void || tile === FloorTile.Wall ? 1 : 0;
   }
+  // A reward stands on its cell, which the walker faces and opens rather than stands on
+  for (const index of readLedgeRoom(built).rewards) {
+    grid.shut[index] = 1;
+  }
 
   GRIDS.set(built, grid);
   return grid;
@@ -185,10 +194,10 @@ function stepGrid(grid: LedgeGrid, index: number, direction: Direction): number 
 /**
  * One step of the walker by room index, the rule every search and
  * `step` share. A plank is walked, void is not. A ramp is never stood
- * on: walking into it the way it faces carries the walker over it onto
- * the plank beyond (two cells in one move, the hop the earlier ledge
- * rooms used), and walking into it any other way goes nowhere. A move
- * that goes nowhere answers the same index
+ * on: walking into it the way it faces carries the walker over all of
+ * it onto the plank beyond in one move (the hop the earlier ledge rooms
+ * used), and walking into it any other way goes nowhere. A move that
+ * goes nowhere answers the same index
  */
 function moveLedges(grid: LedgeGrid, player: number, direction: Direction): number {
   const to = stepGrid(grid, player, direction);
@@ -203,8 +212,12 @@ function moveLedges(grid: LedgeGrid, player: number, direction: Direction): numb
     return player;
   }
 
-  const beyond = stepGrid(grid, to, direction);
+  // Over every cell of the ramp, which all face the same way
+  let beyond = stepGrid(grid, to, direction);
 
+  while (beyond >= 0 && grid.lip[beyond] === direction) {
+    beyond = stepGrid(grid, beyond, direction);
+  }
   return beyond >= 0 && grid.shut[beyond] === 0 && grid.lip[beyond] < 0 ? beyond : player;
 }
 
@@ -235,25 +248,42 @@ function solveLedgeRoom(built: BuiltRoom): Direction[] | null {
 
 /** What the board draws of one cell of a ledge room */
 export type LedgeLook =
-  | { kind: 'void' }
-  | { kind: 'plank'; open: number; reward: boolean }
-  | { kind: 'ramp'; facing: Direction };
+  | { kind: 'void'; high: number }
+  | { kind: 'plank'; open: number }
+  | { kind: 'ramp'; facing: Direction; part: number; rise: number };
 
-const LOOKS = new WeakMap<Floor, Map<number, LedgeLook>>();
+/** How deep the void lies under the planks, in the board's levels */
+export const LEDGE_DROP = 3;
+
+/** How high a ramp rises over the planks at the end it is crossed toward, in levels */
+export const RAMP_RISE = 0.5;
+
+/** What the board knows of the ledge rooms on a floor */
+interface LedgeLooks {
+  /** Each cell of a ledge room, by floor cell */
+  cells: Map<number, LedgeLook>;
+  /** The height of the corner points a ramp lifts, by `y * width + x` of the point (the cell it is the top left of) */
+  bumps: Map<number, number>;
+  width: number;
+}
+
+const LOOKS = new WeakMap<Floor, LedgeLooks>();
 
 /**
  * What the board draws of the ledge rooms on a floor: for each ramp, plank
- * and void cell, as floor cells. A plank's `open` has a bit (1 north, 2
- * east, 4 south, 8 west) for each side that borders void
+ * and void cell, as floor cells. A plank's `open` and a void's `high` have a
+ * bit (1 north, 2 east, 4 south, 8 west) for each side that borders void or
+ * walkway
  */
-export function readLedgeLooks(floor: Floor): Map<number, LedgeLook> {
+function readLedgeLooks(floor: Floor): LedgeLooks {
   const kept = LOOKS.get(floor);
 
   if (kept != null) {
     return kept;
   }
 
-  const looks = new Map<number, LedgeLook>();
+  const cells = new Map<number, LedgeLook>();
+  const bumps = new Map<number, number>();
 
   for (const puzzle of floor.puzzles) {
     if (puzzle.theme !== PuzzleTheme.Ledges || !isLedgeRoom(puzzle.built.extra)) {
@@ -261,35 +291,127 @@ export function readLedgeLooks(floor: Floor): Map<number, LedgeLook> {
     }
 
     const { room, width, tiles } = puzzle.built;
-    const { lips, rewards } = puzzle.built.extra;
-    const marked = new Set<number>(rewards);
+    const { lips, ramps } = puzzle.built.extra;
 
     for (let index = 0; index < lips.length; index++) {
       const cell = getRoomCell(room, width, index);
       const tile: FloorTile = tiles[cell];
+      let void_ = 0;
+      let walk = 0;
 
-      if (tile === FloorTile.Void) {
-        looks.set(cell, { kind: 'void' });
-      } else if (tile === FloorTile.Ledge) {
-        looks.set(cell, { kind: 'ramp', facing: turnDirection(0, lips[index]) });
-      } else if (tile === FloorTile.Plank) {
-        let open = 0;
+      for (const direction of DIRECTIONS) {
+        const next = stepRoomCell(room, index, direction);
 
-        for (const direction of DIRECTIONS) {
-          const next = stepRoomCell(room, index, direction);
+        if (next >= 0) {
+          const beside: FloorTile = tiles[getRoomCell(room, width, next)];
 
-          if (next >= 0) {
-            const beside: FloorTile = tiles[getRoomCell(room, width, next)];
-
-            open |= beside === FloorTile.Void ? 1 << direction : 0;
-          }
+          void_ |= beside === FloorTile.Void ? 1 << direction : 0;
+          walk |= beside === FloorTile.Plank || beside === FloorTile.Ledge ? 1 << direction : 0;
         }
-        looks.set(cell, { kind: 'plank', open, reward: marked.has(index) });
+      }
+      if (tile === FloorTile.Void) {
+        cells.set(cell, { kind: 'void', high: walk });
+      } else if (tile === FloorTile.Plank) {
+        cells.set(cell, { kind: 'plank', open: void_ });
+      }
+    }
+
+    // A ramp rises over its cells toward the way it is crossed, and the plank it lands on
+    // slopes back down from its top, so the shape alone says which way it goes
+    for (const ramp of ramps) {
+      for (const [part, index] of ramp.cells.entries()) {
+        cells.set(getRoomCell(room, width, index), {
+          kind: 'ramp',
+          facing: turnDirection(0, ramp.facing),
+          part,
+          rise: (RAMP_RISE * (part + 1)) / ramp.cells.length,
+        });
+      }
+
+      const length = ramp.cells.length;
+      const first = getRoomCell(room, width, ramp.cells[0]);
+      const x = first % width;
+      const y = Math.floor(first / width);
+
+      for (let line = 0; line <= length; line++) {
+        const height = (RAMP_RISE * line) / length;
+        // The line's two points, across the lane: each is the top left of the cell it names
+        let one: number;
+        let two: number;
+
+        if (ramp.facing === 1) {
+          one = y * width + x + line;
+          two = one + width;
+        } else if (ramp.facing === 3) {
+          one = y * width + x + 1 - line;
+          two = one + width;
+        } else if (ramp.facing === 2) {
+          one = (y + line) * width + x;
+          two = one + 1;
+        } else {
+          one = (y + 1 - line) * width + x;
+          two = one + 1;
+        }
+        for (const point of [one, two]) {
+          bumps.set(point, Math.max(bumps.get(point) ?? 0, height));
+        }
       }
     }
   }
-  LOOKS.set(floor, looks);
-  return looks;
+
+  const made = { cells, bumps, width: floor.width };
+
+  LOOKS.set(floor, made);
+  return made;
+}
+
+/** What the board draws of each cell of the ledge rooms on a floor, by floor cell */
+export function readLedgeCells(floor: Floor): ReadonlyMap<number, LedgeLook> {
+  return readLedgeLooks(floor).cells;
+}
+
+/**
+ * The height of the corner point that is the top left of floor cell (`x`, `y`), in levels
+ * over the planks, or null where the point touches no void and the board's own rule holds.
+ * The planks stand at one level: a point touching any plank or ramp is level with them (a
+ * ramp lifts the points along it), and only a point with void on all four sides lies at the
+ * bottom of the drop, so a void two cells wide is a chasm with a sloped skirt each side
+ */
+export function readLedgeCorner(floor: Floor, x: number, y: number): number | null {
+  const { cells, bumps, width } = readLedgeLooks(floor);
+  let voids = 0;
+  let seen = 0;
+
+  for (const [dx, dy] of [
+    [-1, -1],
+    [0, -1],
+    [-1, 0],
+    [0, 0],
+  ]) {
+    const px = x + dx;
+    const py = y + dy;
+
+    if (px < 0 || py < 0 || px >= width || py >= floor.height) {
+      continue;
+    }
+    seen++;
+    voids += cells.get(py * width + px)?.kind === 'void' ? 1 : 0;
+  }
+  if (voids === 0) {
+    return bumps.get(y * width + x) ?? null;
+  }
+  return bumps.get(y * width + x) ?? (voids === seen ? -LEDGE_DROP : 0);
+}
+
+/** Floor cells where the room holds a pickup, which the floor makes into stashes */
+function listLedgeStashes(built: BuiltRoom): number[] {
+  const { room, width } = built;
+  const cells: number[] = [];
+
+  for (const index of readLedgeRoom(built).rewards) {
+    cells.push(getRoomCell(room, width, index));
+  }
+  return cells;
 }
 
 /** The room index beside `index`, or -1 past the rim */
@@ -298,18 +420,6 @@ function stepRoomCell(room: PuzzleRoom, index: number, direction: Direction): nu
   const y = Math.floor(index / room.w) + STEP_Y[direction];
 
   return x < 0 || y < 0 || x >= room.w || y >= room.h ? -1 : y * room.w + x;
-}
-
-/** The ramp cells of the ledge rooms on a floor and the way each faces, as floor cells */
-export function readLedgeLips(floor: Floor): Map<number, Direction> {
-  const lips = new Map<number, Direction>();
-
-  for (const [cell, look] of readLedgeLooks(floor)) {
-    if (look.kind === 'ramp') {
-      lips.set(cell, look.facing);
-    }
-  }
-  return lips;
 }
 
 /** A span of the room along one axis: slots are cut from spans with a one-cell gap between */
@@ -325,10 +435,10 @@ interface Lattice {
   rows: Span[];
 }
 
-/** Cuts `size` cells into `count` spans of 2 to 4 cells with a one-cell gap between each two */
+/** Cuts `size` cells into `count` spans of 2 to 4 cells with a `GAP` between each two */
 function cutSpans(rng: AleaRNG, size: number, count: number): Span[] | null {
   const sizes: number[] = [];
-  let left = size - (count - 1) - 2 * count;
+  let left = size - (count - 1) * GAP - 2 * count;
 
   if (left < 0 || left > 2 * count) {
     return null;
@@ -350,17 +460,22 @@ function cutSpans(rng: AleaRNG, size: number, count: number): Span[] | null {
 
   for (const each of sizes) {
     spans.push({ from, size: each });
-    from += each + 1;
+    from += each + GAP;
   }
   return spans;
 }
 
 /** How many slots a side is cut into: as many as fit, or one or two fewer for a freer lattice */
 function pickCount(rng: AleaRNG, size: number): number {
-  const base = Math.min(6, Math.max(3, Math.floor((size + 1) / 3)));
+  let base = 3;
+
+  while (base < 6 && size - base * GAP >= 2 * (base + 1)) {
+    base++;
+  }
+
   const fewer = base - 1 - (rollBelow(rng, 3) === 0 ? 1 : 0);
 
-  if (fewer >= 3 && size - (fewer - 1) <= 4 * fewer && rollBelow(rng, 2) === 0) {
+  if (fewer >= 3 && size - (fewer - 1) * GAP <= 4 * fewer && rollBelow(rng, 2) === 0) {
     return fewer;
   }
   return base;
@@ -419,9 +534,12 @@ function shuffleList<T>(rng: AleaRNG, list: T[]): T[] {
   return list;
 }
 
-/** The ramp between two neighbouring slots: its cell, and the cells either side of it to walk from and land on */
+/**
+ * The ramp between two neighbouring slots: its `GAP` cells in the order the walker crosses them,
+ * and the cells either side of it to walk from and to land on
+ */
 interface Gap {
-  cell: number;
+  cells: number[];
   from: number;
   to: number;
 }
@@ -432,20 +550,27 @@ function pickGap(rng: AleaRNG, lattice: Lattice, slot: number, way: Direction): 
   const col = lattice.cols[slot % count];
   const row = lattice.rows[Math.floor(slot / count)];
   const index = (x: number, y: number): number => y * room.w + x;
+  const cells: number[] = [];
 
   if (way === 1 || way === 3) {
     const y = row.from + rollBelow(rng, row.size);
-    const x = way === 1 ? col.from + col.size : col.from - 1;
     const step = way === 1 ? 1 : -1;
+    const x = way === 1 ? col.from + col.size : col.from - 1;
 
-    return { cell: index(x, y), from: index(x - step, y), to: index(x + step, y) };
+    for (let at = 0; at < GAP; at++) {
+      cells.push(index(x + step * at, y));
+    }
+    return { cells, from: index(x - step, y), to: index(x + step * GAP, y) };
   }
 
   const x = col.from + rollBelow(rng, col.size);
-  const y = way === 2 ? row.from + row.size : row.from - 1;
   const step = way === 2 ? 1 : -1;
+  const y = way === 2 ? row.from + row.size : row.from - 1;
 
-  return { cell: index(x, y), from: index(x, y - step), to: index(x, y + step) };
+  for (let at = 0; at < GAP; at++) {
+    cells.push(index(x, y + step * at));
+  }
+  return { cells, from: index(x, y - step), to: index(x, y + step * GAP) };
 }
 
 /** A link of the graph before it is laid out */
@@ -499,20 +624,19 @@ function addBranch(
   taken: Set<number>,
   at: number,
   newest: number,
-  direct = false,
 ): (() => void) | null {
   const { chain } = graph;
   const limit = at > 0 ? at - 1 : 0;
-  const route: [number, Direction, boolean][] = [];
+  const route: [number, Direction][] = [];
   const fresh: number[] = [];
 
-  // A decoy tempts when it leaves toward the exit, so the first step usually does
-  const tempting = rollBelow(rng, 4) > 0;
+  // A decoy tempts when it leaves toward the exit, so its first step always heads that way
+  // when it can: the true chain is not the only ramp that points forward
 
   function reach(here: number): boolean {
     const around = shuffleList(rng, listSlotNeighbours(lattice, here));
 
-    if (tempting && here === chain[at]) {
+    if (here === chain[at]) {
       around.sort(
         (one, two) =>
           measureSlots(lattice, one[0], graph.exit) - measureSlots(lattice, two[0], graph.exit),
@@ -521,22 +645,19 @@ function addBranch(
     for (const [next, way] of around) {
       const key = pairKey(lattice, here, next);
 
-      const place = chain.indexOf(next);
-      // A ramp straight back to a piece may share a gap with the ramp that leads on from it:
-      // two ramps side by side, one each way
-      const shared = taken.has(key);
-
-      if (shared && !(direct && place >= 0 && fresh.length === 0)) {
+      if (taken.has(key)) {
         continue;
       }
+
+      const place = chain.indexOf(next);
       const back = graph.back.get(next);
       // A chain piece before `at`, or a branch slot that returns before it, ends the branch
       const lands = place >= 0 ? place <= limit : back != null && back <= limit;
-      const alone = !direct && fresh.length === 0 && place >= 0;
+      const alone = fresh.length === 0 && place >= 0;
       const loops = at === 0 && place === 0 && fresh.length < 2;
 
       if (lands && !alone && !loops) {
-        route.push([next, way, shared]);
+        route.push([next, way]);
         taken.add(key);
         return true;
       }
@@ -550,7 +671,7 @@ function addBranch(
         continue;
       }
       fresh.push(next);
-      route.push([next, way, false]);
+      route.push([next, way]);
       taken.add(key);
       if (reach(next)) {
         return true;
@@ -575,10 +696,8 @@ function addBranch(
   const keys: number[] = [];
   let from = chain[at];
 
-  for (const [step, [slot, way, shared]] of route.entries()) {
-    if (!shared) {
-      keys.push(pairKey(lattice, from, slot));
-    }
+  for (const [step, [slot, way]] of route.entries()) {
+    keys.push(pairKey(lattice, from, slot));
     const isLast = step === route.length - 1;
     let kind: LedgeRampKind = 'funnel';
 
@@ -617,8 +736,8 @@ function addBranch(
   };
 }
 
-/** How many chain pieces a graph's growth tries before it gives up on a lattice */
-const GROW_BUDGET = 3000;
+/** How many chain pieces all the growth for one room tries before the room is given up on, so a pair of doorways no chain fits ends fast */
+const ROOM_BUDGET = 1500;
 
 /** How many different ways back a piece is given before the slot it stands in is given up */
 const WAYS_BACK = 4;
@@ -634,13 +753,11 @@ function addWayBack(
   taken: Set<number>,
   at: number,
 ): (() => void) | null {
-  for (const direct of [false, true]) {
-    for (const newest of shuffleList(rng, [1, 2, 3, 4].slice(0, BRANCH_MAX))) {
-      const undo = addBranch(rng, lattice, graph, taken, at, newest, direct);
+  for (const newest of shuffleList(rng, [1, 2, 3, 4].slice(0, BRANCH_MAX))) {
+    const undo = addBranch(rng, lattice, graph, taken, at, newest);
 
-      if (undo != null) {
-        return undo;
-      }
+    if (undo != null) {
+      return undo;
     }
   }
   return null;
@@ -651,7 +768,7 @@ function addWayBack(
  * piece joins with the ramp that leads on to it, and the moment it stands it is given its way
  * back (a branch through free slots ending before it), so a piece is placed only where one
  * fits. A dead end takes the last piece away and tries another slot. The walk is held to
- * `GROW_BUDGET` pieces placed, and answers null past it.
+ * the room's shared `work` budget, and answers null past it.
  */
 function buildGraph(
   rng: AleaRNG,
@@ -659,10 +776,10 @@ function buildGraph(
   entry: number,
   exit: number,
   length: number,
+  work: { left: number },
 ): Graph | null {
   const graph: Graph = { chain: [entry], exit, links: [], back: new Map(), ends: [] };
   const taken = new Set<number>();
-  let placed = 0;
   const bends = rollBelow(rng, 4) > 0;
 
   function grow(): boolean {
@@ -694,7 +811,7 @@ function buildGraph(
       ) {
         continue;
       }
-      if (placed++ > GROW_BUDGET) {
+      if (work.left-- <= 0) {
         return false;
       }
       graph.chain.push(next);
@@ -748,6 +865,53 @@ function buildGraph(
   return graph;
 }
 
+/**
+ * A cell of a piece for its reward to stand on: not a ramp landing, and one the piece's other
+ * cells still join without. Answers -1 when there is none
+ */
+function pickRewardCell(
+  cells: ReadonlySet<number>,
+  landings: ReadonlySet<number>,
+  width: number,
+): number {
+  const list = [...cells].sort((one, two) => one - two);
+
+  for (const cell of list) {
+    if (landings.has(cell)) {
+      continue;
+    }
+
+    // The rest must stay one piece: a walk from any other cell reaches them all
+    const rest = list.filter((other) => other !== cell);
+    const seen = new Set<number>([rest[0]]);
+    const queue = [rest[0]];
+
+    while (queue.length > 0) {
+      const at = queue.pop() ?? 0;
+
+      for (const next of [at - width, at + width, at - 1, at + 1]) {
+        const wraps = Math.abs((next % width) - (at % width)) > 1;
+
+        if (!wraps && next !== cell && cells.has(next) && !seen.has(next)) {
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+    }
+
+    // And the reward is beside at least one of them
+    let beside = false;
+
+    for (const next of [cell - width, cell + width, cell - 1, cell + 1]) {
+      beside = beside || (cells.has(next) && Math.abs((next % width) - (cell % width)) <= 1);
+    }
+    if (seen.size === rest.length && beside) {
+      return cell;
+    }
+  }
+  return -1;
+}
+
 /** The piece shapes and the room's tiles laid out from a graph */
 interface Layout {
   lips: number[];
@@ -791,17 +955,15 @@ function layGraph(
   const ramps: LedgeRamp[] = [];
 
   for (const link of graph.links) {
-    let gap = pickGap(rng, lattice, link.from, link.way);
+    const gap = pickGap(rng, lattice, link.from, link.way);
 
-    // Two ramps in one gap (a ramp straight back beside the one that leads on) take different cells
-    for (let again = 0; again < 12 && lips[gap.cell] >= 0; again++) {
-      gap = pickGap(rng, lattice, link.from, link.way);
+    for (const cell of gap.cells) {
+      lips[cell] = link.way;
     }
-    lips[gap.cell] = link.way;
     ports.get(link.from)?.push(gap.from);
     ports.get(link.to)?.push(gap.to);
     ramps.push({
-      cell: gap.cell,
+      cells: gap.cells,
       facing: link.way,
       from: indexOfSlot.get(link.from) ?? 0,
       to: indexOfSlot.get(link.to) ?? 0,
@@ -837,8 +999,6 @@ function layGraph(
     const hub = mine[0];
 
     // The platform is a small rectangle in the slot; a plank piece has none, only its paths
-    let centre = hub;
-
     if (platform) {
       const wide = Math.min(col.size, reward ? 3 : 2 + rollBelow(rng, 2));
       const tall = Math.min(row.size, reward ? 3 : 2 + rollBelow(rng, 2));
@@ -859,7 +1019,7 @@ function layGraph(
           cells.add(y * room.w + x);
         }
       }
-      centre = (y0 + Math.floor(tall / 2)) * room.w + x0 + Math.floor(wide / 2);
+      const centre = (y0 + Math.floor(tall / 2)) * room.w + x0 + Math.floor(wide / 2);
       // The platform joins the hub's path through its own middle
       mine.push(centre);
     }
@@ -887,15 +1047,18 @@ function layGraph(
     for (const cell of cells) {
       planks[cell] = 1;
     }
-    if (reward) {
-      rewards.push(centre);
+    // The reward stands on a cell no walk passes through, so the rest of the piece still joins
+    const stash = reward ? pickRewardCell(cells, new Set(ports.get(slot)), room.w) : -1;
+
+    if (stash >= 0) {
+      rewards.push(stash);
     }
     pieces.push({
       slot,
       order: graph.chain.indexOf(slot),
       back: graph.back.get(slot) ?? -1,
       cells: [...cells].sort((one, two) => one - two),
-      reward,
+      reward: stash >= 0,
     });
   }
   return { lips, planks, pieces, ramps, rewards };
@@ -920,8 +1083,10 @@ function drawLayout(
   exitIndex: number,
   want: number,
 ): Drawn | null {
+  const work = { left: ROOM_BUDGET };
+
   for (const exact of [true, false]) {
-    for (let attempt = 0; attempt < LATTICES; attempt++) {
+    for (let attempt = 0; attempt < LATTICES && work.left > 0; attempt++) {
       const cols = cutSpans(rng, room.w, pickCount(rng, room.w));
       const rows = cutSpans(rng, room.h, pickCount(rng, room.h));
 
@@ -949,7 +1114,7 @@ function drawLayout(
       lengths.sort((one, two) => Math.abs(one - want) - Math.abs(two - want) || one - two);
       for (let draw = 0; draw < DRAWS; draw++) {
         for (const length of lengths) {
-          const graph = buildGraph(rng, lattice, entry, exit, length);
+          const graph = buildGraph(rng, lattice, entry, exit, length, work);
 
           if (graph != null) {
             return {

@@ -158,8 +158,10 @@ describe('the carpet of a hall', () => {
 
     expect(carpet.has(seat)).toBe(true);
     expect(carpet.has(seat + floor.width)).toBe(true);
-    // The cell that draws the way in itself stays bare
-    expect(carpet.has(floor.entry)).toBe(false);
+    // The way in is the carpet's own foot, and the carpet is three cells wide there
+    expect(carpet.has(floor.entry)).toBe(true);
+    expect(carpet.has(floor.entry - 1)).toBe(true);
+    expect(carpet.has(floor.entry + 1)).toBe(true);
   });
 
   it('is kept for the floor it was read from', () => {

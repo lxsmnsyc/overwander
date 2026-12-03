@@ -32,9 +32,9 @@ The grand approaches (`dungeon-grand-approaches`) are flat: the flights are step
 
 ## Acceptance
 
-- [ ] Every flight climbs: each step row is a terrace level higher than the one below, so each hall stands higher than the last and the Champion and the legend stand highest. The flight's sides are cliff faces, drawn in both renderers.
-- [ ] Lengths: Elite Four links at least 10 cells, the Champion's longer, the Summit's longest; a test keeps the order.
-- [ ] The League floor is entered from the south end of the first hall, centred on the carpet, walking north; no wall stair in a corner beside a flight.
-- [ ] The carpet is 3 cells wide and runs from the entrance up each flight to each member and the Champion.
-- [ ] Seals, member sight, legacy run mapping and the hall looks keep working; their tests pass.
-- [ ] Renders in the real game with its UI at phone and desktop, shown to the maintainer before landing.
+- [x] Every flight climbs: each step row is a terrace level higher than the one below, so each hall stands higher than the last and the Champion and the legend stand highest. The flight's sides are cliff faces, drawn in both renderers.
+- [x] Lengths: Elite Four links at least 10 cells, the Champion's longer, the Summit's longest; a test keeps the order.
+- [x] The League floor is entered from the south end of the first hall, centred on the carpet, walking north; no wall stair in a corner beside a flight.
+- [x] The carpet is 3 cells wide and runs from the entrance up each flight to each member and the Champion.
+- [x] Seals, member sight, legacy run mapping and the hall looks keep working; their tests pass.
+- [ ] Renders in the real game with its UI at phone and desktop, shown to the maintainer before landing (taken and viewed by the worker; not yet shown to the maintainer).

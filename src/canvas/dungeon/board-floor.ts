@@ -40,6 +40,7 @@ import {
 } from '../../overworld/dungeon/puzzles/conveyors';
 import { isExitOpen, readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
 import { findClueRocks } from '../../overworld/dungeon/puzzles/clues';
+import { readApproachLevels } from '../../overworld/dungeon/approach';
 import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
 import { readStoneRoom, readStoneState } from '../../overworld/dungeon/puzzles/stones';
 import { type FloorLook, getFoeSheet, isRock, readSkinAt } from './look';
@@ -479,6 +480,8 @@ export function readFloorBoard(
   // A hall's carpet, which the board draws as paving; any other floor is paved as its look says
   const runner = skin?.spec.carpet == null ? null : readRunner(floor);
   const flightAt = mapFlightCells(floor);
+  // The rows of a floor of flights climb: each stands a level higher than the one south of it
+  const climb = (floor.flights?.length ?? 0) > 0 ? readApproachLevels(floor) : null;
   const ground: BoardGround = {
     margin: FLOOR_BOARD_MARGIN,
     role: (x, y) => (rock(x, y) ? 'wall' : 'ground'),
@@ -503,8 +506,16 @@ export function readFloorBoard(
     road: (x, y) => !rock(x, y) && (runner == null ? look.paved : runner.has(cellAt(x, y))),
     route: () => false,
     town: () => false,
-    level: (x, y) => (rock(x, y) ? 1 : (terraces.levels.get(cellAt(x, y)) ?? 0) * LEDGE_DROP),
-    seam: (x, y) => !rock(x, y) && terraces.ramps.has(cellAt(x, y)),
+    level: (x, y) => {
+      if (climb != null) {
+        const row = Math.min(Math.max(originY + y, 0), floor.height - 1);
+
+        return climb[row] + (rock(x, y) ? 1 : 0);
+      }
+      return rock(x, y) ? 1 : (terraces.levels.get(cellAt(x, y)) ?? 0) * LEDGE_DROP;
+    },
+    // A flight is a face with a way through: drawn as a slope, never as a cliff
+    seam: (x, y) => !rock(x, y) && (terraces.ramps.has(cellAt(x, y)) || flightAt.has(cellAt(x, y))),
     bare: (x, y) => rock(x, y),
     mark: (x, y, laidBack) => {
       if (rock(x, y)) {
@@ -525,7 +536,8 @@ export function readFloorBoard(
 
       const cell = cellAt(x, y);
 
-      if (cell === floor.entry) {
+      // A floor of flights is walked in from the south end of its first hall: no stair to mark
+      if (cell === floor.entry && climb == null) {
         return findStairMark('up-floor', skinAt(y)?.spec.stair);
       }
       if (cell === floor.stairs) {

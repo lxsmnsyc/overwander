@@ -1,3 +1,4 @@
+import { CARPET_WIDTH } from '../../data/overworld/dungeon-approaches';
 import type { Floor } from '../../overworld/dungeon/floor';
 import { isRock } from './look';
 
@@ -88,6 +89,27 @@ function findPath(floor: Floor, from: number, to: number): number[] {
   return [];
 }
 
+/**
+ * The carpet of a floor of flights: `CARPET_WIDTH` columns on the way in's
+ * column, from the way in's row to the row of the last seat, so it runs up
+ * every flight to every member and the Champion
+ */
+function readFlightRunner(floor: Floor, goal: number): Set<number> {
+  const cells = new Set<number>();
+  const column = floor.entry % floor.width;
+  const side = CARPET_WIDTH >> 1;
+  const top = Math.floor(goal / floor.width);
+
+  for (let row = Math.floor(floor.entry / floor.width); row >= top; row--) {
+    for (let x = column - side; x <= column + side; x++) {
+      if (!isRock(floor, x, row)) {
+        cells.add(row * floor.width + x);
+      }
+    }
+  }
+  return cells;
+}
+
 /** The cells a hall's carpet is laid on, kept for the floor */
 export default function readRunner(floor: Floor): Set<number> {
   const kept = runners.get(floor);
@@ -96,8 +118,16 @@ export default function readRunner(floor: Floor): Set<number> {
     return kept;
   }
 
-  const cells = new Set<number>();
   const goal = findGoal(floor);
+
+  if (goal != null && (floor.flights?.length ?? 0) > 0) {
+    const cells = readFlightRunner(floor, goal);
+
+    runners.set(floor, cells);
+    return cells;
+  }
+
+  const cells = new Set<number>();
 
   if (goal != null) {
     for (const cell of findPath(floor, floor.entry, goal)) {

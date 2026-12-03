@@ -1,4 +1,4 @@
-import { STAIRS_WIDTH } from '../../data/overworld/dungeon-approaches';
+import { STAIRS_WIDTH, STEP_RISE } from '../../data/overworld/dungeon-approaches';
 import { FloorTile } from '../../data/overworld/dungeon-floors';
 import type {
   Floor,
@@ -20,18 +20,19 @@ import type {
  * and only the foes' names differ.
  *
  * Each hall is nine cells wide and each flight five, centred, so the rock
- * either side of a flight is two cells at least and paired. A flight is
- * walkable ground, drawn as steps by the board. A sealed flight is shut by
- * a row of seal doors across its foot until the guard of the hall at its
+ * either side of a flight is two cells at least and paired. The way in is
+ * the south end of the first hall, on the middle column, which the carpet
+ * follows north to the last seat. A flight is walkable ground that
+ * climbs: every step row stands `STEP_RISE` levels over the row south of
+ * it (`readApproachLevels`), so each hall stands higher than the last and
+ * the rock beside a flight is a cliff face. A sealed flight is shut by a
+ * row of seal doors across its foot until the guard of the hall at its
  * foot is beaten, which the walker's rules and the solver both read.
  */
 
 /** A hall's width, and the rock round the whole floor */
 const HALL_WIDTH = 9;
 const MARGIN = 2;
-
-/** The column the walker comes in at, set into the top row of the first hall */
-const ENTRY_AT = 3;
 
 /** What an approach is made of, from the south up */
 export interface ApproachSpec {
@@ -177,7 +178,8 @@ export function buildApproach(request: FloorRequest, spec: ApproachSpec): Floor 
     width,
     height,
     tiles,
-    entry: rooms[0].y * width + ENTRY_AT,
+    // The way in is the south end of the first hall, on the middle of the carpet, walking north
+    entry: (rooms[0].y + rooms[0].h - 1) * width + MARGIN + (HALL_WIDTH >> 1),
     stairs: null,
     rooms,
     foes,
@@ -192,4 +194,44 @@ function fillRect(tiles: Uint8Array, width: number, rect: Rect, tile: FloorTile)
   for (let y = rect.y; y < rect.y + rect.h; y++) {
     tiles.fill(tile, y * width + rect.x, y * width + rect.x + rect.w);
   }
+}
+
+const heights = new WeakMap<Floor, Int16Array>();
+
+/**
+ * How high each row of an approach floor stands, in terrace levels from the
+ * first hall's: a hall is flat, and each row of a flight is `STEP_RISE`
+ * over the row south of it, so the flight's top row is level with the hall
+ * it climbs into. A floor without flights is flat. Every cell of a row
+ * stands at the same height, since flights run the width of the climb
+ */
+export function readApproachLevels(floor: Floor): Int16Array {
+  const kept = heights.get(floor);
+
+  if (kept != null) {
+    return kept;
+  }
+
+  const rows = new Int16Array(floor.height);
+  const flights = [...(floor.flights ?? [])].toSorted((a, b) => b.y - a.y);
+  let level = 0;
+  let row = floor.height - 1;
+
+  for (const flight of flights) {
+    // The hall (and the margin) south of the flight's foot
+    for (; row > flight.y + flight.h - 1; row--) {
+      rows[row] = level;
+    }
+    // The steps, one row at a time up from the foot
+    for (; row >= flight.y; row--) {
+      level += STEP_RISE;
+      rows[row] = level;
+    }
+  }
+  // The last hall and the margin above it
+  for (; row >= 0; row--) {
+    rows[row] = level;
+  }
+  heights.set(floor, rows);
+  return rows;
 }

@@ -1,14 +1,17 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import registerGameData from '../../../src/data/index';
 import {
+  CARPET_WIDTH,
   CHAMPION_STAIRS,
   MEMBER_STAIRS,
   STAIRS_WIDTH,
+  STEP_RISE,
   SUMMIT_STAIRS,
 } from '../../../src/data/overworld/dungeon-approaches';
 import { LANDING_FLOOR, MEMBER_ROOMS } from '../../../src/data/overworld/dungeon-elite-four';
 import { LEGEND_FLOOR } from '../../../src/data/overworld/dungeon-summit';
 import { FloorTile, moveCell } from '../../../src/data/overworld/dungeon-floors';
+import readRunner from '../../../src/canvas/dungeon/runner';
 import { createFloorWalk, findFoesSeeing, stepFloor } from '../../../src/game/dungeon/rules';
 import {
   DungeonKind,
@@ -17,6 +20,7 @@ import {
   getDungeonKey,
 } from '../../../src/model/dungeon-record';
 import type { Floor } from '../../../src/overworld/dungeon/floor';
+import { readApproachLevels } from '../../../src/overworld/dungeon/approach';
 import { drawRunFloor } from '../../../src/overworld/dungeon/run-floor';
 import { checkFloor } from '../../../src/overworld/dungeon/solver';
 import { findThinIslands } from '../../../src/overworld/dungeon/walls';
@@ -62,6 +66,7 @@ describe('the grand staircases', () => {
   it('keeps the lengths in order: Summit, then Champion, then between the members', () => {
     expect(SUMMIT_STAIRS).toBeGreaterThan(CHAMPION_STAIRS);
     expect(CHAMPION_STAIRS).toBeGreaterThan(MEMBER_STAIRS);
+    expect(MEMBER_STAIRS).toBeGreaterThanOrEqual(10);
     expect(STAIRS_WIDTH).toBeGreaterThanOrEqual(3);
 
     const summit = drawRunFloor(createRun(DungeonKind.Summit, LEGEND_FLOOR));
@@ -141,21 +146,84 @@ describe('the grand staircases', () => {
   it('has each member see the whole of their hall, so the way to the seal cannot slip by', () => {
     const floor = drawRunFloor(createRun(DungeonKind.EliteFour, LANDING_FLOOR));
 
-    // The first hall's member sees the entry, and every cell of the top three rows of the hall
+    // The first hall's member sees every cell of the top three rows of the hall, which the way to the seal crosses
     const first = floor.rooms[0];
 
-    expect(findFoesSeeing(floor, floor.entry).map((foe) => foe.id)).toContain(floor.foes[0].id);
     for (let x = first.x; x < first.x + first.w; x++) {
       const cell = (first.y + 1) * floor.width + x;
 
       expect(findFoesSeeing(floor, cell).map((foe) => foe.id)).toContain(floor.foes[0].id);
     }
-    // Nobody sees the cell behind the seal, nor a beaten member anyone
+    // A beaten member sees nobody
     expect(
-      findFoesSeeing(floor, floor.entry, {
+      findFoesSeeing(floor, (first.y + 1) * floor.width + first.x + 4, {
         beaten: new Set([floor.foes[0].id]),
         fieldMoves: new Set(),
       }),
     ).toEqual([]);
+  });
+
+  it('is walked in from the south end of the first hall, on the carpet, facing north', () => {
+    for (const [kind, at] of [
+      [DungeonKind.Summit, LEGEND_FLOOR],
+      [DungeonKind.EliteFour, LANDING_FLOOR],
+    ] as const) {
+      const floor = drawRunFloor(createRun(kind, at));
+      const first = floor.rooms[0];
+      const column = floor.entry % floor.width;
+      const walk = createFloorWalk(floor);
+
+      expect(Math.floor(floor.entry / floor.width)).toBe(first.y + first.h - 1);
+      expect(column).toBe(first.x + (first.w >> 1));
+      expect(walk.facing).toBe(0);
+      expect(floor.stairs).toBeNull();
+    }
+  });
+
+  it('lays a carpet three cells wide from the entry up every flight to the last seat', () => {
+    const floor = drawRunFloor(createRun(DungeonKind.EliteFour, LANDING_FLOOR));
+    const carpet = readRunner(floor);
+    const seat = floor.foes.find((foe) => foe.tier === 'boss');
+    const column = floor.entry % floor.width;
+
+    expect(seat).toBeDefined();
+    for (
+      let row = Math.floor((seat?.cell ?? 0) / floor.width);
+      row * floor.width < floor.entry;
+      row++
+    ) {
+      for (let x = column - 1; x <= column + 1; x++) {
+        expect(carpet.has(row * floor.width + x), `row ${row} column ${x}`).toBe(true);
+      }
+      expect(carpet.has(row * floor.width + column - CARPET_WIDTH), `row ${row} outside`).toBe(
+        false,
+      );
+    }
+  });
+
+  it('climbs: each step row stands a level over the one south, each hall over the last', () => {
+    for (const [kind, at] of [
+      [DungeonKind.Summit, LEGEND_FLOOR],
+      [DungeonKind.EliteFour, LANDING_FLOOR],
+    ] as const) {
+      const floor = drawRunFloor(createRun(kind, at));
+      const levels = readApproachLevels(floor);
+
+      for (const flight of floor.flights ?? []) {
+        for (let row = flight.y + flight.h - 1; row >= flight.y; row--) {
+          expect(levels[row] - levels[row + 1]).toBe(STEP_RISE);
+        }
+      }
+      // Halls are flat and rise from the south up, the Champion's or the legend's highest
+      let last = -1;
+
+      for (const room of [...floor.rooms].toSorted((one, two) => two.y - one.y)) {
+        for (let row = room.y; row < room.y + room.h; row++) {
+          expect(levels[row]).toBe(levels[room.y]);
+        }
+        expect(levels[room.y]).toBeGreaterThan(last);
+        last = levels[room.y];
+      }
+    }
   });
 });

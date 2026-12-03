@@ -87,6 +87,7 @@ export default function drawLair(): SkinSpec {
     },
     lamp: '#ffb870',
     backdrop: '#0b120c',
+    upright: false,
     ambient: 0.32,
   };
 }

@@ -475,6 +475,19 @@ export function readFloorBoard(
   const flightAt = mapFlightCells(floor);
   // The rows of a floor of flights climb: each stands a level higher than the one south of it
   const climb = (floor.flights?.length ?? 0) > 0 ? readApproachLevels(floor) : null;
+  // The window a stair is cut through in the wall north of the way in or the way on
+  const findWallStair = (x: number, y: number): CellMark | null => {
+    if (!rock(x, y) || rock(x, y + 1)) {
+      return null;
+    }
+
+    const front = cellAt(x, y + 1);
+
+    if (front === floor.entry) {
+      return findStairMark('up-wall', skinAt(y + 1)?.spec.stair);
+    }
+    return front === floor.stairs ? findStairMark('down-wall', skinAt(y + 1)?.spec.stair) : null;
+  };
   const ground: BoardGround = {
     margin: FLOOR_BOARD_MARGIN,
     role: (x, y) => (rock(x, y) ? 'wall' : 'ground'),
@@ -517,24 +530,16 @@ export function readFloorBoard(
       return rock(x, y) ? 1 : 0;
     },
     corner: (x, y) => readLedgeCorner(floor, originX + x, originY + y),
+    upright: (x, y) => rock(x, y) && (skinAt(y) ?? skin)?.spec.upright === true,
     // A flight is a face with a way through: drawn as a slope, never as a cliff
     seam: (x, y) => !rock(x, y) && flightAt.has(cellAt(x, y)),
     bare: (x, y) => rock(x, y),
+    // An upright wall's stair window is cut in its face, which stands apart from its tile
+    faceMark: (x, y) => findWallStair(x, y),
     mark: (x, y, laidBack) => {
       if (rock(x, y)) {
         // The opening in the face of the wall a stair is set into, on the laid-back board only
-        if (!laidBack || rock(x, y + 1)) {
-          return null;
-        }
-
-        const front = cellAt(x, y + 1);
-
-        if (front === floor.entry) {
-          return findStairMark('up-wall', skinAt(y + 1)?.spec.stair);
-        }
-        return front === floor.stairs
-          ? findStairMark('down-wall', skinAt(y + 1)?.spec.stair)
-          : null;
+        return !laidBack || ground.upright?.(x, y) === true ? null : findWallStair(x, y);
       }
 
       const cell = cellAt(x, y);
@@ -616,6 +621,7 @@ export function readFloorBoard(
         y: by - 1,
         base: ground.level(bx, by) * 2,
         rise: Math.min(4, Math.max(1, ground.level(bx, by - 1) - ground.level(bx, by))) * 2,
+        upright: ground.upright?.(bx, by - 1) === true,
       }),
     );
   }

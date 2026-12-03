@@ -65,7 +65,12 @@ import createBoardScene, {
   type SceneSpot,
   hazeAt,
 } from '../../../canvas/three/board-scene';
-import terrainCell from '../../../canvas/overworld/terrain-cell';
+import terrainCell, {
+  UPRIGHT_SIDES,
+  composeFace,
+  isFaceShown,
+  readWallLevel,
+} from '../../../canvas/overworld/terrain-cell';
 import { type BoardGate, GateState } from '../../../canvas/gate/registry';
 import { GATE_REACH, GATE_SPAN, getBeamPulse } from '../../../canvas/gate/parts';
 import {
@@ -1616,6 +1621,13 @@ export default function createChunkView(
    * right, near right, near left, each sunk to the lowest ground meeting
    * there, which is how a step becomes a slope
    */
+  /** Which upright walls are cut down for the camera, kept for one window and one quarter of turn */
+  const wallCuts: { ground: BoardGround | null; turns: number; kept: Map<number, boolean> } = {
+    ground: null,
+    turns: 0,
+    kept: new Map(),
+  };
+
   const cornerLifts = (cell: BoardCell): number[] => {
     const sunk = (cx: number, cy: number): number => {
       let low = Number.POSITIVE_INFINITY;
@@ -1626,6 +1638,31 @@ export default function createChunkView(
       return low * TERRACE_LIFT;
     };
 
+    // An upright wall stands flat at its own height, its faces standing apart from it, and
+    // is cut down to a rim where it would hide the ground behind it from the camera
+    const ground = props.ground;
+
+    if (ground.upright?.(cell.x, cell.y) === true) {
+      const turns = yawTurns(yaw());
+
+      if (wallCuts.ground !== ground || wallCuts.turns !== turns) {
+        wallCuts.ground = ground;
+        wallCuts.turns = turns;
+        wallCuts.kept = new Map();
+      }
+
+      const own =
+        readWallLevel(
+          (x, y) => ground.level(x, y),
+          (x, y) => ground.upright?.(x, y) === true,
+          cell.x,
+          cell.y,
+          turns,
+          wallCuts.kept,
+        ) * TERRACE_LIFT;
+
+      return [own, own, own, own];
+    }
     return [
       sunk(cell.x, cell.y),
       sunk(cell.x + 1, cell.y),
@@ -2581,6 +2618,8 @@ export default function createChunkView(
       seam: (x: number, y: number) => ground.seam(x, y),
       bare: (x: number, y: number) => ground.bare?.(x, y) === true,
       corner: (x: number, y: number) => ground.corner?.(x, y) ?? null,
+      upright: (x: number, y: number) => ground.upright?.(x, y) === true,
+      faceMark: (x: number, y: number) => ground.faceMark?.(x, y) ?? null,
       mark: (x: number, y: number, standing: boolean) => ground.mark?.(x, y, standing) ?? null,
     };
 
@@ -2761,6 +2800,67 @@ export default function createChunkView(
     };
 
     /**
+     * The faces of an upright wall, from its top edge down to the ground beside it, the
+     * farthest first. They go down before the wall's own top, which hides the ones turned away
+     */
+    const paintFaces = (square: BoardCell): void => {
+      if (!laidBack || ground.upright?.(square.x, square.y) !== true || terrain == null) {
+        return;
+      }
+
+      const face = terrain.of(look.biome(square.x, square.y), 'face');
+
+      if (face == null) {
+        return;
+      }
+
+      const [top] = cornerLifts(square);
+      const home = shifted(square);
+      const standing: { depth: number; corners: ProjectedPoint[]; art: HTMLCanvasElement }[] = [];
+
+      for (const side of UPRIGHT_SIDES) {
+        const beside = { x: square.x + side.dx, y: square.y + side.dz };
+        const lifts = cornerLifts(beside);
+        const lowFrom = lifts[side.below[0]];
+        const lowTo = lifts[side.below[1]];
+
+        if (
+          (lowFrom >= top && lowTo >= top) ||
+          !isFaceShown(
+            (x, y) => ground.level(x, y),
+            (x, y) => ground.upright?.(x, y) === true,
+            beside.x,
+            beside.y,
+          )
+        ) {
+          continue;
+        }
+
+        // Corners in the tile's order: the top of the face left to right, then its foot right to left
+        const from = { x: home.x - 0.5 + side.from[0], y: home.y - 0.5 + side.from[1] };
+        const to = { x: home.x - 0.5 + side.to[0], y: home.y - 0.5 + side.to[1] };
+
+        // A stair's window is cut in the face looking south, the side the floor is walked from
+        const mark = side.dz === 1 ? look.faceMark(square.x, square.y) : null;
+
+        standing.push({
+          art: composeFace(face, mark),
+          depth: at(projectBoardCell({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, yaw())).y,
+          corners: [
+            at(projectBoardCell(from, yaw(), top)),
+            at(projectBoardCell(to, yaw(), top)),
+            at(projectBoardCell(to, yaw(), lowTo)),
+            at(projectBoardCell(from, yaw(), lowFrom)),
+          ],
+        });
+      }
+      standing.sort((one, other) => one.depth - other.depth);
+      for (const one of standing) {
+        layTile(one.art, one.corners, square);
+      }
+    };
+
+    /**
      * A flight of stairs cut into a wall stands behind the window in the wall's tile, so its
      * faces go down first, the far ones before the near, and the ground is laid over them
      */
@@ -2841,6 +2941,7 @@ export default function createChunkView(
       context.save();
       context.imageSmoothingEnabled = false;
       for (const { square } of drawn) {
+        paintFaces(square);
         paintGround(square, slopedQuad(square));
       }
       context.restore();

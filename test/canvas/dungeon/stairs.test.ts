@@ -102,6 +102,36 @@ describe('the flight of stairs', () => {
     expect(differ).toBeGreaterThan(100);
   });
 
+  it('stands its cheeks and back wall the whole height of an upright wall', () => {
+    // A sloped wall's cheeks meet the slope, which falls to the ground at the south edge
+    let sloped = 0;
+    let upright = Number.POSITIVE_INFINITY;
+
+    for (const face of buildStairFaces(true, null, 2)) {
+      for (const [, height] of face.points) {
+        sloped = Math.max(sloped, height);
+      }
+    }
+    for (const face of buildStairFaces(true, null, 2, true)) {
+      let top = 0;
+
+      for (const [, height] of face.points) {
+        top = Math.max(top, height);
+      }
+      // Every cheek and back wall band reaching past the treads stands to the wall's top or under it
+      upright = Math.min(upright, top);
+    }
+    expect(sloped).toBeLessThan(2);
+    expect(
+      Math.max(
+        ...buildStairFaces(true, null, 2, true).flatMap((face) =>
+          face.points.map((point) => point[1]),
+        ),
+      ),
+    ).toBe(2);
+    expect(upright).toBeGreaterThan(0);
+  });
+
   it('takes each kind of dungeon its own palette', () => {
     const lows = new Set<string>();
 

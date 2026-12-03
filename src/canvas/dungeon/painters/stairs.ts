@@ -103,6 +103,7 @@ export function buildStairFaces(
   up: boolean,
   palette: StairPalette | null,
   rise = 2,
+  upright = false,
 ): readonly SolidFace[] {
   const colours = readColours(palette);
   const tread: Rgb = [colours.tread[0], colours.tread[1], colours.tread[2]];
@@ -114,8 +115,9 @@ export function buildStairFaces(
   const left = WINDOW_LEFT;
   const right = WINDOW_RIGHT;
   const depth = (1 - (up ? UP_TOP : DOWN_TOP)) / TREADS;
-  // The wall's face slopes from the ground at the south edge up to its top at the north
-  const slope = (down: number): number => rise * (1 - down);
+  // The wall's face slopes from the ground at the south edge up to its top at the north;
+  // an upright wall stands its whole height from its south edge on
+  const slope = (down: number): number => (upright ? rise : rise * (1 - down));
   const heightOf = (step: number): number => (up ? (step + 1) * UP_RISE : -step * DOWN_DROP);
   const footOf = (step: number): number => step * UP_RISE;
 
@@ -216,13 +218,14 @@ const SOLIDS = new Map<string, readonly SolidFace[]>();
 export function findStairSolid(
   up: boolean,
   palette: StairPalette | null,
-  at: { x: number; y: number; base: number; rise: number },
+  at: { x: number; y: number; base: number; rise: number; upright?: boolean },
 ): BoardSolid {
-  const id = `${up}:${at.rise}:${palette == null ? '' : `${palette.tread.join(',')}:${palette.frameLit.join(',')}`}`;
+  const upright = at.upright === true;
+  const id = `${up}:${at.rise}:${upright}:${palette == null ? '' : `${palette.tread.join(',')}:${palette.frameLit.join(',')}`}`;
   let faces = SOLIDS.get(id);
 
   if (faces == null) {
-    faces = buildStairFaces(up, palette, at.rise);
+    faces = buildStairFaces(up, palette, at.rise, upright);
     SOLIDS.set(id, faces);
   }
   return { x: at.x, y: at.y, base: at.base, faces };

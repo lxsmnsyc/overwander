@@ -75,6 +75,7 @@ export default function drawTower(): SkinSpec {
     },
     lamp: '#ffd59a',
     backdrop: '#151a38',
+    upright: true,
     ambient: 0.5,
   };
 }

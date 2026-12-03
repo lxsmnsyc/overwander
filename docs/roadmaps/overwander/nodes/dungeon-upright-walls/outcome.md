@@ -1,0 +1,34 @@
+# Outcome: dungeon-upright-walls
+
+## Built
+
+- `SkinSpec.upright`: true for `base` (Hideout), `facility` (Frontier), `tower` (Endless Stair) and both `hall` looks (League). False for `lair`, `summit` and `trail`, which keep the slope.
+- A new `top` terrain role: the rim of rock without its face, laid whole over an upright wall cell (`terrain-cell.ts` `layersAt`, `skins/index.ts`).
+- An upright wall cell keeps all four corners at its own height, in the WebGL scene and the 2D fallback.
+- Faces: each edge from an upright cell down to lower ground gets a vertical quad from the top to the floor, unturned, in the look's face art. WebGL draws them as one mesh (`board-scene.ts` `placeFaces`, tinted by `lightAt`). The 2D fallback projects them and draws them before the ground (`chunk-view` `paintFaces`). `UPRIGHT_SIDES` is shared by both. Two faces meet on a vertical edge, so corners are square inside and out, with no mitre.
+- Stairs: a wall stair on an upright look is carried by the south face (`faceMark`, `composeFace` cuts the window). `buildStairFaces` stands the cheeks and back wall the full height (`upright`).
+- Near walls: a wall that would hide the ground behind it from the camera is cut down to a rim (`readWallLevel`, `CUT_RIM`), as in the mainline buildings. The cut follows the camera's quarter turn. Without it, a player standing on the south row of the League hall was hidden behind the wall.
+- No face drops into rock that draws nothing (`isFaceShown`), which removed long faces running off into the dark below a room.
+
+## Tests
+
+- `pnpm exec vitest run test/canvas`: 450 passed. New cases cover the top-only upright cell, the upright stair, which skins are upright, the near-wall cut at two turns, and `isFaceShown`.
+- Floor digests and board tests: unchanged (no walk-layer change).
+- `pnpm typecheck` clean; oxlint on touched files exits 0, with only the pre-existing `max-depth` warnings.
+
+## Renders
+
+In `renders/`, at 1440x900 in the game with its UI (`pnpm dungeon:open`). Each shot was viewed.
+
+- `before-hideout.png`: the sloped wall, before.
+- `after-hideout.png`, `after-hideout-stair.png`: upright walls, square inside and outside corners, and the stair window in the face.
+- `after-frontier.png`, `after-frontier-2d.png`: Frontier in WebGL and 2D. The near wall is a rim.
+- `after-stair.png`, `after-stair-2d.png`: Endless Stair.
+- `after-league.png`, `after-league-2d.png`: the League hall, with the player visible on the south row.
+- `lair-natural.png`: a natural look, still sloped.
+
+## For the maintainer
+
+- The overworld is untouched. Its outer corners keep the mitred slope; you said that is fine for now.
+- Side faces at the default yaw are nearly edge-on, so they read as thin lines until the camera turns.
+- The near-wall cut is a choice made here, not in the brief. Say if you would rather keep the full wall and fade it instead.

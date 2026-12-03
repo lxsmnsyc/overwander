@@ -34,7 +34,9 @@ export type TerrainRole =
   | 'trail'
   | 'face'
   | 'blend'
-  | 'deep';
+  | 'deep'
+  /** The top of an upright wall: its rim on every side that drops away, with no face under it */
+  | 'top';
 
 /** How many pixels square one tile of the pack is. */
 export const TERRAIN_TILE = 16;

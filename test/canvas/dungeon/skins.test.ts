@@ -72,6 +72,21 @@ describe('which kind is drawn in which look', () => {
     expect(names.size).toBe(6);
   });
 
+  it('stands the walls of a built place upright and lets a natural one slope', () => {
+    const upright = (kind: DungeonKind): boolean | undefined =>
+      getFloorLook(kind, drawLadder(kind, 1)).skin?.spec.upright;
+
+    expect(upright(DungeonKind.Hideout)).toBe(true);
+    expect(upright(DungeonKind.Frontier)).toBe(true);
+    expect(upright(DungeonKind.EndlessStair)).toBe(true);
+    expect(upright(DungeonKind.Lair)).toBe(false);
+    expect(upright(DungeonKind.CompanionTrail)).toBe(false);
+    expect(upright(DungeonKind.Summit)).toBe(false);
+    for (const hall of getFloorLook(DungeonKind.EliteFour, drawLeague()).halls ?? []) {
+      expect(hall.spec.upright).toBe(true);
+    }
+  });
+
   it('keeps Victory Road and the tower below its landing a cave', () => {
     expect(
       getFloorLook(DungeonKind.VictoryRoad, drawLadder(DungeonKind.VictoryRoad, 1)).skin,

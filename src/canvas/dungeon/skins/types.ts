@@ -42,6 +42,11 @@ export interface SkinSpec {
   /** What the player's lamp throws, and the colour behind the floor's rock */
   lamp: string;
   backdrop: string;
+  /**
+   * Whether the walls stand upright and meet at square corners, as a built place's do,
+   * rather than falling away in a slope of rock as a cave's or a mountain's do
+   */
+  upright: boolean;
   /** How much light reaches the whole floor, from 0 (the cave's black) to 1: a hall is lit, a lair is not */
   ambient: number;
 }

@@ -38,6 +38,10 @@ export interface CellLook {
   seam?: (x: number, y: number) => boolean;
   /** Whether nothing is drawn here but a cliff and the ground under it: a cave's rock. */
   bare?: (x: number, y: number) => boolean;
+  /** Whether a wall cell stands upright: flat at its height, its faces drawn apart from its tile */
+  upright?: (x: number, y: number) => boolean;
+  /** A mark on the south face of an upright wall, painted on the face rather than the tile */
+  faceMark?: (x: number, y: number) => CellMark | null;
   /** How low the ground lies at a cell's top left corner, in levels, where the lowest of four is not it. */
   corner?: (x: number, y: number) => number | null;
   /**
@@ -128,6 +132,174 @@ const OUTSIDE: Record<Corner, readonly (readonly [Corner, 'n' | 's' | 'e' | 'w']
 };
 
 const OPPOSITE: Record<Corner, Corner> = { nw: 'se', ne: 'sw', sw: 'ne', se: 'nw' };
+
+/** The neighbourhood an upright wall's face is drawn for: rock all round but under it */
+export const UPRIGHT_FACE: Around = {
+  n: true,
+  s: false,
+  e: true,
+  w: true,
+  nw: true,
+  ne: true,
+  sw: true,
+  se: true,
+};
+
+/**
+ * Each side of an upright wall cell: the step to the cell beside it, the two top corners of
+ * the face as [across, down] in the cell, left to right as seen from outside, and the corners
+ * of the cell beside that meet them (far left, far right, near right, near left)
+ */
+export const UPRIGHT_SIDES = [
+  // South, toward the camera: left to right runs west to east
+  { dx: 0, dz: 1, from: [0, 1], to: [1, 1], below: [0, 1] },
+  // North: seen from the north, left to right runs east to west
+  { dx: 0, dz: -1, from: [1, 0], to: [0, 0], below: [2, 3] },
+  // East: seen from the east, left to right runs south to north
+  { dx: 1, dz: 0, from: [1, 1], to: [1, 0], below: [3, 0] },
+  // West: seen from the west, left to right runs north to south
+  { dx: -1, dz: 0, from: [0, 0], to: [0, 1], below: [1, 2] },
+] as const;
+
+/** Each quarter the camera is turned by, the step from a cell toward the camera, as [x, y] */
+const TOWARD_CAMERA = [
+  [0, 1],
+  [1, 0],
+  [0, -1],
+  [-1, 0],
+] as const;
+
+/** How high a wall cut away for the camera still stands, in levels: a rim the floor's edge is drawn on */
+export const CUT_RIM = 0.15;
+
+/** How far a cut runs through solid rock away from the camera before it gives up, in cells */
+const CUT_REACH = 16;
+
+/**
+ * How high an upright wall stands, in levels. A wall that would hide the ground behind it
+ * from the camera is cut down to a rim, as a built place's near wall is in the mainline
+ * games: the ground straight behind it is lower, or the rock behind it is cut too and the
+ * wall does not face the camera over lower ground of its own. `turns` is how far round the
+ * camera has been walked, in quarters, and `kept` holds the answers for one build
+ */
+export function readWallLevel(
+  level: (x: number, y: number) => number,
+  upright: (x: number, y: number) => boolean,
+  x: number,
+  y: number,
+  turns: number,
+  kept: Map<number, boolean>,
+): number {
+  const here = level(x, y);
+
+  return upright(x, y) && isCutAway(level, upright, x, y, turns, kept, 0)
+    ? here - 1 + CUT_RIM
+    : here;
+}
+
+function isCutAway(
+  level: (x: number, y: number) => number,
+  upright: (x: number, y: number) => boolean,
+  x: number,
+  y: number,
+  turns: number,
+  kept: Map<number, boolean>,
+  depth: number,
+): boolean {
+  // Answers are kept by cell, packed into one number for the map
+  const key = (y + 0x8000) * 0x10000 + (x + 0x8000);
+  const known = kept.get(key);
+
+  if (known != null) {
+    return known;
+  }
+
+  const [tx, ty] = TOWARD_CAMERA[((turns % 4) + 4) % 4];
+  const here = level(x, y);
+  const ax = x - tx;
+  const ay = y - ty;
+  let cut = false;
+
+  // Lower ground straight behind the wall: the wall would hide it
+  if (!upright(ax, ay) && level(ax, ay) < here) {
+    cut = true;
+  } else if (depth < CUT_REACH && upright(ax, ay) && level(ax, ay) === here) {
+    // Rock behind a cut wall is cut too, unless the wall faces the camera over lower ground
+    const facing = !upright(x + tx, y + ty) && level(x + tx, y + ty) < here;
+
+    cut = !facing && isCutAway(level, upright, ax, ay, turns, kept, depth + 1);
+  }
+  kept.set(key, cut);
+  return cut;
+}
+
+/**
+ * Whether an upright wall's face may drop to the cell beside it: the ground, or a wall whose
+ * top is drawn because ground lies lower round it. Solid rock inside a wall draws nothing,
+ * so a face dropping into it would stand alone in the dark
+ */
+export function isFaceShown(
+  level: (x: number, y: number) => number,
+  upright: (x: number, y: number) => boolean,
+  x: number,
+  y: number,
+): boolean {
+  if (!upright(x, y)) {
+    return true;
+  }
+
+  const here = level(x, y);
+
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (level(x + dx, y + dy) < here) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+const faces = new Map<string, HTMLCanvasElement>();
+
+/**
+ * The art an upright wall's face is drawn with: the look's face, and a mark painted on it
+ * where the face has one, with the window the mark cuts made clear
+ */
+export function composeFace(face: Terrain, mark: CellMark | null): HTMLCanvasElement {
+  const art = face.wall(UPRIGHT_FACE, null);
+
+  if (mark == null) {
+    return art;
+  }
+
+  const key = `${face.name}|${mark.key}`;
+  const known = faces.get(key);
+
+  if (known != null) {
+    return known;
+  }
+
+  const made = document.createElement('canvas');
+
+  made.width = art.width;
+  made.height = art.height;
+
+  const context = made.getContext('2d');
+
+  if (context == null) {
+    return art;
+  }
+  context.imageSmoothingEnabled = false;
+  context.drawImage(art, 0, 0);
+  context.drawImage(mark.art, 0, 0);
+  if (mark.cut != null) {
+    context.globalCompositeOperation = 'destination-out';
+    context.drawImage(mark.cut, 0, 0);
+  }
+  faces.set(key, made);
+  return made;
+}
 
 /** The steps, in the order the ground is laid. */
 export const STEPS = ['water', 'deep', 'ground', 'shore', 'paving', 'cliffs', 'blends'] as const;
@@ -404,8 +576,15 @@ export function layersAt(
     const here = level(x, y);
     const near = around(x, y, (cx, cy) => level(cx, cy) >= here);
     const face = pack.of(look.biome(x, y), 'face');
+    const top = standing && look.upright?.(x, y) === true ? pack.of(look.biome(x, y), 'top') : null;
 
-    if (face != null && !enclosed(near)) {
+    // An upright wall's tile is only its top, trimmed on each side that drops away: its faces
+    // stand on their own beside it, and nothing of the ground shows under it
+    if (top != null && !enclosed(near)) {
+      cliff = true;
+      lays.length = 0;
+      lays.push({ terrain: top, near, over: null, whole: true, step: stepOf('cliffs') });
+    } else if (face != null && !enclosed(near)) {
       // The side of a wall on the laid-back board shows rock from top to bottom: the
       // grass lip, sand rim or snow cap of the tile belongs to the wall's top edge
       const rock = standing && look.role(x, y) === 'wall';

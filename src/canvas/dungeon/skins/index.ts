@@ -105,6 +105,10 @@ function drawSkinTerrain(biome: number, role: TerrainRole): Terrain | null {
     return null;
   }
   if (part === 1) {
+    // An upright wall's face stands on its own, so its top is trimmed on the south side too
+    if (role === 'top') {
+      return drawRimTerrain({ ...readRockRim(spec), face: null }, biome, role, spec.top);
+    }
     return role === 'ground' || role === 'face' || role === 'wall'
       ? drawRimTerrain(readRockRim(spec), biome, role, spec.top)
       : null;

@@ -101,6 +101,13 @@ export interface BoardGround {
    * dungeon's hole, switch or floor barrier, drawn as part of the floor
    */
   mark?: (x: number, y: number, standing: boolean) => CellMark | null;
+  /**
+   * Whether a wall cell stands upright, as a built place's wall does: flat at its own height
+   * with a face standing on each side that drops away, rather than a slope down to the floor
+   */
+  upright?: (x: number, y: number) => boolean;
+  /** A mark on the south face of an upright wall, such as the window a stair is cut through */
+  faceMark?: (x: number, y: number) => CellMark | null;
   /** Solids standing in cells of the window, drawn on the laid-back board only */
   solids?: readonly BoardSolid[];
   /**

@@ -25,7 +25,12 @@ import { FLAT_PITCH, PITCH } from '../overworld/tilt';
 import { TERRAIN_TILE, type TerrainTiles } from '../overworld/terrain-tiles';
 import type { BoardSolid } from '../../overworld/board/ground';
 import type { CellLook } from '../overworld/terrain-cell';
-import terrainCell from '../overworld/terrain-cell';
+import terrainCell, {
+  UPRIGHT_SIDES,
+  composeFace,
+  isFaceShown,
+  readWallLevel,
+} from '../overworld/terrain-cell';
 import SceneMarks from './scene-marks';
 import createGateMeshes, { type GateMeshes, type ScenePlacedGate } from './gate-mesh';
 import type { GateState, GateStyle } from '../gate/registry';
@@ -337,6 +342,142 @@ export default function createBoardScene(
   const lens = new Matrix4();
   const sized = { width: 0, height: 0, ratio: 0 };
 
+  /**
+   * The faces of upright walls: a quad standing on each edge where a wall's top meets lower
+   * ground, painted with the wall's face art. Their art goes on a page of its own, one tile
+   * for each kind of face on show, since the ground's page holds one tile per cell
+   */
+  const facePage = document.createElement('canvas');
+  const faceTexture = new CanvasTexture(facePage);
+
+  faceTexture.colorSpace = SRGBColorSpace;
+  faceTexture.magFilter = NearestFilter;
+  faceTexture.minFilter = NearestFilter;
+  faceTexture.generateMipmaps = false;
+
+  const faceMaterial = new MeshBasicMaterial({
+    map: faceTexture,
+    alphaTest: 0.5,
+    side: DoubleSide,
+    vertexColors: true,
+  });
+  const faceShape = new BufferGeometry();
+  const faceMesh = new Mesh(faceShape, faceMaterial);
+  /** The scene cell each face stands on, for the light to be read at */
+  let faceCells: [number, number][] = [];
+
+  faceMesh.frustumCulled = false;
+  faceMesh.visible = false;
+
+  const placeFaces = (
+    look: CellLook,
+    origin: [number, number],
+    upright: (x: number, z: number) => boolean,
+  ): void => {
+    const levelOf = (wx: number, wz: number): number => look.level?.(wx, wz) ?? 0;
+    const uprightAt = (wx: number, wz: number): boolean => look.upright?.(wx, wz) === true;
+
+    const middle = cells / 2;
+    const slots = new Map<HTMLCanvasElement, number>();
+    const points: number[] = [];
+    const uvs: number[] = [];
+    const laid: { slot: number; at: number }[] = [];
+
+    faceCells = [];
+
+    // The faces, each from the wall's top edge down to the edge of the ground beside it
+    for (let z = 0; z < cells; z += 1) {
+      for (let x = 0; x < cells; x += 1) {
+        if (!upright(x, z)) {
+          continue;
+        }
+
+        const top = heights[z * cells + x];
+        const face = pack.of(look.biome(origin[0] + x, origin[1] + z), 'face');
+
+        if (face == null) {
+          continue;
+        }
+
+        for (const side of UPRIGHT_SIDES) {
+          // A stair's window is cut in the face looking south, the side the floor is walked from
+          const mark = side.dz === 1 ? (look.faceMark?.(origin[0] + x, origin[1] + z) ?? null) : null;
+          const art = composeFace(face, mark);
+          const bx = x + side.dx;
+          const bz = z + side.dz;
+
+          if (bx < 0 || bz < 0 || bx >= cells || bz >= cells) {
+            continue;
+          }
+
+          // The two corners of the cell beside that meet this edge, in the from and to order
+          const besideSpot = (bz * cells + bx) * 12;
+          const lowFrom = positions[besideSpot + side.below[0] * 3 + 1];
+          const lowTo = positions[besideSpot + side.below[1] * 3 + 1];
+
+          if (
+            (lowFrom >= top && lowTo >= top) ||
+            !isFaceShown(levelOf, uprightAt, origin[0] + bx, origin[1] + bz)
+          ) {
+            continue;
+          }
+
+          let slot = slots.get(art);
+
+          if (slot == null) {
+            slot = slots.size;
+            slots.set(art, slot);
+          }
+
+          const fromX = x - middle + side.from[0];
+          const fromZ = z - middle + side.from[1];
+          const toX = x - middle + side.to[0];
+          const toZ = z - middle + side.to[1];
+
+          laid.push({ slot, at: points.length / 3 });
+          points.push(fromX, top, fromZ, toX, top, toZ, toX, lowTo, toZ, fromX, lowFrom, fromZ);
+          faceCells.push([x, z]);
+        }
+      }
+    }
+
+    // The page of face art, a tile for each kind, read half a texel in so no tile bleeds into the next
+    facePage.width = Math.max(1, slots.size) * TILE;
+    facePage.height = TILE;
+
+    const paint = facePage.getContext('2d');
+
+    if (paint != null) {
+      paint.imageSmoothingEnabled = false;
+      for (const [art, slot] of slots) {
+        paint.drawImage(art, slot * TILE, 0);
+      }
+    }
+    for (const { slot } of laid) {
+      const u0 = (slot * TILE + 0.5) / facePage.width;
+      const u1 = (slot * TILE + TILE - 0.5) / facePage.width;
+
+      uvs.push(u0, 1, u1, 1, u1, 0, u0, 0);
+    }
+
+    const order: number[] = [];
+
+    for (const { at } of laid) {
+      order.push(at, at + 1, at + 2, at, at + 2, at + 3);
+    }
+    faceShape.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+    faceShape.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2));
+    faceShape.setAttribute(
+      'color',
+      new BufferAttribute(new Float32Array(points.length).fill(1), 3),
+    );
+    faceShape.setIndex(order);
+    faceTexture.dispose();
+    faceTexture.needsUpdate = true;
+    faceMesh.visible = laid.length > 0;
+    tintFaces();
+  };
+
   /** What the page shows: the world cell at its corner, and what else it was painted for */
   let shown: { x: number; y: number; layer: string; turns: number; laidBack: boolean } | null =
     null;
@@ -386,9 +527,16 @@ export default function createBoardScene(
     }
     paint.imageSmoothingEnabled = false;
 
+    // An upright wall the camera would look over the ground behind is cut down to a rim
+    const levelOf = (wx: number, wz: number): number => look.level?.(wx, wz) ?? 0;
+    const uprightAt = (wx: number, wz: number): boolean => look.upright?.(wx, wz) === true;
+    const cuts = new Map<number, boolean>();
+
     for (let z = 0; z < cells; z += 1) {
       for (let x = 0; x < cells; x += 1) {
-        heights[at(x, z)] = laidBack ? (look.level?.(origin[0] + x, origin[1] + z) ?? 0) * STEP : 0;
+        heights[at(x, z)] = laidBack
+          ? readWallLevel(levelOf, uprightAt, origin[0] + x, origin[1] + z, turns, cuts) * STEP
+          : 0;
       }
     }
 
@@ -419,6 +567,11 @@ export default function createBoardScene(
       return low;
     };
 
+    // An upright wall stands flat at its own height: no corner of it sinks to the floor,
+    // and the faces from its top edge down to the ground beside it are built on their own
+    const upright = (x: number, z: number): boolean =>
+      laidBack && look.upright?.(origin[0] + x, origin[1] + z) === true;
+
     for (let z = 0; z < cells; z += 1) {
       for (let x = 0; x < cells; x += 1) {
         const cell = at(x, z);
@@ -426,11 +579,12 @@ export default function createBoardScene(
         const right = left + 1;
         const far = z - middle;
         const near = far + 1;
+        const standing = upright(x, z);
         // Corners run far left, far right, near right, near left
-        const farLeft = sunken(x, z);
-        const farRight = sunken(x + 1, z);
-        const nearRight = sunken(x + 1, z + 1);
-        const nearLeft = sunken(x, z + 1);
+        const farLeft = standing ? heights[cell] : sunken(x, z);
+        const farRight = standing ? heights[cell] : sunken(x + 1, z);
+        const nearRight = standing ? heights[cell] : sunken(x + 1, z + 1);
+        const nearLeft = standing ? heights[cell] : sunken(x, z + 1);
         const spot = cell * 12;
 
         positions[spot] = left;
@@ -503,6 +657,7 @@ export default function createBoardScene(
         }
       }
     }
+    placeFaces(look, origin, upright);
     shown = { x: window[0], y: window[1], layer, turns, laidBack };
     texture.needsUpdate = true;
     placed.needsUpdate = true;
@@ -540,6 +695,28 @@ export default function createBoardScene(
   solidMesh.frustumCulled = false;
   solidMesh.visible = false;
   country.add(solidMesh);
+  country.add(faceMesh);
+
+  /** The faces stand in the light of the wall they belong to */
+  function tintFaces(): void {
+    if (faceCells.length === 0) {
+      return;
+    }
+
+    const colours = faceShape.getAttribute('color');
+    const shiftX = country.position.x - extra;
+    const shiftZ = country.position.z - extra;
+    let at = 0;
+
+    for (const [x, z] of faceCells) {
+      const shade = lightAt?.(x + shiftX + 0.5, z + shiftZ + 0.5) ?? [1, 1, 1, 1];
+
+      for (let corner = 0; corner < 4; corner++) {
+        colours.setXYZ(at++, shade[0], shade[1], shade[2]);
+      }
+    }
+    colours.needsUpdate = true;
+  }
 
   const tintSolids = (): void => {
     // Before a first list is placed the shape has no colours to write
@@ -618,6 +795,7 @@ export default function createBoardScene(
   const light = (at: ((x: number, z: number) => Colour) | null): void => {
     lightAt = at;
     tintSolids();
+    tintFaces();
     if (at == null) {
       if (!shaded) {
         return;
@@ -738,6 +916,9 @@ export default function createBoardScene(
       gateMeshes?.dispose();
       solidShape.dispose();
       solidMaterial.dispose();
+      faceShape.dispose();
+      faceMaterial.dispose();
+      faceTexture.dispose();
       marks.dispose();
       country.geometry.dispose();
       rock.dispose();

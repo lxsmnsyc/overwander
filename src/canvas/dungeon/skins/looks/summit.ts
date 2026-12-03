@@ -72,6 +72,7 @@ export default function drawSummit(): SkinSpec {
     },
     lamp: '#e4f2ff',
     backdrop: '#6f8cb4',
+    upright: false,
     ambient: 0.8,
   };
 }

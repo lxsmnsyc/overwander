@@ -84,6 +84,7 @@ export default function drawTrail(): SkinSpec {
     },
     lamp: '#fff0b4',
     backdrop: '#0c1d0e',
+    upright: false,
     ambient: 0.72,
   };
 }

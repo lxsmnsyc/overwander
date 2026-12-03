@@ -66,6 +66,7 @@ export default function drawBase(): SkinSpec {
     },
     lamp: '#ff9e5e',
     backdrop: '#09080c',
+    upright: true,
     ambient: 0.3,
   };
 }

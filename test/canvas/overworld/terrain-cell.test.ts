@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import Biome, { isOpenSea } from '../../../src/data/ids/biome';
-import { type CellLook, layersAt } from '../../../src/canvas/overworld/terrain-cell';
+import {
+  CUT_RIM,
+  type CellLook,
+  isFaceShown,
+  layersAt,
+  readWallLevel,
+} from '../../../src/canvas/overworld/terrain-cell';
 import type { TerrainRole, TerrainTiles } from '../../../src/canvas/overworld/terrain-tiles';
 
 const NAMES: Partial<Record<Biome, string>> = {
@@ -203,6 +209,27 @@ describe('the side of a wall on the laid-back board', () => {
     expect(layersAt(pack, notched, 2, 3, true)[0].spin).toBe(1);
   });
 
+  it('lays an upright wall as its top alone, and leaves a sloped one as it was', () => {
+    const upright: CellLook = { ...wall(), upright: (x, y) => rock(x, y) };
+
+    // Along an edge and at a corner: one tile, the top, laid as the neighbourhood asks
+    for (const [x, y] of [
+      [2, 4],
+      [0, 0],
+    ]) {
+      const lays = layersAt(pack, upright, x, y, true);
+
+      expect(lays, `${x},${y}`).toHaveLength(1);
+      expect(lays[0].terrain.name).toBe('mountain-top');
+      expect(lays[0].spin ?? 0).toBe(0);
+    }
+    // The middle of the block draws nothing, as before
+    expect(layersAt(pack, upright, 2, 2, true)).toHaveLength(0);
+    // The flat board and a sloped wall keep their own tiles
+    expect(layersAt(pack, upright, 2, 4, false)[0]?.terrain.name).not.toBe('mountain-top');
+    expect(layersAt(pack, wall(), 2, 4, true)[0].terrain.name).toBe('mountain-face');
+  });
+
   it('turns each side of a wall to fall the way the wall does', () => {
     // The quarters a face is turned back by, picked so the low side reads as south
     const spin = (x: number, y: number): number | undefined =>
@@ -212,5 +239,32 @@ describe('the side of a wall on the laid-back board', () => {
     expect(spin(2, 0)).toBe(2);
     expect(spin(4, 2)).toBe(1);
     expect(spin(0, 2)).toBe(3);
+  });
+});
+
+describe('an upright wall in front of the camera', () => {
+  // A room of floor from 1 to 3, inside a ring of wall two cells thick
+  const floor = (x: number, y: number): boolean => x >= 1 && x <= 3 && y >= 1 && y <= 3;
+  const level = (x: number, y: number): number => (floor(x, y) ? 0 : 1);
+  const upright = (x: number, y: number): boolean => !floor(x, y);
+  const read = (x: number, y: number, turns = 0): number =>
+    readWallLevel(level, upright, x, y, turns, new Map());
+
+  it('is cut down to a rim on the near side, and stands full on the far one', () => {
+    // The camera looks north: the south wall would hide the floor, the north one backs it
+    expect(read(2, 4)).toBe(CUT_RIM);
+    expect(read(2, 5)).toBe(CUT_RIM);
+    expect(read(2, 0)).toBe(1);
+    expect(read(0, 2)).toBe(1);
+    // Turned half round, the north wall is the near one
+    expect(read(2, 0, 2)).toBe(CUT_RIM);
+    expect(read(2, 4, 2)).toBe(1);
+  });
+
+  it('drops a face only to ground, or to a wall that is drawn', () => {
+    expect(isFaceShown(level, upright, 2, 2)).toBe(true);
+    expect(isFaceShown(level, upright, 0, 0)).toBe(true);
+    // Rock two cells from the floor draws nothing, so no face drops into it
+    expect(isFaceShown(level, upright, -1, 2)).toBe(false);
   });
 });

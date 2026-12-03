@@ -15,3 +15,7 @@
 - Up then Left held: Up steps, Left waits for the slide then walks; fallback ways and turning as on the overworld.
 - Far press: cells at 13, 645, 875, 1132 ... ms, one cell about every 250 ms, re-planned each step (it bent around the corridor corner).
 - The browser window could not be resized below 1200x819 by the tool (innerWidth stayed 1200), so no 390x844 capture.
+
+## Phone pass (Playwright 390x844, touch)
+
+Floor far tap: ~250 ms per cell, 19 cells. Cells beside step or turn; faced wall tapped again calls reach. World far tap and held key: pace timers 249 to 250 ms apart. Nothing to fix.

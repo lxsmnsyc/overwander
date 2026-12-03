@@ -25,7 +25,7 @@ import {
 import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
 import { findBarrierMark, findButtonMark } from './painters/barriers';
 import { findArrowMark, findSpinnerMark, findStopMark } from './painters/conveyors';
-import { type FlightPart, findFlightMark } from './painters/flight';
+import { type FlightPart, findFlightMark, findMatMark } from './painters/flight';
 import { findStairMark } from './painters/stairs';
 import { findCurrentMark, findSandbarMark } from './painters/currents';
 import { findCrackedMark } from './painters/cracked';
@@ -536,7 +536,18 @@ export function readFloorBoard(
 
       const cell = cellAt(x, y);
 
-      // A floor of flights is walked in from the south end of its first hall: no stair to mark
+      // A floor of flights is walked in from the south end of its first hall, over a doormat the
+      // width of the carpet
+      if (climb != null && cell >= floor.entry - 1 && cell <= floor.entry + 1) {
+        let part: FlightPart = 'mid';
+
+        if (cell < floor.entry) {
+          part = 'left';
+        } else if (cell > floor.entry) {
+          part = 'right';
+        }
+        return findMatMark(part, skinAt(y)?.spec.stair);
+      }
       if (cell === floor.entry && climb == null) {
         return findStairMark('up-floor', skinAt(y)?.spec.stair);
       }

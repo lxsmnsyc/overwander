@@ -143,24 +143,48 @@ describe('the grand staircases', () => {
     }
   });
 
-  it('has each member see the whole of their hall, so the way to the seal cannot slip by', () => {
+  it('has each member see the rows before them, so the way to the seal cannot slip by', () => {
     const floor = drawRunFloor(createRun(DungeonKind.EliteFour, LANDING_FLOOR));
-
-    // The first hall's member sees every cell of the top three rows of the hall, which the way to the seal crosses
     const first = floor.rooms[0];
+    const member = floor.foes[0];
 
-    for (let x = first.x; x < first.x + first.w; x++) {
-      const cell = (first.y + 1) * floor.width + x;
+    // The member stands in the top row, facing the way in, and sees the three rows before them across the hall
+    expect(member.cell).toBe(first.y * floor.width + first.x + (first.w >> 1));
+    expect(member.facing).toBe(2);
+    for (let row = 1; row <= 3; row++) {
+      for (let x = first.x; x < first.x + first.w; x++) {
+        const cell = (first.y + row) * floor.width + x;
 
-      expect(findFoesSeeing(floor, cell).map((foe) => foe.id)).toContain(floor.foes[0].id);
+        expect(findFoesSeeing(floor, cell).map((foe) => foe.id)).toContain(member.id);
+      }
     }
+    // Nobody sees the player on the very first cell, or the cell four rows before the member
+    expect(findFoesSeeing(floor, floor.entry)).toEqual([]);
+    expect(findFoesSeeing(floor, (first.y + 4) * floor.width + first.x + 4)).toEqual([]);
     // A beaten member sees nobody
     expect(
       findFoesSeeing(floor, (first.y + 1) * floor.width + first.x + 4, {
-        beaten: new Set([floor.foes[0].id]),
+        beaten: new Set([member.id]),
         fieldMoves: new Set(),
       }),
     ).toEqual([]);
+  });
+
+  it('stands each member, the Champion and the legend at the north end of a deep hall', () => {
+    for (const [kind, at] of [
+      [DungeonKind.Summit, LEGEND_FLOOR],
+      [DungeonKind.EliteFour, LANDING_FLOOR],
+    ] as const) {
+      const floor = drawRunFloor(createRun(kind, at));
+
+      for (const foe of floor.foes) {
+        const room = floor.rooms[foe.room];
+
+        // In the top row, with at least five carpet cells between them and the hall's south edge
+        expect(Math.floor(foe.cell / floor.width)).toBe(room.y);
+        expect(room.h - 2).toBeGreaterThanOrEqual(5);
+      }
+    }
   });
 
   it('is walked in from the south end of the first hall, on the carpet, facing north', () => {

@@ -48,8 +48,8 @@ export interface ApproachSpec {
 const GUARD_SIGHT = 3;
 const GUARD_WIDE = 4;
 
-/** The row a hall's guard stands on, counted from the hall's top row */
-const GUARD_ROW = 3;
+/** The row a hall's guard stands on, counted from the hall's top row: the north end, before the way on */
+const GUARD_ROW = 0;
 
 /**
  * The floor of an approach. The request's guards stand one to a hall from
@@ -115,7 +115,7 @@ export function buildApproach(request: FloorRequest, spec: ApproachSpec): Floor 
     }
   }
 
-  // Each hall's guard stands in the middle of the hall, looking north at the flight above it
+  // Each hall's guard stands at the hall's north end, in front of the flight above it, facing the way in
   const seats: number[] = [];
 
   for (let hall = 0; hall <= last; hall++) {
@@ -132,7 +132,7 @@ export function buildApproach(request: FloorRequest, spec: ApproachSpec): Floor 
         ...guard,
         room: hall,
         cell,
-        facing: 0,
+        facing: 2,
         sight: GUARD_SIGHT,
         wide: GUARD_WIDE,
       });

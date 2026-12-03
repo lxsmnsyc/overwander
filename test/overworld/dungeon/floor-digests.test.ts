@@ -132,10 +132,10 @@ function digestApproaches(floor: number, kind: number): string {
 
 describe('grand approach digests', () => {
   it('draws the League floor as it was first drawn', () => {
-    expect(digestApproaches(3, ELITE_FOUR)).toBe('255a562b54bccb78');
+    expect(digestApproaches(3, ELITE_FOUR)).toBe('a93f09e0c698b8ba');
   });
 
   it('draws the Summit last floor as it was first drawn', () => {
-    expect(digestApproaches(4, SUMMIT)).toBe('25e67e12c39629a5');
+    expect(digestApproaches(4, SUMMIT)).toBe('7733b0c7231d6a6f');
   });
 });

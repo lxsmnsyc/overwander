@@ -90,3 +90,44 @@ function readGatePixel(x: number, y: number, colours: Colours): Rgba | null {
 
   return lit ? colours.frameLit : colours.frameShade;
 }
+
+const MATS = new Map<string, CellMark>();
+
+/**
+ * The threshold at the way in: a doormat three cells wide across the foot
+ * of the carpet, a slab of the look's stone with a lit edge on the far side,
+ * a shaded one on the near side and two dark bars along it, so the hall's
+ * south end reads as a doorway and not as floor that stops
+ */
+export function findMatMark(part: FlightPart, palette: StairPalette | null = null): CellMark {
+  const id = `${part}${palette == null ? '' : `:${palette.tread.join(',')}:${palette.frameLit.join(',')}`}`;
+  const kept = MATS.get(id);
+
+  if (kept != null) {
+    return kept;
+  }
+
+  const colours = readColours(palette);
+  const mark = makeMark(`mat:${id}`, (x, y) => readMatPixel(part, x, y, colours));
+
+  MATS.set(id, mark);
+  return mark;
+}
+
+/** One pixel of a doormat's cell */
+export function readMatPixel(part: FlightPart, x: number, y: number, colours: Colours): Rgba {
+  if (y < 2) {
+    return y === 0 ? colours.frameLit : mixPixel(colours.frameLit, colours.riser, 0.4);
+  }
+  if (y > 13) {
+    return y === 15 ? colours.dark : colours.frameShade;
+  }
+  if ((part === 'left' && x < 2) || (part === 'right' && x > 13)) {
+    return x === 0 || x === 15 ? colours.frameShade : colours.frameLit;
+  }
+  // Two dark bars along the slab, with the stone between
+  if (y === 5 || y === 6 || y === 9 || y === 10) {
+    return mixPixel(colours.riser, colours.dark, 0.5);
+  }
+  return mixPixel(colours.tread, colours.riser, 0.3);
+}

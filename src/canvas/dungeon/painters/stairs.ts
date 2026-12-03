@@ -15,10 +15,21 @@ import type { StairPalette } from '../skins/types';
  * - the way down descends: each tread sits lower and darker than the last, and the
  *   flight ends in a dark landing under the wall.
  *
+ * An upright wall stands taller and has a top of its own, so its flight is open to the
+ * sky (`buildOpenFlight`): the opening runs the face's whole height (`open-face`), the
+ * top is cut away over the flight (`open-top`), and the treads climb to the wall's top
+ * or sink into a stairwell under the floor.
+ *
  * Seen from straight above there is no face to cut, so the flat board draws the flight
  * on the floor cell as treads and shading (`up-floor`, `down-floor`).
  */
-export type StairLook = 'up-floor' | 'up-wall' | 'down-floor' | 'down-wall';
+export type StairLook =
+  | 'up-floor'
+  | 'up-wall'
+  | 'down-floor'
+  | 'down-wall'
+  | 'open-face'
+  | 'open-top';
 
 const SIZE = 16;
 
@@ -94,6 +105,20 @@ const WINDOW_LEFT = 1 / SIZE;
 const WINDOW_RIGHT = 15 / SIZE;
 const UP_TOP = 2 / SIZE;
 const DOWN_TOP = 3 / SIZE;
+/** An open flight runs to a one-pixel lip at the back of the wall's top */
+const OPEN_BACK_ROWS = 1;
+const OPEN_BACK = OPEN_BACK_ROWS / SIZE;
+/** Where the window in each wall look starts, from the top of the tile: an open face is cut its whole height, an open top all but its back lip */
+const WINDOW_TOPS: Record<StairLook, number> = {
+  'up-floor': 0,
+  'down-floor': 0,
+  'up-wall': UP_TOP,
+  'down-wall': DOWN_TOP,
+  'open-face': 0,
+  'open-top': OPEN_BACK_ROWS / SIZE,
+};
+/** How far each tread of an open flight down sinks below the last, in cells */
+const OPEN_DROP = 0.1;
 /** A warm light on the landing the way up ends at */
 const LANDING: Rgb = [255, 232, 176];
 
@@ -108,6 +133,10 @@ export function buildStairFaces(
   rise = 2,
   upright = false,
 ): readonly SolidFace[] {
+  if (upright) {
+    return buildOpenFlight(up, palette, rise);
+  }
+
   const colours = readColours(palette);
   const tread: Rgb = [colours.tread[0], colours.tread[1], colours.tread[2]];
   const riser: Rgb = [colours.riser[0], colours.riser[1], colours.riser[2]];
@@ -118,9 +147,8 @@ export function buildStairFaces(
   const left = WINDOW_LEFT;
   const right = WINDOW_RIGHT;
   const depth = (1 - (up ? UP_TOP : DOWN_TOP)) / TREADS;
-  // The wall's face slopes from the ground at the south edge up to its top at the north;
-  // an upright wall stands its whole height from its south edge on
-  const slope = (down: number): number => (upright ? rise : rise * (1 - down));
+  // The wall's face slopes from the ground at the south edge up to its top at the north
+  const slope = (down: number): number => rise * (1 - down);
   // The way up climbs most of the window's height, so its last tread sits under the lintel
   const upRise = (slope(1 - TREADS * depth) * UP_CLIMB) / TREADS;
   const heightOf = (step: number): number => (up ? (step + 1) * upRise : -step * DOWN_DROP);
@@ -217,6 +245,108 @@ export function buildStairFaces(
   return faces;
 }
 
+/**
+ * The flight in an upright wall, open above: the way up climbs from the floor at the south
+ * edge to the wall's top at the back, a tread for each half cell of rise; the way down
+ * sinks into a stairwell under the floor. Cheeks stand from each tread to the wall's top
+ */
+export function buildOpenFlight(
+  up: boolean,
+  palette: StairPalette | null,
+  rise: number,
+): readonly SolidFace[] {
+  const colours = readColours(palette);
+  const tread: Rgb = [colours.tread[0], colours.tread[1], colours.tread[2]];
+  const riser: Rgb = [colours.riser[0], colours.riser[1], colours.riser[2]];
+  const dark: Rgb = [colours.dark[0], colours.dark[1], colours.dark[2]];
+  const deep: Rgb = [colours.deep[0], colours.deep[1], colours.deep[2]];
+  const lit: Rgb = [colours.frameLit[0], colours.frameLit[1], colours.frameLit[2]];
+  const shade: Rgb = [colours.frameShade[0], colours.frameShade[1], colours.frameShade[2]];
+  const faces: SolidFace[] = [];
+  const left = WINDOW_LEFT;
+  const right = WINDOW_RIGHT;
+  const treads = Math.max(TREADS, Math.round(rise * 2));
+  const depth = (1 - OPEN_BACK) / treads;
+  const heightOf = (step: number): number =>
+    up ? ((step + 1) * rise) / treads : -step * OPEN_DROP;
+
+  for (let step = 0; step < treads; step++) {
+    const south = 1 - step * depth;
+    const north = south - depth;
+    const top = heightOf(step);
+    const along = step / (treads - 1);
+
+    // The tread: the way up lightens toward a lit landing, the way down darkens into the well
+    const topColour = up
+      ? mixRgb(tread, LANDING, step === treads - 1 ? 0.55 : along * 0.2)
+      : mixRgb(tread, dark, along * 0.55);
+
+    faces.push({
+      points: [
+        [left, top, south],
+        [right, top, south],
+        [right, top, north],
+        [left, top, north],
+      ],
+      colour: topColour,
+    });
+
+    // The riser faces south under a tread going up, and north from a tread to the one below going down
+    const below = up ? (step * rise) / treads : heightOf(step - 1);
+
+    if (up || step > 0) {
+      faces.push({
+        points: [
+          [left, up ? below : top, south],
+          [right, up ? below : top, south],
+          [right, up ? top : below, south],
+          [left, up ? top : below, south],
+        ],
+        colour: up ? mixRgb(riser, dark, along * 0.15) : mixRgb(riser, dark, 0.2 + along * 0.45),
+      });
+    }
+
+    // The cheeks stand from the tread to the wall's top
+    const fade = up ? along * 0.3 : 0.15 + along * 0.55;
+
+    for (const [across, colour] of [
+      [left, mixRgb(lit, dark, fade)],
+      [right, mixRgb(shade, dark, fade)],
+    ] as const) {
+      faces.push({
+        points: [
+          [across, top, south],
+          [across, top, north],
+          [across, rise, north],
+          [across, rise, south],
+        ],
+        colour,
+      });
+    }
+  }
+
+  // The back wall, from the last tread to the wall's top, darkest at the foot of a stairwell
+  const last = heightOf(treads - 1);
+
+  if (last < rise) {
+    for (let band = 0; band < 3; band++) {
+      const from = last + ((rise - last) * band) / 3;
+      const to = last + ((rise - last) * (band + 1)) / 3;
+
+      faces.push({
+        points: [
+          [left, from, OPEN_BACK],
+          [right, from, OPEN_BACK],
+          [right, to, OPEN_BACK],
+          [left, to, OPEN_BACK],
+        ],
+        colour: mixRgb(dark, deep, (2.5 - band) / 3),
+      });
+    }
+  }
+  return faces;
+}
+
 const SOLIDS = new Map<string, readonly SolidFace[]>();
 
 /** The solid a stair's cell of wall holds, with the flight built once per look */
@@ -275,7 +405,7 @@ export function findStairMark(look: StairLook, palette: StairPalette | null = nu
   const mark: CellMark = { key: `stairs:${id}`, art };
 
   // The wall's tile has the window cut through it, which the flight stands behind
-  if (look === 'up-wall' || look === 'down-wall') {
+  if (look === 'up-wall' || look === 'down-wall' || look === 'open-face' || look === 'open-top') {
     const cut = document.createElement('canvas');
 
     cut.width = SIZE;
@@ -285,7 +415,8 @@ export function findStairMark(look: StairLook, palette: StairPalette | null = nu
 
     if (paint != null) {
       paint.fillStyle = '#000';
-      const top = look === 'up-wall' ? UP_TOP : DOWN_TOP;
+      // An open face is cut its whole height, an open top all but its back lip
+      const top = WINDOW_TOPS[look];
 
       paint.fillRect(
         WINDOW_LEFT * SIZE,
@@ -312,6 +443,10 @@ export function readStairPixel(
       return readJambPixel(UP_TOP, x, y, colours);
     case 'down-wall':
       return readJambPixel(DOWN_TOP, x, y, colours);
+    case 'open-face':
+      return readJambPixel(0, x, y, colours);
+    case 'open-top':
+      return readJambPixel(OPEN_BACK, x, y, colours);
     case 'up-floor':
       return readFloorPixel(true, x, y, colours);
     default:

@@ -31,7 +31,6 @@ import terrainCell, {
   composeFace,
   isFaceShown,
   readWallLevel,
-  splitFace,
 } from '../overworld/terrain-cell';
 import SceneMarks from './scene-marks';
 import createGateMeshes, { type GateMeshes, type ScenePlacedGate } from './gate-mesh';
@@ -384,7 +383,7 @@ export default function createBoardScene(
     const slots = new Map<HTMLCanvasElement, number>();
     const points: number[] = [];
     const uvs: number[] = [];
-    const laid: { slot: number; at: number; share: number }[] = [];
+    const laid: { slot: number; at: number }[] = [];
 
     faceCells = [];
 
@@ -404,7 +403,8 @@ export default function createBoardScene(
 
         for (const side of UPRIGHT_SIDES) {
           // A stair's window is cut in the face looking south, the side the floor is walked from
-          const mark = side.dz === 1 ? (look.faceMark?.(origin[0] + x, origin[1] + z) ?? null) : null;
+          const mark =
+            side.dz === 1 ? (look.faceMark?.(origin[0] + x, origin[1] + z) ?? null) : null;
           const art = composeFace(face, mark);
           const bx = x + side.dx;
           const bz = z + side.dz;
@@ -430,32 +430,16 @@ export default function createBoardScene(
           const toX = x - middle + side.to[0];
           const toZ = z - middle + side.to[1];
 
-          // A band of face for each level, the stair's window in the one at the foot
-          for (const [index, band] of splitFace(lowFrom, lowTo, top, STEP).entries()) {
-            const tile = index === 0 ? art : composeFace(face, null);
-            let slot = slots.get(tile);
+          let slot = slots.get(art);
 
-            if (slot == null) {
-              slot = slots.size;
-              slots.set(tile, slot);
-            }
-            laid.push({ slot, at: points.length / 3, share: band.share });
-            points.push(
-              fromX,
-              band.from[1],
-              fromZ,
-              toX,
-              band.to[1],
-              toZ,
-              toX,
-              band.to[0],
-              toZ,
-              fromX,
-              band.from[0],
-              fromZ,
-            );
-            faceCells.push([x, z]);
+          if (slot == null) {
+            slot = slots.size;
+            slots.set(art, slot);
           }
+          // One tile over the face's whole height
+          laid.push({ slot, at: points.length / 3 });
+          points.push(fromX, top, fromZ, toX, top, toZ, toX, lowTo, toZ, fromX, lowFrom, fromZ);
+          faceCells.push([x, z]);
         }
       }
     }
@@ -472,13 +456,11 @@ export default function createBoardScene(
         paint.drawImage(art, slot * TILE, 0);
       }
     }
-    for (const { slot, share } of laid) {
+    for (const { slot } of laid) {
       const u0 = (slot * TILE + 0.5) / facePage.width;
       const u1 = (slot * TILE + TILE - 0.5) / facePage.width;
-      // A short band shows the top of the tile
-      const foot = 1 - share;
 
-      uvs.push(u0, 1, u1, 1, u1, foot, u0, foot);
+      uvs.push(u0, 1, u1, 1, u1, 0, u0, 0);
     }
 
     const order: number[] = [];

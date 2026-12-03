@@ -7,7 +7,6 @@ import {
   isFaceShown,
   layersAt,
   readWallLevel,
-  splitFace,
 } from '../../../src/canvas/overworld/terrain-cell';
 import type { TerrainRole, TerrainTiles } from '../../../src/canvas/overworld/terrain-tiles';
 
@@ -268,20 +267,5 @@ describe('an upright wall in front of the camera', () => {
     expect(isFaceShown(level, upright, 0, 0)).toBe(true);
     // Rock two cells from the floor draws nothing, so no face drops into it
     expect(isFaceShown(level, upright, -1, 2)).toBe(false);
-  });
-});
-
-describe('the bands of an upright face', () => {
-  it('repeats a tile for each level and shows the top of one in a short band', () => {
-    const bands = splitFace(0, 0, 5, 2);
-
-    expect(bands.map((band) => band.from)).toEqual([
-      [0, 2],
-      [2, 4],
-      [4, 5],
-    ]);
-    expect(bands.map((band) => band.share)).toEqual([1, 1, 0.5]);
-    // A rim lower than a tile is one band showing its top
-    expect(splitFace(0, 0, 0.3, 2)).toEqual([{ from: [0, 0.3], to: [0, 0.3], share: 0.15 }]);
   });
 });

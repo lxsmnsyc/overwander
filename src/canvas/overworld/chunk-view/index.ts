@@ -70,7 +70,6 @@ import terrainCell, {
   composeFace,
   isFaceShown,
   readWallLevel,
-  splitFace,
 } from '../../../canvas/overworld/terrain-cell';
 import { type BoardGate, GateState } from '../../../canvas/gate/registry';
 import { GATE_REACH, GATE_SPAN, getBeamPulse } from '../../../canvas/gate/parts';
@@ -241,42 +240,6 @@ function isTurnedAway(corners: readonly { x: number; y: number }[]): boolean {
   return (
     (second.x - first.x) * (third.y - second.y) - (second.y - first.y) * (third.x - second.x) <= 0
   );
-}
-
-const CROPS = new WeakMap<HTMLCanvasElement, Map<number, HTMLCanvasElement>>();
-
-/** The top `share` of a tile's rows stretched over the tile, for a band of face shorter than a tile, made once */
-function cropTop(art: HTMLCanvasElement, share: number): HTMLCanvasElement {
-  const rows = Math.max(1, Math.round(share * art.height));
-
-  if (rows >= art.height) {
-    return art;
-  }
-
-  let kept = CROPS.get(art);
-
-  if (kept == null) {
-    kept = new Map();
-    CROPS.set(art, kept);
-  }
-
-  let crop = kept.get(rows);
-
-  if (crop == null) {
-    // Kept the tile's size, which the board lays every tile at, the rows stretched to fill it
-    crop = document.createElement('canvas');
-    crop.width = art.width;
-    crop.height = art.height;
-
-    const paint = crop.getContext('2d');
-
-    if (paint != null) {
-      paint.imageSmoothingEnabled = false;
-      paint.drawImage(art, 0, 0, art.width, rows, 0, 0, art.width, art.height);
-    }
-    kept.set(rows, crop);
-  }
-  return crop;
 }
 
 function inQuad(point: { x: number; y: number }, corners: { x: number; y: number }[]): boolean {
@@ -2892,25 +2855,19 @@ export default function createChunkView(
           projectBoardCell({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, yaw()),
         ).y;
 
-        // A band of face for each level, the stair's window in the one at the foot
-        for (const [index, band] of splitFace(lowFrom, lowTo, top, TERRACE_LIFT).entries()) {
-          const corners = [
-            at(projectBoardCell(from, yaw(), band.from[1])),
-            at(projectBoardCell(to, yaw(), band.to[1])),
-            at(projectBoardCell(to, yaw(), band.to[0])),
-            at(projectBoardCell(from, yaw(), band.from[0])),
-          ];
+        const corners = [
+          at(projectBoardCell(from, yaw(), top)),
+          at(projectBoardCell(to, yaw(), top)),
+          at(projectBoardCell(to, yaw(), lowTo)),
+          at(projectBoardCell(from, yaw(), lowFrom)),
+        ];
 
-          // A face turned away from the camera winds the other way on screen, and is behind its wall's top
-          if (isTurnedAway(corners)) {
-            break;
-          }
-          standing.push({
-            art: cropTop(composeFace(face, index === 0 ? mark : null), band.share),
-            depth,
-            corners,
-          });
+        // A face turned away from the camera winds the other way on screen, and is behind its wall's top
+        if (isTurnedAway(corners)) {
+          continue;
         }
+        // One tile over the face's whole height
+        standing.push({ art: composeFace(face, mark), depth, corners });
       }
       standing.sort((one, other) => one.depth - other.depth);
       for (const one of standing) {

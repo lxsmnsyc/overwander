@@ -102,34 +102,35 @@ describe('the flight of stairs', () => {
     expect(differ).toBeGreaterThan(100);
   });
 
-  it('stands its cheeks and back wall the whole height of an upright wall', () => {
-    // A sloped wall's cheeks meet the slope, which falls to the ground at the south edge
-    let sloped = 0;
-    let upright = Number.POSITIVE_INFINITY;
+  it('opens a flight in an upright wall from the floor to the wall top', () => {
+    const tops = (faces: readonly { points: readonly (readonly number[])[] }[]): number[] => {
+      const heights: number[] = [];
 
-    for (const face of buildStairFaces(true, null, 2)) {
-      for (const [, height] of face.points) {
-        sloped = Math.max(sloped, height);
+      for (const face of faces) {
+        for (const point of face.points) {
+          heights.push(point[1]);
+        }
       }
-    }
-    for (const face of buildStairFaces(true, null, 2, true)) {
-      let top = 0;
+      return heights;
+    };
+    const up = buildStairFaces(true, null, 4, true);
+    const down = buildStairFaces(false, null, 4, true);
 
-      for (const [, height] of face.points) {
-        top = Math.max(top, height);
-      }
-      // Every cheek and back wall band reaching past the treads stands to the wall's top or under it
-      upright = Math.min(upright, top);
-    }
-    expect(sloped).toBeLessThan(2);
-    expect(
-      Math.max(
-        ...buildStairFaces(true, null, 2, true).flatMap((face) =>
-          face.points.map((point) => point[1]),
-        ),
-      ),
-    ).toBe(2);
-    expect(upright).toBeGreaterThan(0);
+    // The way up climbs to the wall's top, a tread for each half cell of rise
+    expect(Math.max(...tops(up))).toBe(4);
+    expect(Math.min(...tops(up))).toBe(0);
+    // The way down sinks under the floor, and its cheeks still stand to the top
+    expect(Math.min(...tops(down))).toBeLessThan(-0.5);
+    expect(Math.max(...tops(down))).toBe(4);
+    // A sloped wall's flight stays under its slope
+    expect(Math.max(...tops(buildStairFaces(true, null, 2)))).toBeLessThan(2);
+  });
+
+  it('cuts an open face its whole height and an open top all but its back lip', () => {
+    // The jamb stands on the outer columns, and the middle is clear on every row of the face
+    expect(readStairPixel('open-face', 0, 0)[3]).toBe(255);
+    expect(readStairPixel('open-face', 8, 0)[3]).toBe(0);
+    expect(readStairPixel('open-top', 15, 8)[3]).toBe(255);
   });
 
   it('takes each kind of dungeon its own palette', () => {

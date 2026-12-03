@@ -174,44 +174,10 @@ export const CUT_RIM = 0.15;
 
 /**
  * How much higher than its level an upright wall stands, in levels. The camera's tilt
- * shortens a standing face, and two levels read as two tiles on screen
+ * shortens a standing face, and two levels read as two tiles on screen. The face's art is
+ * stretched over the whole height
  */
 export const UPRIGHT_EXTRA = 1;
-
-/** One band of an upright face: its foot and top at the face's two ends, and how much of a tile it shows */
-export interface FaceBand {
-  from: readonly [foot: number, top: number];
-  to: readonly [foot: number, top: number];
-  share: number;
-}
-
-/**
- * An upright face cut into bands one `unit` tall from the foot up, so its art repeats
- * rather than stretching. The top band shows as much of the tile's top as it has room for
- */
-export function splitFace(lowFrom: number, lowTo: number, top: number, unit: number): FaceBand[] {
-  const bands: FaceBand[] = [];
-  const tall = top - Math.min(lowFrom, lowTo);
-  const count = Math.max(1, Math.ceil(tall / unit - 1e-6));
-
-  for (let band = 0; band < count; band++) {
-    const fromFoot = Math.min(top, lowFrom + band * unit);
-    const toFoot = Math.min(top, lowTo + band * unit);
-    const fromTop = Math.min(top, fromFoot + unit);
-    const toTop = Math.min(top, toFoot + unit);
-
-    // A band with no height at either end is past the top
-    if (fromTop <= fromFoot && toTop <= toFoot) {
-      continue;
-    }
-    bands.push({
-      from: [fromFoot, fromTop],
-      to: [toFoot, toTop],
-      share: Math.min(1, Math.max(fromTop - fromFoot, toTop - toFoot) / unit),
-    });
-  }
-  return bands;
-}
 
 /** How far a cut runs through solid rock away from the camera before it gives up, in cells */
 const CUT_REACH = 16;
@@ -236,7 +202,9 @@ export function readWallLevel(
   if (!upright(x, y)) {
     return here;
   }
-  return isCutAway(level, upright, x, y, turns, kept, 0) ? here - 1 + CUT_RIM : here + UPRIGHT_EXTRA;
+  return isCutAway(level, upright, x, y, turns, kept, 0)
+    ? here - 1 + CUT_RIM
+    : here + UPRIGHT_EXTRA;
 }
 
 function isCutAway(

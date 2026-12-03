@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { SpriteAnim, asSpriteAnim, spriteAnimName } from '../../src/data/ids/sprite-anims.ts';
+import { isShadowFormName, isShadowSpeciesName, listShadowValues } from './shadow.ts';
 import writeCoats from '../../src/server/sprites/coats.ts';
 import writeSpriteCredits from '../../src/server/sprites/credits.ts';
 
@@ -170,6 +171,9 @@ function slotsOf(root: string): Slot[] {
 /** The one file under the species folder that names every regional form list */
 const REGION_TABLE = join(SPECIES, 'regions.ts');
 
+/** The file that writes each true shadow as a value rather than a key */
+const TRUE_SHADOWS = join(SPECIES, 'true-shadows.yaml');
+
 function writtenSpecies(): Set<number> {
   const source = readFileSync(IDS, 'utf8');
   const body = source.slice(source.indexOf('export const enum Species {'));
@@ -203,8 +207,16 @@ function writtenSpecies(): Set<number> {
 
     // A YAML file names its species as keys under their family, the code as `Species.Name`
     const pattern = file.endsWith('.yaml') ? /^ {0,2}([A-Z]\w*):/gm : /Species\.(\w+)/g;
+    const names: string[] = [];
 
     for (const [, name] of text.matchAll(pattern)) {
+      names.push(name);
+    }
+    // The true shadows are the values of their file, not its keys
+    if (file === TRUE_SHADOWS) {
+      names.push(...listShadowValues(text));
+    }
+    for (const name of names) {
       const id = numbered.get(name);
 
       if (id != null) {
@@ -259,7 +271,7 @@ function shadowSpecies(): Set<number> {
   const shadows = new Set<number>();
 
   for (const [, name, id] of body.slice(0, body.indexOf('\n}')).matchAll(/(\w+) = (\d+),/g)) {
-    if (name.endsWith('Shadow')) {
+    if (isShadowSpeciesName(name)) {
       shadows.add(Number(id));
     }
   }
@@ -270,7 +282,7 @@ function shadowSpecies(): Set<number> {
 function isShadowSlot(root: string, slot: Slot): boolean {
   const sheet: unknown = JSON.parse(readFileSync(join(root, slot.path, 'sheet.json'), 'utf8'));
 
-  return isRecord(sheet) && sheet.formName === 'Shadow';
+  return isRecord(sheet) && isShadowFormName(sheet.formName);
 }
 
 /** Every TypeScript file under a folder, the species data being a tree of them */

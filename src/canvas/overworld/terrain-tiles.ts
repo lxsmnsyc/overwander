@@ -307,11 +307,6 @@ function maskOf(near: Around): number {
  */
 const WALL_LIP = 6;
 
-/** The columns of a joint tile drawn over from beside them: 4 wide, from column 2 onto column 6 */
-const JOINT_FROM = 2;
-const JOINT_AT = 6;
-const JOINT_WIDTH = 4;
-
 /** One terrain of one biome, as the board draws it. */
 export class Terrain {
   readonly name: string;
@@ -427,28 +422,35 @@ export class Terrain {
   }
 
   /**
-   * Where two walls meet: the wall's face with its middle columns drawn over
-   * from the columns beside them. The face's own marks (an arrow slit, a
-   * pillar, a trim) stand in the middle of a tile, and in a corner cell, cut
-   * across by the crease of its sunken corner, they read as a notch
+   * The top of a step's higher ground, which stands flat while its faces stand apart from it:
+   * the tile the neighbourhood asks for with no rock under its south edge, and the plateau's
+   * lip drawn along that edge where it drops away. The rock rows belong to the face alone
    */
-  joint(near: Around, over: Tone | null): HTMLCanvasElement {
-    const key = `joint|${maskOf(near)}|${over == null ? '' : over.join(',')}`;
+  top(near: Around, over: Tone | null): HTMLCanvasElement {
+    const key = `top|${maskOf(near)}|${over == null ? '' : over.join(',')}`;
     const known = this.tiles.get(key);
 
     if (known != null) {
       return known;
     }
-    const whole = this.wall(near, over);
+
     const made = canvasOf(16, 16);
     const context = made.getContext('2d');
 
     if (context == null || this.piece.art == null) {
-      return whole;
+      return this.fill();
     }
     context.imageSmoothingEnabled = false;
-    context.drawImage(whole, 0, 0);
-    context.drawImage(whole, JOINT_FROM, 0, JOINT_WIDTH, 16, JOINT_AT, 0, JOINT_WIDTH, 16);
+    // The rounded corners of the tile are transparent: the ground's own fill is behind them
+    context.drawImage(this.fill(), 0, 0);
+    context.drawImage(this.tile({ ...near, s: true, sw: true, se: true }, over, true), 0, 0);
+
+    // The lip is the top rows of the ring's bottom tile, laid along the foot of the top
+    if (!near.s) {
+      const edge = this.tile({ ...near, n: true, nw: true, ne: true }, over, true);
+
+      context.drawImage(edge, 0, 0, 16, WALL_LIP, 0, 16 - WALL_LIP, 16, WALL_LIP);
+    }
     this.tiles.set(key, made);
     return made;
   }

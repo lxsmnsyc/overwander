@@ -108,8 +108,8 @@ describe('the side of a wall on the laid-back board', () => {
     seam: () => false,
   });
 
-  it('is cut to the rock rows of the tile, whichever side of the rock the floor is on', () => {
-    // The cells along each edge of the block, and its corners
+  it('lays a wall cell as its top alone, its faces standing apart from it', () => {
+    // Along each edge of the block and at its corners: one tile, the top
     for (const [x, y] of [
       [2, 0],
       [2, 4],
@@ -118,138 +118,47 @@ describe('the side of a wall on the laid-back board', () => {
       [0, 0],
       [4, 4],
     ]) {
-      const face = layersAt(pack, wall(), x, y, true).filter((lay) => lay.rock === true);
+      const lays = layersAt(pack, wall(), x, y, true);
 
-      // One tile along an edge, a mitred pair at a corner
-      expect(face, `${x},${y}`).toHaveLength(x === y ? 2 : 1);
-      // The tile asked for is always from the bottom row: the low side south, the rock north
-      for (const lay of face) {
-        expect(lay.near?.n).toBe(true);
-        expect(lay.near?.s).toBe(false);
-      }
+      expect(
+        lays.map((lay) => lay.terrain.name),
+        `${x},${y}`,
+      ).toEqual(['mountain-top']);
+      expect(lays[0].spin ?? 0, `${x},${y}`).toBe(0);
     }
+    // The middle of the block draws nothing
+    expect(layersAt(pack, wall(), 2, 2, true)).toHaveLength(0);
   });
 
-  it('keeps a step between two floors drawn as it was, lip and all', () => {
-    const step: CellLook = {
-      ...wall(),
-      role: () => 'ground',
-      bare: () => false,
-    };
-    const lays = layersAt(pack, step, 2, 0, true).filter((lay) => lay.step === 5);
-
-    expect(lays.length).toBeGreaterThan(0);
-    expect(lays.some((lay) => lay.rock === true)).toBe(false);
-  });
-
-  it('stays the plain ring on the flat board', () => {
-    const lays = layersAt(pack, wall(), 2, 0, false).filter((lay) => lay.step === 5);
-
-    expect(lays.some((lay) => lay.rock === true)).toBe(false);
-  });
-
-  it('lays nothing under a wall, at an outside corner or an inside one', () => {
-    // (0,0) is an outside corner of the block, and the cell beside a notch in it an inside one
-    const notched: CellLook = {
-      ...wall(),
-      role: (x, y) => (rock(x, y) && !(x >= 3 && y >= 3) ? 'wall' : 'ground'),
-      bare: (x, y) => rock(x, y) && !(x >= 3 && y >= 3),
-      level: (x, y) => (rock(x, y) && !(x >= 3 && y >= 3) ? 1 : 0),
-    };
-
-    for (const [x, y] of [
-      [0, 0],
-      [4, 0],
-      [2, 2],
-      [3, 2],
-      [2, 3],
-    ]) {
-      const lays = layersAt(pack, notched, x, y, true);
-
-      // Only the face, one tile or a mitred pair: no ground under it, and none painted into the tile's corners
-      // The corners, inside and out, are a mitred pair
-      const corner = (x === 2 && y === 2) || y === 0;
-
-      expect(lays.length, `${x},${y}`).toBe(corner ? 2 : 1);
-      for (const lay of lays) {
-        expect(lay.rock, `${x},${y}`).toBe(true);
-        expect(lay.over, `${x},${y}`).toBeNull();
-      }
-    }
-  });
-
-  it('mitres the cell where two walls meet, each half turned like its wall', () => {
-    // The cell beside the notch has rock on all four sides and only a diagonal low
-    const notched: CellLook = {
-      ...wall(),
-      role: (x, y) => (rock(x, y) && !(x >= 3 && y >= 3) ? 'wall' : 'ground'),
-      bare: (x, y) => rock(x, y) && !(x >= 3 && y >= 3),
-      level: (x, y) => (rock(x, y) && !(x >= 3 && y >= 3) ? 1 : 0),
-    };
-    const joint = layersAt(pack, notched, 2, 2, true);
-
-    // The low corner is the south-east: the half by the east side carries on the wall falling
-    // south, and the half by the south side, cut over it, the wall falling east
-    expect(joint).toHaveLength(2);
-    expect(joint[0].joint).toBe(true);
-    expect(joint[0].spin).toBe(0);
-    expect(joint[0].half).toBeUndefined();
-    expect(joint[1].joint).toBe(true);
-    expect(joint[1].spin).toBe(1);
-    expect(joint[1].half).toBe('sw');
-    expect(joint[1].near?.s).toBe(false);
-    // An outside corner: the north-west of the block, the half by the north side falls north
-    // and the half by the west side, cut over it, falls west
-    const outside = layersAt(pack, notched, 0, 0, true);
-
-    expect(outside).toHaveLength(2);
-    expect(outside[0].spin).toBe(2);
-    expect(outside[1].spin).toBe(3);
-    expect(outside[1].half).toBe('sw');
-    // A cell on the notch's side is turned to fall the way that side does
-    expect(layersAt(pack, notched, 2, 3, true)[0].spin).toBe(1);
-  });
-
-  it('lays an upright wall as its top alone, and leaves a sloped one as it was', () => {
-    const upright: CellLook = { ...wall(), upright: (x, y) => rock(x, y) };
-
-    // Along an edge and at a corner: one tile, the top, laid as the neighbourhood asks
-    for (const [x, y] of [
-      [2, 4],
-      [0, 0],
-    ]) {
-      const lays = layersAt(pack, upright, x, y, true);
-
-      expect(lays, `${x},${y}`).toHaveLength(1);
-      expect(lays[0].terrain.name).toBe('mountain-top');
-      expect(lays[0].spin ?? 0).toBe(0);
-    }
-    // The middle of the block draws nothing, as before
-    expect(layersAt(pack, upright, 2, 2, true)).toHaveLength(0);
-    // The flat board and a sloped wall keep their own tiles
-    expect(layersAt(pack, upright, 2, 4, false)[0]?.terrain.name).not.toBe('mountain-top');
-    expect(layersAt(pack, wall(), 2, 4, true)[0].terrain.name).toBe('mountain-face');
-  });
-
-  it('lays the top of a covered sloped wall amid its rock, and keeps the slope at its rim', () => {
+  it('lays the top of covered rock amid its block', () => {
     const covered: CellLook = { ...wall(), covered: (x, y) => rock(x, y) };
 
     expect(layersAt(pack, covered, 2, 2, true).map((lay) => lay.terrain.name)).toEqual([
       'mountain-top',
     ]);
-    expect(layersAt(pack, covered, 2, 4, true)[0].terrain.name).toBe('mountain-face');
-    expect(layersAt(pack, wall(), 2, 2, true)).toHaveLength(0);
   });
 
-  it('turns each side of a wall to fall the way the wall does', () => {
-    // The quarters a face is turned back by, picked so the low side reads as south
-    const spin = (x: number, y: number): number | undefined =>
-      layersAt(pack, wall(), x, y, true).find((lay) => lay.rock === true)?.spin;
+  it('lays the higher ground of a step as its top, with no cliff on the cell', () => {
+    const step: CellLook = {
+      ...wall(),
+      role: () => 'ground',
+      bare: () => false,
+    };
+    const lays = layersAt(pack, step, 2, 4, true);
 
-    expect(spin(2, 4)).toBe(0);
-    expect(spin(2, 0)).toBe(2);
-    expect(spin(4, 2)).toBe(1);
-    expect(spin(0, 2)).toBe(3);
+    // The plain ground gives way to the top, picked from the face's ring, and nothing slopes
+    expect(lays.some((lay) => lay.top === true && lay.terrain.name === 'mountain-face')).toBe(true);
+    expect(lays.some((lay) => lay.terrain.name === 'mountain-ground' && lay.near == null)).toBe(
+      false,
+    );
+    expect(lays.some((lay) => (lay.spin ?? 0) !== 0)).toBe(false);
+  });
+
+  it('stays the plain ring on the flat board', () => {
+    const lays = layersAt(pack, wall(), 2, 0, false).filter((lay) => lay.step === 5);
+
+    expect(lays.length).toBeGreaterThan(0);
+    expect(lays.some((lay) => lay.top === true)).toBe(false);
   });
 });
 

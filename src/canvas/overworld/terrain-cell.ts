@@ -64,76 +64,9 @@ interface Lay {
   step: number;
   /** How many quarters the art was picked turned, and is drawn turned back by */
   spin?: number;
-  /** Whether it is the side face of a wall, cut to the rock rows of the tile */
-  rock?: boolean;
-  /** Whether it is the corner cell where two walls meet, which has no mark of the face's in its middle */
-  joint?: boolean;
-  /**
-   * The half of the cell it covers, named by the corner it holds off the diagonal: the
-   * triangle of every corner but the opposite one. A joint is mitred, a half for each wall
-   */
-  half?: Corner;
+  /** Whether it is the flat top of a step's higher ground, its lip along the edges that drop */
+  top?: boolean;
 }
-
-/** A corner of a cell. */
-type Corner = 'nw' | 'ne' | 'sw' | 'se';
-
-/**
- * By the low corner of a joint, its two halves: the corner each holds off the diagonal,
- * and the side its wall falls toward. The half by the side wall falls the way the
- * wall that runs across does, and the half by the cross wall the way the side wall does
- */
-const MITRE: Record<Corner, readonly (readonly [Corner, 'n' | 's' | 'e' | 'w'])[]> = {
-  se: [
-    ['ne', 's'],
-    ['sw', 'e'],
-  ],
-  sw: [
-    ['nw', 's'],
-    ['se', 'w'],
-  ],
-  ne: [
-    ['se', 'n'],
-    ['nw', 'e'],
-  ],
-  nw: [
-    ['sw', 'n'],
-    ['ne', 'w'],
-  ],
-};
-
-/** Each corner as [across, down] in the cell, in pixels once scaled by the cell's size. */
-const CORNER_SPOT: Record<Corner, [number, number]> = {
-  nw: [0, 0],
-  ne: [1, 0],
-  sw: [0, 1],
-  se: [1, 1],
-};
-
-/**
- * By the corner between the two low sides of an outside corner, its two halves: each
- * holds the far end of one low side and falls the way that side does
- */
-const OUTSIDE: Record<Corner, readonly (readonly [Corner, 'n' | 's' | 'e' | 'w'])[]> = {
-  se: [
-    ['sw', 's'],
-    ['ne', 'e'],
-  ],
-  sw: [
-    ['se', 's'],
-    ['nw', 'w'],
-  ],
-  ne: [
-    ['nw', 'n'],
-    ['se', 'e'],
-  ],
-  nw: [
-    ['ne', 'n'],
-    ['sw', 'w'],
-  ],
-};
-
-const OPPOSITE: Record<Corner, Corner> = { nw: 'se', ne: 'sw', sw: 'ne', se: 'nw' };
 
 /** The neighbourhood an upright wall's face is drawn for: rock all round but under it */
 export const UPRIGHT_FACE: Around = {
@@ -170,6 +103,23 @@ const TOWARD_CAMERA = [
   [0, -1],
   [-1, 0],
 ] as const;
+
+/**
+ * Whether a cell stands flat at its own height on the laid-back board, with the step down to
+ * a lower cell beside it drawn as an upright face. A way through a step (a road, a fall, a
+ * flight) and a cell whose corners are named (a ledge room's planks) slope instead
+ */
+export function isStanding(look: Pick<CellLook, 'seam' | 'corner'>, x: number, y: number): boolean {
+  if (look.seam?.(x, y) === true) {
+    return false;
+  }
+  return (
+    look.corner?.(x, y) == null &&
+    look.corner?.(x + 1, y) == null &&
+    look.corner?.(x, y + 1) == null &&
+    look.corner?.(x + 1, y + 1) == null
+  );
+}
 
 /** How high a wall cut away for the camera still stands, in levels: a rim the floor's edge is drawn on */
 export const CUT_RIM = 0.15;
@@ -349,7 +299,7 @@ function keyOf(lays: Lay[]): string {
           `${near.nw ? 1 : 0}${near.ne ? 1 : 0}${near.sw ? 1 : 0}${near.se ? 1 : 0}`;
 
     parts.push(
-      `${one.terrain.name}:${mask}:${one.whole ? 'w' : 'q'}${one.rock === true ? 'r' : ''}${one.joint === true ? 'j' : ''}${one.half ?? ''}:${one.over == null ? '' : one.over.join(',')}:${one.spin ?? 0}`,
+      `${one.terrain.name}:${mask}:${one.whole ? 'w' : 'q'}${one.top === true ? 't' : ''}:${one.over == null ? '' : one.over.join(',')}:${one.spin ?? 0}`,
     );
   }
   return parts.join('|');
@@ -386,50 +336,6 @@ function downhill(near: Around): number {
     }
   }
   return 0;
-}
-
-/**
- * The two halves of a wall cell where two walls meet, or null where it is not such a cell.
- * An inside corner has rock on all four sides and one corner low; an outside corner has
- * two sides low that meet at a corner. Each half carries on the wall beside it
- */
-function findMitre(near: Around): { corner: Corner; spin: number; near: Around }[] | null {
-  // Which corner the mitre is named by: the low one inside, the one between the two low sides outside
-  let pairs: readonly (readonly [Corner, 'n' | 's' | 'e' | 'w'])[] | null = null;
-
-  if (near.n && near.s && near.e && near.w) {
-    for (const corner of ['nw', 'ne', 'sw', 'se'] as const) {
-      if (!near[corner]) {
-        pairs = MITRE[corner];
-      }
-    }
-  } else if (near.n !== near.s && near.e !== near.w) {
-    pairs = OUTSIDE[`${near.n ? 's' : 'n'}${near.e ? 'w' : 'e'}` as const];
-  }
-  if (pairs == null) {
-    return null;
-  }
-  const halves: { corner: Corner; spin: number; near: Around }[] = [];
-
-  // Each half holds a corner off the diagonal, and falls the way the wall on its side does
-  for (const [corner, fall] of pairs) {
-    const slope: Around = {
-      n: true,
-      s: true,
-      e: true,
-      w: true,
-      nw: true,
-      ne: true,
-      sw: true,
-      se: true,
-    };
-
-    slope[fall] = false;
-    const spin = downhill(slope);
-
-    halves.push({ corner, spin, near: { ...turned(slope, spin), n: true, s: false } });
-  }
-  return halves;
 }
 
 /**
@@ -588,63 +494,66 @@ export function layersAt(
     const here = level(x, y);
     const near = around(x, y, (cx, cy) => level(cx, cy) >= here);
     const face = pack.of(look.biome(x, y), 'face');
-    const upright = look.upright?.(x, y) === true;
     const covered = look.covered?.(x, y) === true;
-    const top = standing && (upright || covered) ? pack.of(look.biome(x, y), 'top') : null;
 
-    // An upright wall's tile is only its top, trimmed on each side that drops away: its faces
-    // stand on their own beside it, and nothing of the ground shows under it. A covered cell
-    // amid a sloped wall's rock lays its top whole, and its rim keeps the slope
-    if (top != null && (upright ? !enclosed(near) || covered : enclosed(near))) {
-      cliff = true;
-      lays.length = 0;
-      lays.push({ terrain: top, near, over: null, whole: true, step: stepOf('cliffs') });
-    } else if (face != null && !enclosed(near)) {
-      // The side of a wall on the laid-back board shows rock from top to bottom: the
-      // grass lip, sand rim or snow cap of the tile belongs to the wall's top edge
-      const rock = standing && look.role(x, y) === 'wall';
-      // A wall's face is always turned to fall the way the wall does, upright art or not:
-      // the quad slopes down its low side, and courses of rock run across that slope
-      const spin = standing && (rock || !face.upright) ? downhill(near) : 0;
-      const turnedNear = turned(near, spin);
+    if (standing && isStanding(look, x, y)) {
+      // On the laid-back board a cell stands flat at its height and its faces stand on their
+      // own beside it, so its tile is only its top, with its lip on each side that drops away
+      if (bare && (!enclosed(near) || covered)) {
+        // Rock: nothing of the ground shows under it
+        const top = pack.of(look.biome(x, y), 'top');
+        const art = top ?? face;
 
-      cliff = true;
-      // A wall stands on no ground: the corners of its tile are rounded, and the
-      // ground under or painted into them would show as a patch of floor
-      if (rock) {
-        lays.length = 0;
-      }
-      // Where two walls meet, inside or outside, the cell is mitred on a diagonal, and each
-      // half carries on the face of the wall beside it, turned to fall the way that wall does
-      const mitre = rock ? findMitre(near) : null;
-
-      if (mitre == null) {
-        lays.push({
-          terrain: face,
-          // A wall's face is always the tile's bottom row, whatever the diagonals say
-          near: rock ? { ...turnedNear, n: true, s: false } : turnedNear,
-          over: rock ? null : (ground?.tone ?? null),
-          whole: true,
-          step: stepOf('cliffs'),
-          spin,
-          rock,
-        });
-      } else {
-        // The first half is laid whole and the second cut over it, so no seam shows on the diagonal
-        for (const [index, half] of mitre.entries()) {
+        if (art != null) {
+          cliff = true;
+          lays.length = 0;
           lays.push({
-            terrain: face,
-            near: half.near,
+            terrain: art,
+            near,
             over: null,
             whole: true,
             step: stepOf('cliffs'),
-            spin: half.spin,
-            rock,
-            joint: true,
-            half: index === 0 ? undefined : half.corner,
+            top: top == null,
           });
         }
+      } else if (!bare && face != null && !enclosed(near)) {
+        // Ground: its plain fill gives way to the top, and a road or a trail is laid over it
+        cliff = true;
+        const lay: Lay = {
+          terrain: face,
+          near,
+          over: ground?.tone ?? null,
+          whole: true,
+          step: stepOf('ground'),
+          top: true,
+        };
+        let placed = false;
+
+        for (const [index, one] of lays.entries()) {
+          if (one.terrain === ground && one.near == null) {
+            lays[index] = lay;
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) {
+          lays.push(lay);
+        }
       }
+    } else if (face != null && !enclosed(near)) {
+      // A step drawn on the cell itself: the flat board's ring, or a way through a step on the
+      // laid-back board, whose cell slopes and whose art is turned to fall the way it does
+      const spin = standing && !face.upright ? downhill(near) : 0;
+
+      cliff = true;
+      lays.push({
+        terrain: face,
+        near: turned(near, spin),
+        over: ground?.tone ?? null,
+        whole: true,
+        step: stepOf('cliffs'),
+        spin,
+      });
     }
   }
   // Bare rock keeps its ground only under a cliff, which the art's gaps show through
@@ -753,28 +662,12 @@ export default function terrainCell(
     let art: HTMLCanvasElement;
     if (one.near == null) {
       art = one.terrain.fill();
-    } else if (one.joint === true) {
-      art = one.terrain.joint(one.near, one.over);
-    } else if (one.rock === true) {
-      art = one.terrain.wall(one.near, one.over);
+    } else if (one.top === true) {
+      art = one.terrain.top(one.near, one.over);
     } else {
       art = one.terrain.tile(one.near, one.over, one.whole);
     }
 
-    // A half of a mitred joint is cut to its triangle: every corner of the cell but the opposite one
-    if (one.half != null) {
-      const skipped = OPPOSITE[one.half];
-
-      context.save();
-      context.beginPath();
-      for (const [corner, [cx, cy]] of Object.entries(CORNER_SPOT)) {
-        if (corner !== skipped) {
-          context.lineTo(cx * SIZE, cy * SIZE);
-        }
-      }
-      context.closePath();
-      context.clip();
-    }
     // Laid back by the quarter it was picked in, so a shore's rim lands on
     // the side the water actually is and a cliff's face on the low side
     if ((one.spin ?? 0) === 0) {
@@ -784,9 +677,6 @@ export default function terrainCell(
       context.translate(SIZE / 2, SIZE / 2);
       context.rotate((-(one.spin ?? 0) * Math.PI) / 2);
       context.drawImage(art, -SIZE / 2, -SIZE / 2);
-      context.restore();
-    }
-    if (one.half != null) {
       context.restore();
     }
   }

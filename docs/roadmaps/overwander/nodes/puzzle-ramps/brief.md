@@ -63,3 +63,12 @@ From sources (Serebii floor listing and in-game shots of Bell Tower 3F to 9F, pl
 - [x] Tests over 30 seeds per depth cover solvable rooms, no softlock, decoys that return, chain length growing with depth, and no change in height.
 - [x] A floor generates in under 50 ms. The walls, stairs and puzzle-state tests are back to their normal run times.
 - [x] Ledges digests are listed old and new. Every other digest is unchanged.
+
+## Follow-up: ramp shape (maintainer, 2026-12-03)
+
+"The ramps don't look one way to me because you also raised the landing tile, when it's not how it looks like in HGSS. A ramp is supposed to be like a right triangle."
+
+- [ ] Each ramp's profile is a right triangle. It rises in a straight slope from the walkway level where it is entered to its highest point at the far edge. From there a sheer vertical face drops straight to the landing.
+- [ ] The landing, the planks and every cell beyond the ramp stay at walkway level. The rise must not bleed into neighbouring cells through shared corner heights.
+- [ ] Both renderers show the slope and the vertical face, and the one-way direction reads from the shape alone.
+- [ ] Before and after shots in the real game with its UI, zoomed on a ramp from the side the camera sees (crossed north, south, east and west), at 1440x900 and 390x844.

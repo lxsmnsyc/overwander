@@ -44,10 +44,10 @@ Walking on a dungeon floor feels exactly like walking on the overworld, because 
 
 ## Acceptance
 
-- [ ] One held-key loop is used by both the overworld board and the dungeon layer. `hold.ts` is gone.
-- [ ] Holding a key, tapping it, switching between two held keys, and holding two keys feel the same on a floor as on the overworld. A step never starts before the slide in progress lands.
-- [ ] A pressed far cell is walked to and re-planned at every step. A key press takes over from it.
-- [ ] Forced moves still take no input until they stop. A key still held when one stops carries on walking.
-- [ ] Tests for the shared loop cover pacing against `untilNextStep`, newest-key priority, release, blur and forced-move waits.
+- [x] One held-key loop is used by both the overworld board and the dungeon layer. `hold.ts` is gone.
+- [x] Holding a key, tapping it, switching between two held keys, and holding two keys feel the same on a floor as on the overworld. A step never starts before the slide in progress lands.
+- [x] A pressed far cell is walked to and re-planned at every step. A key press takes over from it.
+- [x] Forced moves still take no input until they stop. A key still held when one stops carries on walking.
+- [x] Tests for the shared loop cover pacing against `untilNextStep`, newest-key priority, release, blur and forced-move waits.
 - [ ] Checked in the real game with its UI, using the dungeon-game-ui-check opener: a GIF or a frame series of a held walk, a key switch and a far press, on the overworld and on a floor, at desktop and phone.
-- [ ] No floor digest changes.
+- [x] No floor digest changes.

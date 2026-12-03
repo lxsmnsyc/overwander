@@ -4,14 +4,14 @@ import type { Direction as FloorDirection } from '../../../data/overworld/dungeo
 import type { DungeonEntry } from '../../../game/dungeon/entry';
 import type { EncounterRecord } from '../../../model/encounter-record';
 import type { DungeonStore, DungeonWalk } from '../../../game/dungeon/store';
-import createHeldWalk from '../../../game/dungeon/hold';
+import createFloorWalking from '../../../game/dungeon/walking';
 import createTransit from '../../../game/dungeon/transit';
 import type { Floor } from '../../../overworld/dungeon/floor';
 import type { ActiveBattle } from '../../../game/session/types';
 import type { Store } from '../../../game/store';
 import { DungeonKind, RUN_PARTY_LIMIT } from '../../../model/dungeon-record';
 import { CAVERN } from '../../../canvas/sky';
-import { type Direction, actionOf, forTheGame } from '../../app/keys';
+import { actionOf, forTheGame } from '../../app/keys';
 import settings from '../../app/settings';
 import createStoreSignal from '../../app/store-signal';
 import { PickTeamForm } from '../../forms/pick-team';
@@ -37,9 +37,6 @@ import type { DungeonBoard, DungeonTally } from './run';
  * interact key reaches for the cell ahead, and a press steps toward the
  * cell pressed, or walks to it when it is further than one step
  */
-
-/** A floor direction by key */
-const KEY_STEPS: Record<Direction, FloorDirection> = { up: 0, right: 1, down: 2, left: 3 };
 
 export interface DungeonLayerProps {
   store: DungeonStore;
@@ -231,20 +228,10 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
     askLeave(openForm, props.store).catch(() => undefined);
   };
 
-  /** One step, or reach first when the step is toward what the player already faces */
-  const head = (direction: FloorDirection): void => {
-    const current = props.store.walk.get();
-
-    if (current?.facing === direction) {
-      props.store.reach();
-    }
-    props.store.step(direction);
-  };
-
   // The keys, for as long as a floor is up. A held arrow steps again at
   // the walking pace rather than at the machine's own key repeat
   onSettled(() => {
-    const walking = createHeldWalk(props.store);
+    const walking = createFloorWalking(props.store);
 
     const down = (event: KeyboardEvent): void => {
       if (props.store.walk.get() == null || transit.state.get() != null || !forTheGame(event)) {
@@ -265,14 +252,14 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
         props.store.reach();
         return;
       }
-      walking.press(KEY_STEPS[action]);
+      walking.press(action);
     };
 
     const up = (event: KeyboardEvent): void => {
       const action = actionOf(event, settings().keys);
 
       if (action != null && action !== 'menu' && action !== 'interact') {
-        walking.release(KEY_STEPS[action]);
+        walking.release(action);
       }
     };
 
@@ -315,13 +302,13 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
                   if (direction == null) {
                     return;
                   }
-                  // A cell beside the player is a step (or a reach); a far one is walked to
-                  if (isBeside(current(), x, y)) {
-                    head(direction);
-                  } else {
-                    stopKeys();
-                    headFor(y * current().floor.width + x);
+                  // Reach first when the cell is what the player already faces, then walk
+                  // to it: a cell beside is one step, a far one is walked to at every step
+                  if (isBeside(current(), x, y) && current().facing === direction) {
+                    props.store.reach();
                   }
+                  stopKeys();
+                  headFor(y * current().floor.width + x);
                 }}
               />
               <DungeonHud

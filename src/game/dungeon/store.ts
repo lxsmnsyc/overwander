@@ -27,6 +27,7 @@ import { drawRunFloor } from '../../overworld/dungeon/run-floor';
 import { findKeyPartner } from '../../overworld/npcs/partners';
 import { type FightRental, findFightRental } from './entry';
 import type { ActiveBattle } from '../session/types';
+import { STEP_PACE } from '../overworld/board-metrics';
 import { type Store, createStore } from '../store';
 import createMotionPlayer, { type MotionView, readMotion } from './motion';
 import {
@@ -157,6 +158,17 @@ export interface DungeonStore {
   moving: () => boolean;
   /** One step, or a turn toward a cell that cannot be walked */
   step: (direction: Direction) => DungeonStep;
+  /**
+   * A keyboard step, as the overworld's walk takes one: the ways are
+   * cell offsets, best first, and the first one the floor's rules let
+   * the walker act on is stepped. When none is, the walker turns toward
+   * the first. A diagonal is no way on a floor, so it is passed over and
+   * the straight ways after it stand in. Refused until the slide in
+   * progress has landed and while a forced move plays
+   */
+  stepBy: (ways: [number, number][]) => void;
+  /** How long until the next step may be taken: the slide's rest, or a short wait for a forced move */
+  untilNextStep: () => number;
   /**
    * The directions that walk from where the player stands to a floor cell,
    * through the floor's own rules (a slide, a push or a belt along the way
@@ -522,6 +534,74 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     return { moved: result.moved, changed: result.changed };
   }
 
+  /** When the next step may start: the last one's start plus the slide it takes */
+  let nextStepAt = 0;
+
+  /** How long a walk waits before it asks again whether a forced move has stopped */
+  const FORCED_WAIT = 30;
+
+  function untilNextStep(): number {
+    if (player.moving()) {
+      return FORCED_WAIT;
+    }
+
+    const owed = nextStepAt - Date.now();
+
+    return owed > 0 ? owed : STEP_PACE;
+  }
+
+  /** The floor direction of a one-cell offset, or null for a diagonal */
+  function directionOf(way: [number, number]): Direction | null {
+    const [dx, dy] = way;
+
+    if (dx === 0 && dy === -1) {
+      return 0;
+    }
+    if (dx === 1 && dy === 0) {
+      return 1;
+    }
+    if (dx === 0 && dy === 1) {
+      return 2;
+    }
+    return dx === -1 && dy === 0 ? 3 : null;
+  }
+
+  function stepBy(ways: [number, number][]): void {
+    const current = walk.get();
+
+    if (current == null || player.moving() || Date.now() < nextStepAt) {
+      return;
+    }
+
+    const openings = readOpenings(current);
+    let first: Direction | null = null;
+
+    for (const way of ways) {
+      const direction = directionOf(way);
+
+      if (direction == null) {
+        continue;
+      }
+      first ??= direction;
+
+      // The way the rules let the walker act on: a move, a push, a foe or a door's answer
+      const probe = stepFloor(current, direction, openings);
+
+      if (probe.moved || probe.changed.length > 0 || probe.contact != null) {
+        const result = step(direction);
+
+        if (result.moved || result.changed.length > 0) {
+          nextStepAt = Date.now() + STEP_PACE;
+        }
+        return;
+      }
+    }
+    // Every way is shut: turn toward the first, which is what the interact key reaches
+    if (first != null) {
+      step(first);
+    }
+  }
+
   function route(cell: number): Direction[] {
     const current = walk.get();
 
@@ -775,6 +855,8 @@ export default function createDungeonStore(deps: DungeonDeps): DungeonStore {
     open,
     resume,
     step,
+    stepBy,
+    untilNextStep,
     route,
     reach,
     leave,

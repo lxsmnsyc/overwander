@@ -32,6 +32,7 @@ import {
   STEP_REPORT_SIZE,
 } from './board-metrics';
 import type { Journey } from './journey';
+import { createPacedRun } from './held-walk';
 import describeFailure from '../../i18n/refusals';
 import { m } from '../../i18n/paraglide/messages.js';
 import { describeMove } from '../details';
@@ -523,22 +524,16 @@ export default function createBoardWalk<View extends WalkGround>(
    * a new press restarts the clock, so pressing again cannot walk
    * faster than the pace
    */
-  let pacing: ReturnType<typeof setTimeout> | null = null;
+  const paced = createPacedRun(untilNextStep);
+  const stopPacing = paced.stop;
 
-  const stopPacing = (): void => {
-    if (pacing != null) {
-      clearTimeout(pacing);
-      pacing = null;
-    }
-  };
-
-  const pace = (plan: Journey): void => {
-    pacing = null;
-    stride();
-    // A step can end the walk by arriving or giving up
-    if (journey.get() === plan) {
-      pacing = setTimeout(pace, untilNextStep(), plan);
-    }
+  /** One stride of a plan, and whether the plan is still the walk to go on with */
+  const pace = (plan: Journey, wait?: number): void => {
+    paced.run(() => {
+      stride();
+      // A step can end the walk by arriving or giving up
+      return journey.get() === plan;
+    }, wait);
   };
 
   const press = (index: number): void => {
@@ -807,11 +802,7 @@ export default function createBoardWalk<View extends WalkGround>(
 
     const owed = nextStepAt - Date.now();
 
-    if (owed > 0) {
-      pacing = setTimeout(pace, owed, plan);
-    } else {
-      pace(plan);
-    }
+    pace(plan, owed);
     refresh();
   });
 

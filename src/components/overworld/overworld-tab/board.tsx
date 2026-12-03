@@ -14,6 +14,7 @@ import { describeItem } from '../../details';
 import { m } from '../../../i18n/paraglide/messages.js';
 import { usePlayer } from '../../../auth/context';
 import createBoardWalk, { type BoardWalk } from '../../../game/overworld/walk';
+import { createHeldKeys } from '../../../game/overworld/held-walk';
 import createBoardWindows from '../../../game/overworld/windows';
 import { spawnAlpha } from '../../../game/overworld/spawn-radius';
 import { stepSpawn } from '../../../canvas/overworld/chunk-view/spawn-walk';
@@ -25,7 +26,7 @@ import createBoardInteractions, {
 } from '../../../game/overworld/interact';
 import createStoreSignal from '../../app/store-signal';
 import LRUMap from '../../../core/lru-map';
-import { type Direction, actionOf, forTheGame } from '../../app/keys';
+import { actionOf, forTheGame } from '../../app/keys';
 import settings from '../../app/settings';
 import { DEFAULT_CHARSET } from '../../../data/overworld/charsets';
 import { getSeenSprite, watchProfile } from '../../../auth/profile';
@@ -1040,14 +1041,6 @@ export default function OverworldBoard(props: {
     walk.press(index);
   };
 
-  /** Which way each direction goes, in cells */
-  const STEPS: Record<Direction, [number, number]> = {
-    up: [0, -1],
-    down: [0, 1],
-    left: [-1, 0],
-    right: [1, 0],
-  };
-
   /**
    * A step taken on the keyboard: turn that way, and walk if the
    * ground there can be stood on.
@@ -1101,60 +1094,7 @@ export default function OverworldBoard(props: {
    * the machine's repeat rate is not the game's
    */
   onSettled(() => {
-    let held: Direction[] = [];
-    let pacing: ReturnType<typeof setTimeout> | null = null;
-
-    const stop = (): void => {
-      held = [];
-      if (pacing != null) {
-        clearTimeout(pacing);
-        pacing = null;
-      }
-    };
-
-    /**
-     * The ways the held keys walk, best first: the newest key on each
-     * axis together, then each of those alone, the newer first. Two
-     * keys on one axis are the newer one, so rolling from left onto
-     * right turns round rather than stopping dead
-     */
-    const ways = (): [number, number][] => {
-      let across: Direction | null = null;
-      let along: Direction | null = null;
-
-      for (const one of held) {
-        if (STEPS[one][0] === 0) {
-          along = one;
-        } else {
-          across = one;
-        }
-      }
-      if (across == null || along == null) {
-        const only = across ?? along;
-
-        return only == null ? [] : [STEPS[only]];
-      }
-
-      const newer = held.lastIndexOf(across) > held.lastIndexOf(along) ? across : along;
-      const older = newer === across ? along : across;
-
-      return [[STEPS[across][0], STEPS[along][1]], STEPS[newer], STEPS[older]];
-    };
-
-    /** The next step once this one is done, which a diagonal makes longer */
-    const keepPace = (): void => {
-      pacing ??= setTimeout(onward, untilNextStep());
-    };
-
-    function onward(): void {
-      pacing = null;
-      if (held.length === 0) {
-        stop();
-        return;
-      }
-      stepBy(ways());
-      keepPace();
-    }
+    const keys = createHeldKeys({ stepBy, untilNextStep });
 
     const down = (event: KeyboardEvent): void => {
       // A dungeon floor over the board takes the keys itself
@@ -1177,36 +1117,16 @@ export default function OverworldBoard(props: {
         return;
       }
       event.preventDefault();
-      const pressed: Direction[] = [];
-
-      for (const one of held) {
-        if (one !== action) {
-          pressed.push(one);
-        }
-      }
-      pressed.push(action);
-      held = pressed;
-      stepBy(ways());
-      keepPace();
+      keys.press(action);
     };
 
     const up = (event: KeyboardEvent): void => {
       const action = actionOf(event, settings().keys);
 
-      if (action == null) {
+      if (action == null || action === 'interact' || action === 'menu') {
         return;
       }
-      const still: Direction[] = [];
-
-      for (const one of held) {
-        if (one !== action) {
-          still.push(one);
-        }
-      }
-      held = still;
-      if (held.length === 0) {
-        stop();
-      }
+      keys.release(action);
     };
 
     // `globalThis` rather than `window`: the chunk's own snapshot
@@ -1216,12 +1136,12 @@ export default function OverworldBoard(props: {
     // A key held while the page goes away is a key that is never
     // released, and a player who comes back to a board walking on its
     // own has to press that direction again to stop it
-    globalThis.addEventListener('blur', stop);
+    globalThis.addEventListener('blur', keys.stop);
     return () => {
-      stop();
+      keys.stop();
       globalThis.removeEventListener('keydown', down);
       globalThis.removeEventListener('keyup', up);
-      globalThis.removeEventListener('blur', stop);
+      globalThis.removeEventListener('blur', keys.stop);
     };
   });
 

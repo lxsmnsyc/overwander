@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Direction } from '../../../src/data/overworld/dungeon-floors';
-import createHeldWalk from '../../../src/game/dungeon/hold';
+import createFloorWalking from '../../../src/game/dungeon/walking';
 import createMotionPlayer, {
   CARRY_PACE,
   type Motion,
@@ -26,6 +26,7 @@ function isWritable<T>(store: Store<T>): store is WritableStore<T> {
 }
 
 const WAYS: Direction[] = [0, 1, 2, 3];
+const FLOOR_KEYS: ('up' | 'right' | 'down' | 'left')[] = ['up', 'right', 'down', 'left'];
 const NOTHING_OPEN: FloorOpenings = { beaten: new Set(), fieldMoves: new Set() };
 
 function drawFloor(theme: PuzzleTheme, seed: number, depth = 2): Floor {
@@ -288,9 +289,9 @@ describe('a held walk on a floor with a carry', () => {
     // No input is taken: a step is refused outright, a press is let go
     expect(store.step(found.way).moved).toBe(false);
 
-    const walking = createHeldWalk(store);
+    const walking = createFloorWalking(store);
 
-    walking.press(found.way);
+    walking.press(FLOOR_KEYS[found.way]);
     expect(walk.get()?.cell).toBe(found.after.cell);
     vi.advanceTimersByTime(found.motion.lasts + 1);
     expect(store.moving()).toBe(false);

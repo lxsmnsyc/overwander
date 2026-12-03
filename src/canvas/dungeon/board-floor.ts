@@ -489,9 +489,18 @@ export function readFloorBoard(
     }
     return front === floor.stairs ? findStairMark('down-wall', skinAt(y + 1)?.spec.stair) : null;
   };
-  // An upright wall's flight is open: its face is cut the whole height and its top over the flight
-  const findOpenStair = (x: number, y: number, part: 'open-face' | 'open-top'): CellMark | null =>
-    findWallStair(x, y) == null ? null : findStairMark(part, skinAt(y + 1)?.spec.stair);
+  // A doorway's flight runs back through up to three cells of rock, the wall's own and those behind
+  const findReach = (x: number, y: number): number => {
+    let reach = 1;
+
+    while (reach < 3 && rock(x, y - reach)) {
+      reach++;
+    }
+    return reach;
+  };
+  // An upright wall's flight is behind a doorway cut in its face
+  const findDoorway = (x: number, y: number): CellMark | null =>
+    findWallStair(x, y) == null ? null : findStairMark('doorway', skinAt(y + 1)?.spec.stair);
   const ground: BoardGround = {
     margin: FLOOR_BOARD_MARGIN,
     role: (x, y) => (rock(x, y) ? 'wall' : 'ground'),
@@ -539,16 +548,23 @@ export function readFloorBoard(
     seam: (x, y) => !rock(x, y) && flightAt.has(cellAt(x, y)),
     bare: (x, y) => rock(x, y),
     // An upright wall's stair window is cut in its face, which stands apart from its tile
-    faceMark: (x, y) => findOpenStair(x, y, 'open-face'),
+    faceMark: (x, y) => findDoorway(x, y),
+    // The rock a doorway's flight runs back through draws its top, to roof the flight
+    covered: (x, y) => {
+      for (let back = 1; back < 3; back++) {
+        if (!rock(x, y + back)) {
+          return false;
+        }
+        if (ground.upright?.(x, y + back) === true && findWallStair(x, y + back) != null) {
+          return true;
+        }
+      }
+      return false;
+    },
     mark: (x, y, laidBack) => {
       if (rock(x, y)) {
         // The opening in the face of the wall a stair is set into, on the laid-back board only
-        if (!laidBack) {
-          return null;
-        }
-        return ground.upright?.(x, y) === true
-          ? findOpenStair(x, y, 'open-top')
-          : findWallStair(x, y);
+        return !laidBack || ground.upright?.(x, y) === true ? null : findWallStair(x, y);
       }
 
       const cell = cellAt(x, y);
@@ -635,6 +651,7 @@ export function readFloorBoard(
             (ground.upright?.(bx, by - 1) === true ? UPRIGHT_EXTRA : 0)) *
           2,
         upright: ground.upright?.(bx, by - 1) === true,
+        reach: findReach(bx, by - 1),
       }),
     );
   }

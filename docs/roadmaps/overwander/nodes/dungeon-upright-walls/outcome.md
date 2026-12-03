@@ -10,17 +10,17 @@
 - Near walls: a wall that would hide the ground behind it from the camera is cut down to a rim (`readWallLevel`, `CUT_RIM`), as in the mainline buildings. The cut follows the camera's quarter turn. Without it, a player standing on the south row of the League hall was hidden behind the wall.
 - No face drops into rock that draws nothing (`isFaceShown`), which removed long faces running off into the dark below a room.
 
-## Follow-up: taller walls, open stairs, back faces culled
+## Follow-up: taller walls, doorway stairs, back faces culled
 
 - An upright wall stands one level over its own (`UPRIGHT_EXTRA`): four cell widths, which the camera's tilt shows as about two tiles. Its face art is one tile stretched over the whole height. The walk layer does not change.
-- A stair in an upright wall is a real open flight (`buildOpenFlight`): the opening runs the face's whole height (`open-face`), the wall's top is cut away over it (`open-top`), and the way up climbs a tread per half cell from the floor to the wall's top. The way down sinks under the floor, shallow enough that the floor in front does not hide its treads. Cheeks stand from each tread to the top. The stair's rise counts the extra level.
+- A stair in an upright wall stands behind a doorway the face's whole width, under a one-pixel lintel (`doorway`, `buildDoorwayFlight`). Its treads keep a stair's pitch (0.3 cell deep, 0.22 high), not a ladder's, and run back through up to three cells of rock. The rock behind a doorway draws its top (`covered`), so the flight is roofed rather than floating in the dark. The way up climbs to a lit landing, and the way down sinks under the floor.
 - A face turned away from the camera is culled: `FrontSide` with outward winding in WebGL, and a winding test on screen in the 2D fallback.
-- Gap: when the camera is turned so a stair's wall is the near one, the wall is cut to a rim but the flight still stands its full height.
-- Renders: `renders/tall-*.png`, `renders/open-stair-*.png`.
+- Gap: when the camera is turned so a stair's wall is the near one, the wall is cut to a rim but the flight still stands under it.
+- Renders: `renders/tall-*.png`, `renders/doorway-stair-*.png`.
 
 ## Tests
 
-- `pnpm exec vitest run test/canvas`: 451 passed. New cases cover the top-only upright cell, the open flight and its cuts, which skins are upright, the near-wall cut at two turns, and `isFaceShown`.
+- `pnpm exec vitest run test/canvas`: 451 passed. New cases cover the top-only upright cell, the doorway flight's pitch and cut, which skins are upright, the near-wall cut at two turns, and `isFaceShown`.
 - Floor digests and board tests: unchanged (no walk-layer change).
 - `pnpm typecheck` clean; oxlint on touched files exits 0, with only the pre-existing `max-depth` warnings.
 

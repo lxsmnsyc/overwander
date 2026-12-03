@@ -42,6 +42,8 @@ export interface CellLook {
   upright?: (x: number, y: number) => boolean;
   /** A mark on the south face of an upright wall, painted on the face rather than the tile */
   faceMark?: (x: number, y: number) => CellMark | null;
+  /** Whether a cell of rock inside a wall draws its top all the same, to roof a flight running through it */
+  covered?: (x: number, y: number) => boolean;
   /** How low the ground lies at a cell's top left corner, in levels, where the lowest of four is not it. */
   corner?: (x: number, y: number) => number | null;
   /**
@@ -590,7 +592,7 @@ export function layersAt(
 
     // An upright wall's tile is only its top, trimmed on each side that drops away: its faces
     // stand on their own beside it, and nothing of the ground shows under it
-    if (top != null && !enclosed(near)) {
+    if (top != null && (!enclosed(near) || look.covered?.(x, y) === true)) {
       cliff = true;
       lays.length = 0;
       lays.push({ terrain: top, near, over: null, whole: true, step: stepOf('cliffs') });

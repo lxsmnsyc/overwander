@@ -102,35 +102,43 @@ describe('the flight of stairs', () => {
     expect(differ).toBeGreaterThan(100);
   });
 
-  it('opens a flight in an upright wall from the floor to the wall top', () => {
-    const tops = (faces: readonly { points: readonly (readonly number[])[] }[]): number[] => {
-      const heights: number[] = [];
+  it('runs a flight behind the doorway of an upright wall at the pitch of a stair', () => {
+    for (const up of [true, false]) {
+      const faces = buildStairFaces(up, null, 4, true, 3);
+      const treads: { height: number; depth: number }[] = [];
 
+      // A tread is a level face: every corner at one height
       for (const face of faces) {
+        const heights = new Set<number>();
+        const depths: number[] = [];
+
         for (const point of face.points) {
-          heights.push(point[1]);
+          heights.add(point[1]);
+          depths.push(point[2]);
+        }
+        if (heights.size === 1) {
+          treads.push({
+            height: face.points[0][1],
+            depth: Math.max(...depths) - Math.min(...depths),
+          });
         }
       }
-      return heights;
-    };
-    const up = buildStairFaces(true, null, 4, true);
-    const down = buildStairFaces(false, null, 4, true);
+      // Each tread is deeper than the step between two, as a stair's is and a ladder's is not
+      const step = Math.abs(treads[1].height - treads[0].height);
 
-    // The way up climbs to the wall's top, a tread for each half cell of rise
-    expect(Math.max(...tops(up))).toBe(4);
-    expect(Math.min(...tops(up))).toBe(0);
-    // The way down sinks under the floor, and its cheeks still stand to the top
-    expect(Math.min(...tops(down))).toBeLessThan(-0.5);
-    expect(Math.max(...tops(down))).toBe(4);
-    // A sloped wall's flight stays under its slope
-    expect(Math.max(...tops(buildStairFaces(true, null, 2)))).toBeLessThan(2);
+      expect(treads.length, `${up}`).toBeGreaterThan(4);
+      expect(treads[0].depth).toBeGreaterThan(step);
+      // The flight runs past the wall's own cell into the rock behind
+      expect(
+        Math.min(...faces.flatMap((face) => face.points.map((point) => point[2]))),
+      ).toBeLessThan(0);
+    }
   });
 
-  it('cuts an open face its whole height and an open top all but its back lip', () => {
-    // The jamb stands on the outer columns, and the middle is clear on every row of the face
-    expect(readStairPixel('open-face', 0, 0)[3]).toBe(255);
-    expect(readStairPixel('open-face', 8, 0)[3]).toBe(0);
-    expect(readStairPixel('open-top', 15, 8)[3]).toBe(255);
+  it('cuts a doorway the whole width of the face under a lintel', () => {
+    expect(readStairPixel('doorway', 0, 8)[3]).toBe(255);
+    expect(readStairPixel('doorway', 8, 0)[3]).toBe(255);
+    expect(readStairPixel('doorway', 8, 1)[3]).toBe(0);
   });
 
   it('takes each kind of dungeon its own palette', () => {

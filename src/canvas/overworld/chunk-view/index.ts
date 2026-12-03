@@ -2629,6 +2629,7 @@ export default function createChunkView(
       corner: (x: number, y: number) => ground.corner?.(x, y) ?? null,
       upright: (x: number, y: number) => ground.upright?.(x, y) === true,
       faceMark: (x: number, y: number) => ground.faceMark?.(x, y) ?? null,
+      covered: (x: number, y: number) => ground.covered?.(x, y) === true,
       mark: (x: number, y: number, standing: boolean) => ground.mark?.(x, y, standing) ?? null,
     };
 

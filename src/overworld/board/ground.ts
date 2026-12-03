@@ -108,6 +108,8 @@ export interface BoardGround {
   upright?: (x: number, y: number) => boolean;
   /** A mark on the south face of an upright wall, such as the window a stair is cut through */
   faceMark?: (x: number, y: number) => CellMark | null;
+  /** Whether a cell of rock inside a wall draws its top all the same, to roof a flight running through it */
+  covered?: (x: number, y: number) => boolean;
   /** Solids standing in cells of the window, drawn on the laid-back board only */
   solids?: readonly BoardSolid[];
   /**

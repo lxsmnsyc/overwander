@@ -113,10 +113,13 @@ describe('the side of a wall on the laid-back board', () => {
     ]) {
       const face = layersAt(pack, wall(), x, y, true).filter((lay) => lay.rock === true);
 
-      expect(face, `${x},${y}`).toHaveLength(1);
+      // One tile along an edge, a mitred pair at a corner
+      expect(face, `${x},${y}`).toHaveLength(x === y ? 2 : 1);
       // The tile asked for is always from the bottom row: the low side south, the rock north
-      expect(face[0].near?.n).toBe(true);
-      expect(face[0].near?.s).toBe(false);
+      for (const lay of face) {
+        expect(lay.near?.n).toBe(true);
+        expect(lay.near?.s).toBe(false);
+      }
     }
   });
 
@@ -157,7 +160,10 @@ describe('the side of a wall on the laid-back board', () => {
       const lays = layersAt(pack, notched, x, y, true);
 
       // Only the face, one tile or a mitred pair: no ground under it, and none painted into the tile's corners
-      expect(lays.length, `${x},${y}`).toBe(x === 2 && y === 2 ? 2 : 1);
+      // The corners, inside and out, are a mitred pair
+      const corner = (x === 2 && y === 2) || y === 0;
+
+      expect(lays.length, `${x},${y}`).toBe(corner ? 2 : 1);
       for (const lay of lays) {
         expect(lay.rock, `${x},${y}`).toBe(true);
         expect(lay.over, `${x},${y}`).toBeNull();
@@ -185,6 +191,14 @@ describe('the side of a wall on the laid-back board', () => {
     expect(joint[1].spin).toBe(1);
     expect(joint[1].half).toBe('sw');
     expect(joint[1].near?.s).toBe(false);
+    // An outside corner: the north-west of the block, the half by the north side falls north
+    // and the half by the west side, cut over it, falls west
+    const outside = layersAt(pack, notched, 0, 0, true);
+
+    expect(outside).toHaveLength(2);
+    expect(outside[0].spin).toBe(2);
+    expect(outside[1].spin).toBe(3);
+    expect(outside[1].half).toBe('sw');
     // A cell on the notch's side is turned to fall the way that side does
     expect(layersAt(pack, notched, 2, 3, true)[0].spin).toBe(1);
   });

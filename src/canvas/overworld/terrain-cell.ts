@@ -104,6 +104,29 @@ const CORNER_SPOT: Record<Corner, [number, number]> = {
   se: [1, 1],
 };
 
+/**
+ * By the corner between the two low sides of an outside corner, its two halves: each
+ * holds the far end of one low side and falls the way that side does
+ */
+const OUTSIDE: Record<Corner, readonly (readonly [Corner, 'n' | 's' | 'e' | 'w'])[]> = {
+  se: [
+    ['sw', 's'],
+    ['ne', 'e'],
+  ],
+  sw: [
+    ['se', 's'],
+    ['nw', 'w'],
+  ],
+  ne: [
+    ['nw', 'n'],
+    ['se', 'e'],
+  ],
+  nw: [
+    ['ne', 'n'],
+    ['sw', 'w'],
+  ],
+};
+
 const OPPOSITE: Record<Corner, Corner> = { nw: 'se', ne: 'sw', sw: 'ne', se: 'nw' };
 
 /** The steps, in the order the ground is laid. */
@@ -182,23 +205,30 @@ function downhill(near: Around): number {
 }
 
 /**
- * The two halves of the cell where two walls meet, from the one corner of it that is low.
- * The half on the side of the wall that runs across falls the way that wall does, and
- * so does the half on the side of the wall that runs down
+ * The two halves of a wall cell where two walls meet, or null where it is not such a cell.
+ * An inside corner has rock on all four sides and one corner low; an outside corner has
+ * two sides low that meet at a corner. Each half carries on the wall beside it
  */
-function findMitre(near: Around): { corner: Corner; spin: number; near: Around }[] {
-  // The low corner, and the side of the cell each of its two walls falls toward
-  let low: Corner = 'se';
+function findMitre(near: Around): { corner: Corner; spin: number; near: Around }[] | null {
+  // Which corner the mitre is named by: the low one inside, the one between the two low sides outside
+  let pairs: readonly (readonly [Corner, 'n' | 's' | 'e' | 'w'])[] | null = null;
 
-  for (const corner of ['nw', 'ne', 'sw', 'se'] as const) {
-    if (!near[corner]) {
-      low = corner;
+  if (near.n && near.s && near.e && near.w) {
+    for (const corner of ['nw', 'ne', 'sw', 'se'] as const) {
+      if (!near[corner]) {
+        pairs = MITRE[corner];
+      }
     }
+  } else if (near.n !== near.s && near.e !== near.w) {
+    pairs = OUTSIDE[`${near.n ? 's' : 'n'}${near.e ? 'w' : 'e'}` as const];
+  }
+  if (pairs == null) {
+    return null;
   }
   const halves: { corner: Corner; spin: number; near: Around }[] = [];
 
-  // Each half holds the corner beside the low one on its wall's side, and falls the way its wall does
-  for (const [corner, fall] of MITRE[low]) {
+  // Each half holds a corner off the diagonal, and falls the way the wall on its side does
+  for (const [corner, fall] of pairs) {
     const slope: Around = {
       n: true,
       s: true,
@@ -390,27 +420,11 @@ export function layersAt(
       if (rock) {
         lays.length = 0;
       }
-      // A wall cell with rock on all four sides has only a diagonal low: it is the corner where
-      // two walls meet. It is mitred along the diagonal through its low corner, and each half
-      // carries on the face of the wall beside it, turned to fall the way that wall does
-      const joint = rock && near.n && near.s && near.e && near.w;
+      // Where two walls meet, inside or outside, the cell is mitred on a diagonal, and each
+      // half carries on the face of the wall beside it, turned to fall the way that wall does
+      const mitre = rock ? findMitre(near) : null;
 
-      if (joint) {
-        // The first half is laid whole and the second cut over it, so no seam shows on the diagonal
-        for (const [index, half] of findMitre(near).entries()) {
-          lays.push({
-            terrain: face,
-            near: half.near,
-            over: null,
-            whole: true,
-            step: stepOf('cliffs'),
-            spin: half.spin,
-            rock,
-            joint,
-            half: index === 0 ? undefined : half.corner,
-          });
-        }
-      } else {
+      if (mitre == null) {
         lays.push({
           terrain: face,
           // A wall's face is always the tile's bottom row, whatever the diagonals say
@@ -421,6 +435,21 @@ export function layersAt(
           spin,
           rock,
         });
+      } else {
+        // The first half is laid whole and the second cut over it, so no seam shows on the diagonal
+        for (const [index, half] of mitre.entries()) {
+          lays.push({
+            terrain: face,
+            near: half.near,
+            over: null,
+            whole: true,
+            step: stepOf('cliffs'),
+            spin: half.spin,
+            rock,
+            joint: true,
+            half: index === 0 ? undefined : half.corner,
+          });
+        }
       }
     }
   }

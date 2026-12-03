@@ -1,7 +1,7 @@
 ---
 id: dungeon-game-ui-check
 title: Check dungeons with the game's own UI
-status: todo
+status: active
 priority: must
 type: feature
 outline: false

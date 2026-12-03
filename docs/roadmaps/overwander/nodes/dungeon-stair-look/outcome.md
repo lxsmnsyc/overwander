@@ -39,3 +39,7 @@ Not viewed: every other file (all `-full` in-context shots except the lair befor
 - The way down reads mostly by darkness: seen from the 60 degree camera each sunken tread only shows a few pixels, so the pit is a dark mouth with dim bands. Say if it should be shallower or lit.
 - Phone: the flat board has no wall face, so the stair is a painted flight on the floor cell; up is light with a warm landing, down is dark.
 - The 2D fallback is not lit per vertex: it takes the board's ambient overlay like everything else.
+
+## Follow-up: the flight fills its wall
+
+On review the flight looked small in its wall. The window is now the whole cell width inside a one-pixel jamb, under a two-pixel lintel, and the way up climbs most of the window's height (`UP_CLIMB`), on sloped and upright walls alike. The floor mark is widened to match. Renders: `renders/full-width-hideout.png`, `renders/full-width-lair.png`.

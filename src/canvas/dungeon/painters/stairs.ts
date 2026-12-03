@@ -83,14 +83,17 @@ function mixRgb(one: Rgb, two: Rgb, share: number): Rgb {
 
 /** The flight: five treads, each this deep and this far above (or below) the last, in cells */
 const TREADS = 5;
-const UP_RISE = 0.2;
+/** How much of the window's height the way up climbs before it turns under the lintel */
+const UP_CLIMB = 0.8;
 const DOWN_DROP = 0.06;
-/** The window cut in the wall's tile: columns 2 to 13 and the rows from its top to the foot, as fractions of the cell */
-const WINDOW_LEFT = 2 / SIZE;
-const WINDOW_RIGHT = 14 / SIZE;
-/** The way up is cut high, to climb under a lintel; the way down is a lower mouth, so its treads fill it */
-const UP_TOP = 6 / SIZE;
-const DOWN_TOP = 8 / SIZE;
+/**
+ * The window cut in the wall's tile, as fractions of the cell: the whole width inside a
+ * one-pixel jamb, and from under a lintel to the foot, so the flight fills the wall
+ */
+const WINDOW_LEFT = 1 / SIZE;
+const WINDOW_RIGHT = 15 / SIZE;
+const UP_TOP = 2 / SIZE;
+const DOWN_TOP = 3 / SIZE;
 /** A warm light on the landing the way up ends at */
 const LANDING: Rgb = [255, 232, 176];
 
@@ -118,8 +121,10 @@ export function buildStairFaces(
   // The wall's face slopes from the ground at the south edge up to its top at the north;
   // an upright wall stands its whole height from its south edge on
   const slope = (down: number): number => (upright ? rise : rise * (1 - down));
-  const heightOf = (step: number): number => (up ? (step + 1) * UP_RISE : -step * DOWN_DROP);
-  const footOf = (step: number): number => step * UP_RISE;
+  // The way up climbs most of the window's height, so its last tread sits under the lintel
+  const upRise = (slope(1 - TREADS * depth) * UP_CLIMB) / TREADS;
+  const heightOf = (step: number): number => (up ? (step + 1) * upRise : -step * DOWN_DROP);
+  const footOf = (step: number): number => step * upRise;
 
   for (let step = 0; step < TREADS; step++) {
     const south = 1 - step * depth;
@@ -340,8 +345,8 @@ function readJambPixel(windowTop: number, x: number, y: number, colours: Colours
 function readFloorPixel(up: boolean, x: number, y: number, colours: Colours): Rgba {
   const { dark, tread, riser, frameLit, frameShade } = colours;
 
-  if (x < 2 || x > 13) {
-    return x < 2 ? frameLit : frameShade;
+  if (x < 1 || x > 14) {
+    return x < 1 ? frameLit : frameShade;
   }
   // Rows from the south: a lip row, then five treads of three rows
   const from = SIZE - 1 - y;

@@ -117,6 +117,11 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
   let lastFloor: Floor | null = null;
   let lastNumber = 0;
   let lastWalk: DungeonWalk | null = null;
+  /**
+   * Whether this layer mounted with a run already open: the board comes
+   * back from a fight on the same floor, which is no way in and has no card
+   */
+  let returning = props.store.walk.get() != null;
   /** The foe whose challenge is up */
   const [calling, setCalling] = createSignal<string | null>(null);
   /** Let go of any held arrow, set once the keys are listened to */
@@ -191,6 +196,13 @@ export default function DungeonLayer(props: DungeonLayerProps): JSX.Element {
       lastFloor = null;
       lastWalk = null;
       transit.cancel();
+      return;
+    }
+    if (returning) {
+      returning = false;
+      lastFloor = now.floor;
+      lastNumber = now.run.floor + 1;
+      lastWalk = now;
       return;
     }
     if (now.floor !== lastFloor) {

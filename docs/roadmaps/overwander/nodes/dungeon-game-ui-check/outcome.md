@@ -11,6 +11,13 @@
 1. **A toast covered the HUD on a phone.** Toasts drop in at the top centre, `min(88vw, 20rem)` wide: at 390 px that is the whole row of the dungeon name card and the Leave button, so a toast hid Leave and the floor line (`renders/before-toast-phone.png`). On tablet and desktop the toast is clear of both but lands on the floor.
    Fix: the toast column's `top` is `var(--toast-top, 0.75rem)` (`src/components/styled/toast.tsx`), and `Hud.tsx` sets `--toast-top` on the root to `6.75rem` while a floor is up (room for the card with its waiting line) and removes it on cleanup. Toasts now start under the row on every size (`renders/after-toast-*.png`).
 
+2. **The "Entering" card replayed on every return from a fight.** The battle unmounts the board; coming back, the layer mounted with the run already open and treated it as a new way in (`renders/before-fight-leaving-*.png`: the card over the floor, with the world's place toast).
+   Fix: `Layer.tsx` notes whether a run was already open when it mounted and, if so, takes the floor as seen without starting the card (`after-fight-leaving-*.png`, `after-fight-return-*.png`).
+
+## The fight, and why it was refused first
+
+The Fight press had been refused because of the opener's seed, not a game bug: a lair's hordes are read off the lair beside its gate, and the made-up key (chunk 0,0) has no lair, so the foe had no party and `startDungeonFight` returned `refused` at `foeParties.length === 0`. Missing moves were not the cause. The opener now opens a Lair at a real gate (chunk 0,-1, cell 170, in the world the root `.env` seeds), gives each pokemon four attacks (`caught_moves`), and clears `locked_at` on the party so a rerun is not held by an earlier battle. The gate is tied to the world seed and generation (found with `findLairGates`); another seed needs another gate.
+
 ## Checked and found clear (real game shell, 390x844, 820x1180, 1440x900)
 
 - Menu button and the name and gold card bottom-left, the fullscreen toggle top-right (Leave stops 56 px short of it), the party tray bottom-right (clear of the menu button on a phone, 30 px apart): no overlap on any kind's first floor, the League floor, Summit's last floor, or the dark floor.
@@ -21,14 +28,13 @@
 
 ## Renders
 
-`renders/before-<kind>-<size>.png` for `victory-road`, `league`, `summit`, `summit-last`, `lair`, `trail`, `stair`, `frontier`, `hideout`, `dark`; `before-<kind>-enter-<size>.png` is the entering card mid-hold; `before-stairs-<size>.png` is the stairs card (Lair, floor 1 to 2). `before-toast-<size>.png` and `after-toast-<size>.png` show the issue and the fix on the League floor. The other screens have no `after-` files, since nothing on them changed.
+`renders/before-<kind>-<size>.png` for `victory-road`, `league`, `summit`, `summit-last`, `lair`, `trail`, `stair`, `frontier`, `hideout`, `dark`; `before-<kind>-enter-<size>.png` is the entering card mid-hold; `before-stairs-<size>.png` is the stairs card (Lair, floor 1 to 2). `before-toast-<size>.png` and `after-toast-<size>.png` show the issue and the fix on the League floor. The fight, on a Lair floor 1 at a real gate, at each size: `before-fight-start-` (the battle wipe), `-battle-` (the battle screen), `-victory-` (the result), `-leaving-` (back on the floor, one second after Leave battle) and `-return-` (eight seconds later), and the same set as `after-fight-` with the card fix. The battle screen and result draw clean at all sizes (the game shell is not mounted over a battle); the floor after the win shows the gold paid, Foes left 2, the party and menu clear. The other screens have no `after-` files, since nothing on them changed.
 
 ## Not done
 
-- **Return from a fight.** Not captured. Walking to a Lair foe and pressing Fight works (the engage dialog is shown), the server answers `startFightOnServer` with 200, but the browser then returns to the floor with no battle screen and no toast, and the run keeps its foe. Likely cause: the seeded party (rows with no moves set) cannot take a real battle. Not chased further; a seeded party with moves would be the next step. The headless software WebGL also made each step take seconds.
 - The opener is not covered by a test (it needs the dev database and a browser).
 - Party sprites in the HUD were blank in some shots taken straight after a floor change (first load of each sheet) and filled in by the next; not a layout problem.
 
 ## Checks
 
-`pnpm typecheck` pass. `oxlint` on `scripts/db/open-dungeon.ts`, `src/components/overworld/dungeon`, `src/components/styled/toast.tsx`: exit 0 (warnings only, `no-console` as in the other scripts). `oxfmt` run on every touched file. No tests run: none cover these files.
+`pnpm typecheck` pass (rerun after the last edit). `oxlint` on `scripts/db/open-dungeon.ts`, `src/components/overworld/dungeon`, `src/components/styled/toast.tsx`: exit 0 (warnings only, `no-console` as in the other scripts). `oxfmt` run on every touched file. No tests run: none cover these files.

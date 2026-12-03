@@ -32,7 +32,7 @@ Dungeon work has been checked in `/demo/board`, which does not mount the overwor
 
 ## Acceptance
 
-- [ ] A dev-only way to open any dungeon kind and floor in the real game for the seeded dev user (a seed script option or a dev route that starts a run), refused outside development the way `pnpm seed` refuses a non `*_dev` database.
-- [ ] Screenshots of every dungeon kind's first floor, the League floor, a dark floor, the transition card and a fight return, in the real game at phone (390x844), tablet (820x1180) and desktop (1440x900), saved in this node's `renders/`.
-- [ ] Every overlap found is fixed in the same node, with before and after shots.
-- [ ] Typecheck and oxlint on touched files pass.
+- [x] A dev-only way to open any dungeon kind and floor in the real game for the seeded dev user (a seed script option or a dev route that starts a run), refused outside development the way `pnpm seed` refuses a non `*_dev` database.
+- [x] Screenshots of every dungeon kind's first floor, the League floor, a dark floor, the transition card and a fight return, in the real game at phone (390x844), tablet (820x1180) and desktop (1440x900), saved in this node's `renders/`.
+- [x] Every overlap found is fixed in the same node, with before and after shots.
+- [x] Typecheck and oxlint on touched files pass.

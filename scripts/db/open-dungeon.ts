@@ -62,6 +62,8 @@ const SURFACE = 0;
 const STAIR_WINDOW = 0;
 /** The first window of a recent day, so a floor drawn here stays the same until the number is changed */
 const DEFAULT_WINDOW = Math.floor(Date.UTC(2026, 11, 3) / 10_800_000) * 10_800_000;
+/** Tackle, Scratch, Ember, Thunderbolt */
+const MOVES = [1, 25, 26, 91];
 /** Pikachu, Charizard, Blastoise, Venusaur, Gengar, Dragonite; the last one is fainted */
 const PARTY = [25, 6, 9, 3, 94, 149];
 
@@ -91,13 +93,19 @@ let windowAt = windowText === '' ? DEFAULT_WINDOW : Number(windowText);
 if (entry.kind === 6) {
   windowAt = STAIR_WINDOW;
 }
-const cell = 10 + entry.kind;
-const key = `${GENERATION}:${entry.kind}:${SURFACE}:0,0:${cell}`;
+// A lair's hordes and its legendary are read off the lair that stands beside its gate, so a lair
+// is opened at a real gate of the world: chunk 0,-1 cell 170 is one in the world the root
+// `.env` seeds (found with `findLairGates` in test/overworld/dungeon/lair/gates.ts; another
+// seed or generation needs another gate). A made-up key has no lair, and a fight there is refused
+const LAIR_GATE = { chunk: '0,-1', cell: 170 };
+const placed = entry.kind === 2 ? LAIR_GATE : { chunk: '0,0', cell: 10 + entry.kind };
+const cell = placed.cell;
+const key = `${GENERATION}:${entry.kind}:${SURFACE}:${placed.chunk}:${cell}`;
 const now = Date.now();
 
 // Earlier runs of this player end first, and their party is freed, so a rerun always opens
 await sql`update dungeon_runs set status = 'left', updated_at = ${now} where player = ${uid} and status = 'active'`;
-await sql`update caught set dungeon_run = null where owner = ${uid}`;
+await sql`update caught set dungeon_run = null, locked_at = 0 where owner = ${uid}`;
 
 const party: string[] = [];
 
@@ -114,8 +122,14 @@ for (const [at, species] of PARTY.entries()) {
       ${id}, ${uid}, 0, ${species}, 50, 1, 2, 0, ${at % 2}, 0, 0, ${at === PARTY.length - 1 ? 0 : 150}, 15,
       '2026-08-20T12:00:00', 480, 70, 0, 0, 0, 0
     )
-    on conflict (id) do update set owner = ${uid}, level = 50, health = ${at === PARTY.length - 1 ? 0 : 150}, dungeon_run = null
+    on conflict (id) do update set owner = ${uid}, level = 50, health = ${at === PARTY.length - 1 ? 0 : 150}, dungeon_run = null, locked_at = 0
   `;
+
+  // Four attacks each, so a fight can be started and played
+  await sql`delete from caught_moves where caught_id = ${id}`;
+  for (const [slot, move] of MOVES.entries()) {
+    await sql`insert into caught_moves (caught_id, slot, move, points) values (${id}, ${slot}, ${move}, 0)`;
+  }
 }
 
 const id = `dev-run-${kindName}-${now}`;

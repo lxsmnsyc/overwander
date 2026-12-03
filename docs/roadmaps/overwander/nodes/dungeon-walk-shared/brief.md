@@ -1,7 +1,7 @@
 ---
 id: dungeon-walk-shared
 title: Dungeon floors walk on the overworld's own walk loop
-status: active
+status: done
 priority: must
 type: bug
 outline: false

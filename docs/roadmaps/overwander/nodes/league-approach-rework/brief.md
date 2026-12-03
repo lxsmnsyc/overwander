@@ -1,7 +1,7 @@
 ---
 id: league-approach-rework
 title: League and Summit stairs climb
-status: todo
+status: active
 priority: must
 type: feature
 outline: false

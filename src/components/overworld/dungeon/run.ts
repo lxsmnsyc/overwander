@@ -191,6 +191,12 @@ export const dungeonRun: DungeonStore = createDungeonStore({
   },
 });
 
+// A development build lets the console walk into a run `pnpm dungeon:open` wrote:
+// `await __dungeon.resume(ref)`. A production build drops this branch
+if (import.meta.env.DEV) {
+  Object.assign(globalThis, { __dungeon: { resume: dungeonRun.resume, store: dungeonRun } });
+}
+
 // Every floor stood on counts toward the floor the result names
 dungeonRun.walk.subscribe((walk) => {
   const current = dungeonTally.get();

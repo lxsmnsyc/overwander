@@ -43,6 +43,7 @@
     "db:migrate": "node --env-file=.env.development scripts/db/migrate.ts",
     "db:password-link": "node --env-file=.env.development scripts/db/password-link.ts",
     "seed": "node --env-file=.env.development scripts/db/seed-dev.ts",
+    "dungeon:open": "node --env-file=.env.development scripts/db/open-dungeon.ts",
     "migrate": "node --env-file=.env scripts/db/migrate.ts",
     "password-link": "node --env-file=.env scripts/db/password-link.ts",
     "server": "pnpm build && docker compose --profile server up --detach --build",

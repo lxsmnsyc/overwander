@@ -1,7 +1,7 @@
 ---
 id: dungeon-wall-corner
 title: Wall corners show no ground
-status: todo
+status: active
 priority: must
 type: bug
 outline: false

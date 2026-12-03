@@ -1,7 +1,6 @@
 import { BOARD_CELLS, BOARD_CENTER } from '../overworld/board';
 import type { SpawnCoat } from '../overworld/scenery';
 import { SPRITE_DIRECTIONS } from '../sprites/sheet';
-import Biome from '../../data/ids/biome';
 import Decoration from '../../data/overworld/decoration';
 import Landmark from '../../data/overworld/landmark';
 import { type Direction, FloorTile, isTile } from '../../data/overworld/dungeon-floors';
@@ -41,7 +40,6 @@ import {
 import { isExitOpen, readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
 import { findClueRocks } from '../../overworld/dungeon/puzzles/clues';
 import { readApproachLevels } from '../../overworld/dungeon/approach';
-import { readLedgeGround } from '../../overworld/dungeon/puzzles/ledges';
 import { readStoneRoom, readStoneState } from '../../overworld/dungeon/puzzles/stones';
 import { type FloorLook, getFoeSheet, isRock, readSkinAt } from './look';
 import readRunner from './runner';
@@ -68,22 +66,13 @@ import readRunner from './runner';
  * longer stands in anybody's way.
  *
  * What a puzzle room stands up goes through the terrain too, never as a
- * picture laid over it. A ledge room's trench is ground half a level
- * down in another country's earth, so its rims are the sheet's cliffs,
- * its edge is the sheet's blend, and its ramps are seams the board draws
- * as slopes. A boulder is the board's own scenery, standing
+ * picture laid over it. A ledge room's lips are flat marks drawn by the
+ * ledge painter over level ground. A boulder is the board's own scenery, standing
  * where the walker's state puts it, so it sorts behind walls and people
  * and takes the board's light. A boulder room's holes, switches and
  * barriers are marks laid into the floor itself, under everything that
  * stands, each inside its own cell.
  */
-
-/**
- * How far a ledge drops, in terrace levels. Half a level, so a ledge's
- * cliff stands half as tall as the rock walls and reads as a lip in the
- * floor rather than as another wall
- */
-const LEDGE_DROP = 0.5;
 
 /** Cells of ground read past the board's edge, as the world's window reads them */
 export const FLOOR_BOARD_MARGIN = 4;
@@ -448,9 +437,6 @@ export function readFloorBoard(
   const rock = (x: number, y: number): boolean => isRock(floor, originX + x, originY + y);
   // A board cell's floor cell; off the grid it is rock, which nothing below asks about
   const cellAt = (x: number, y: number): number => (originY + y) * floor.width + originX + x;
-  const terraces = readLedgeGround(floor);
-  // A trench floor is another country's ground, so the sheet blends its edge and it reads as low ground
-  const trench = look.ground === Biome.Volcano ? Biome.Mountain : Biome.Volcano;
   const marks = readBoulderMarks(walk);
   const cracks = readBrokenTiles(walk);
 
@@ -494,13 +480,13 @@ export function readFloorBoard(
             if (rock(x, y)) {
               return here.rock;
             }
-            return terraces.levels.has(cellAt(x, y)) ? here.low : here.ground;
+            return here.ground;
           },
     biome: (x, y) => {
       if (rock(x, y)) {
         return look.rock;
       }
-      return terraces.levels.has(cellAt(x, y)) ? trench : look.ground;
+      return look.ground;
     },
     shelf: () => false,
     road: (x, y) => !rock(x, y) && (runner == null ? look.paved : runner.has(cellAt(x, y))),
@@ -512,10 +498,10 @@ export function readFloorBoard(
 
         return climb[row] + (rock(x, y) ? 1 : 0);
       }
-      return rock(x, y) ? 1 : (terraces.levels.get(cellAt(x, y)) ?? 0) * LEDGE_DROP;
+      return rock(x, y) ? 1 : 0;
     },
     // A flight is a face with a way through: drawn as a slope, never as a cliff
-    seam: (x, y) => !rock(x, y) && (terraces.ramps.has(cellAt(x, y)) || flightAt.has(cellAt(x, y))),
+    seam: (x, y) => !rock(x, y) && flightAt.has(cellAt(x, y)),
     bare: (x, y) => rock(x, y),
     mark: (x, y, laidBack) => {
       if (rock(x, y)) {

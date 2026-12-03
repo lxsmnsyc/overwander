@@ -80,6 +80,10 @@ function loadPainters(): void {
   }
   loaded = true;
   for (const file of Object.values(FILES)) {
+    // A helper file beside the painters (the stair and flight marks) has no factory to call
+    if (typeof file.default !== 'function') {
+      continue;
+    }
     for (const spec of file.default()) {
       // Two files painting one tile would let the glob's order pick the look
       if (PAINTERS.has(spec.tile)) {

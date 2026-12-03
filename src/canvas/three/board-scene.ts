@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   Camera,
   CanvasTexture,
+  Color,
   DoubleSide,
   DynamicDrawUsage,
   Matrix4,
@@ -21,6 +22,7 @@ import { VIEW_RADIUS } from '../../overworld/board';
 import { SQUARES } from '../../overworld/grid';
 import { FLAT_PITCH, PITCH } from '../overworld/tilt';
 import { TERRAIN_TILE, type TerrainTiles } from '../overworld/terrain-tiles';
+import type { BoardSolid } from '../../overworld/board/ground';
 import type { CellLook } from '../overworld/terrain-cell';
 import terrainCell from '../overworld/terrain-cell';
 import SceneMarks from './scene-marks';
@@ -188,6 +190,12 @@ export interface BoardScene {
    * pulse steps
    */
   gates: (gates: readonly SceneGate[], clock: number) => boolean;
+  /**
+   * The solids standing in cells of the window, such as a dungeon's flight of stairs cut
+   * into a wall: real faces at their own heights, drawn only while the board is laid back.
+   * Called with the same window `ground` was built for
+   */
+  solids: (solids: readonly BoardSolid[]) => void;
   draw: () => void;
   dispose: () => void;
 }
@@ -515,8 +523,94 @@ export default function createBoardScene(
   /** The gates, built the first time a board has one */
   let gateMeshes: GateMeshes | null = null;
 
+  /** The solids' faces: written when the list changes, tinted again whenever the light does */
+  const solidMaterial = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
+  const solidShape = new BufferGeometry();
+  const solidMesh = new Mesh(solidShape, solidMaterial);
+  const solidTint = new Color();
+  let solidList: readonly BoardSolid[] = [];
+
+  solidMesh.frustumCulled = false;
+  solidMesh.visible = false;
+  country.add(solidMesh);
+
+  const tintSolids = (): void => {
+    // Before a first list is placed the shape has no colours to write
+    if (solidList.length === 0) {
+      return;
+    }
+
+    const colours = solidShape.getAttribute('color');
+
+    let at = 0;
+
+    for (const solid of solidList) {
+      const shade = lightAt?.(
+        solid.x + country.position.x + 0.5,
+        solid.y + country.position.z + 0.5,
+      ) ?? [1, 1, 1, 1];
+
+      for (const face of solid.faces) {
+        solidTint.setRGB(
+          face.colour[0] / 255,
+          face.colour[1] / 255,
+          face.colour[2] / 255,
+          SRGBColorSpace,
+        );
+        for (let corner = 0; corner < 4; corner++) {
+          colours.setXYZ(
+            at++,
+            solidTint.r * shade[0],
+            solidTint.g * shade[1],
+            solidTint.b * shade[2],
+          );
+        }
+      }
+    }
+    colours.needsUpdate = true;
+  };
+
+  const placeSolids = (solids: readonly BoardSolid[]): void => {
+    solidList = solids;
+
+    let faces = 0;
+
+    for (const solid of solids) {
+      faces += solid.faces.length;
+    }
+
+    const where = new Float32Array(faces * 12);
+    const order = new Uint16Array(faces * 6);
+    let at = 0;
+    let index = 0;
+
+    for (const solid of solids) {
+      // The scene's own cells: the window reaches `extra` past the board on every side
+      const left = solid.x + extra - cells / 2;
+      const far = solid.y + extra - cells / 2;
+
+      for (const face of solid.faces) {
+        const first = index;
+
+        for (const [across, height, down] of face.points) {
+          where[at++] = left + across;
+          where[at++] = solid.base + height;
+          where[at++] = far + down;
+          index++;
+        }
+        order.set([first, first + 1, first + 2, first, first + 2, first + 3], (first / 4) * 6);
+      }
+    }
+    solidShape.setAttribute('position', new BufferAttribute(where, 3));
+    solidShape.setAttribute('color', new BufferAttribute(new Float32Array(faces * 12), 3));
+    solidShape.setIndex(new BufferAttribute(order, 1));
+    tintSolids();
+    solidMesh.visible = faces > 0 && boardView().mode !== '2d';
+  };
+
   const light = (at: ((x: number, z: number) => Colour) | null): void => {
     lightAt = at;
+    tintSolids();
     if (at == null) {
       if (!shaded) {
         return;
@@ -628,12 +722,15 @@ export default function createBoardScene(
       }
       return gateMeshes.place(standing, { yaw: turned, lean }, clock);
     },
+    solids: placeSolids,
     draw: (): void => {
       marks.end();
       renderer.render(scene, camera);
     },
     dispose: (): void => {
       gateMeshes?.dispose();
+      solidShape.dispose();
+      solidMaterial.dispose();
       marks.dispose();
       country.geometry.dispose();
       rock.dispose();

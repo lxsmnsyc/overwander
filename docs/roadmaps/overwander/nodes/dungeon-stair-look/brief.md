@@ -43,7 +43,7 @@ A floor's way in and way out are drawn as real staircases set into the wall, in 
 
 ## Acceptance
 
-- [ ] Up and down stairs are drawn in the design above on every kind, in both renderers.
-- [ ] Before and after shots in the real game with its UI (`pnpm dungeon:open`) at 1440x900 and 390x844, one up and one down stair per kind, zoomed in and in context. Every shot is viewed.
-- [ ] A test checks that up and down paint differently and that each kind uses its own palette.
-- [ ] No floor digest changes.
+- [x] Up and down stairs are drawn in the design above on every kind, in both renderers.
+- [x] Before and after shots in the real game with its UI (`pnpm dungeon:open`) at 1440x900 and 390x844, one up and one down stair per kind, zoomed in and in context. Every shot is viewed.
+- [x] A test checks that up and down paint differently and that each kind uses its own palette.
+- [x] No floor digest changes.

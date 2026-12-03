@@ -19,6 +19,27 @@ import type World from '../world';
 export interface CellMark {
   key: string;
   art: HTMLCanvasElement;
+  /** Pixels of the cell's tile this picture cuts clean through, where something stands behind it */
+  cut?: HTMLCanvasElement;
+}
+
+/** One flat face of a solid standing on a cell: corners as [across, height, down] */
+export interface SolidFace {
+  points: readonly (readonly [number, number, number])[];
+  colour: readonly [number, number, number];
+}
+
+/**
+ * Geometry standing in a cell, in cells: across from the cell's west edge, down from its
+ * north edge, and height above the ground south of the cell. The laid-back boards draw it
+ * as real faces, since a tile cannot hold treads that rise
+ */
+export interface BoardSolid {
+  x: number;
+  y: number;
+  /** How high the ground the faces are measured from stands, in cells */
+  base: number;
+  faces: readonly SolidFace[];
 }
 
 /**
@@ -80,6 +101,8 @@ export interface BoardGround {
    * dungeon's hole, switch or floor barrier, drawn as part of the floor
    */
   mark?: (x: number, y: number, standing: boolean) => CellMark | null;
+  /** Solids standing in cells of the window, drawn on the laid-back board only */
+  solids?: readonly BoardSolid[];
   /**
    * Names the marks as they stand now. A change to it repaints the whole
    * window, since a mark can change without the window moving

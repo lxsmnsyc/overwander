@@ -11,7 +11,7 @@ import { findKeyPartner, getPartnerNpc } from '../../overworld/npcs/partners';
 import type { DungeonWalk } from '../../game/dungeon/store';
 import { findPuzzleAt, readRoomState } from '../../game/dungeon/rules';
 import type { MotionPose, MotionView } from '../../game/dungeon/motion';
-import type { BoardGround, CellMark } from '../../overworld/board/ground';
+import type { BoardGround, BoardSolid, CellMark } from '../../overworld/board/ground';
 import { isBlockKind, mapDoorCells } from '../../overworld/dungeon/doors/index';
 import type { Floor, FloorDoor, FloorFoe } from '../../overworld/dungeon/floor';
 import type { FloorSkin } from './skins';
@@ -25,7 +25,7 @@ import { type BoulderMarkLook, findBoulderMark } from './painters/boulders';
 import { findBarrierMark, findButtonMark } from './painters/barriers';
 import { findArrowMark, findSpinnerMark, findStopMark } from './painters/conveyors';
 import { type FlightPart, findFlightMark, findMatMark } from './painters/flight';
-import { findStairMark } from './painters/stairs';
+import { findStairMark, findStairSolid } from './painters/stairs';
 import { findLedgeMark } from './painters/ledges';
 import {
   LEDGE_DROP,
@@ -551,11 +551,12 @@ export function readFloorBoard(
         }
         return findMatMark(part, skinAt(y)?.spec.stair);
       }
+      // The laid-back board stands the flight in the wall as geometry; the flat one draws it on the floor
       if (cell === floor.entry && climb == null) {
-        return findStairMark('up-floor', skinAt(y)?.spec.stair);
+        return laidBack ? null : findStairMark('up-floor', skinAt(y)?.spec.stair);
       }
       if (cell === floor.stairs) {
-        return findStairMark('down-floor', skinAt(y)?.spec.stair);
+        return laidBack ? null : findStairMark('down-floor', skinAt(y)?.spec.stair);
       }
       // A grand staircase's steps, with the seal across its foot drawn over them while that is shut
       const step = flightAt.get(cell);
@@ -592,6 +593,33 @@ export function readFloorBoard(
     },
     marks: `${marks.name}${cracks.name}${barriers.name}${spinners.name}${opened}`,
   };
+  // The flights standing in the wall north of the way in and the way on
+  const solids: BoardSolid[] = [];
+
+  for (const [cell, up] of [
+    [floor.entry, true],
+    [floor.stairs, false],
+  ] as const) {
+    if ((up && climb != null) || cell == null) {
+      continue;
+    }
+
+    const bx = (cell % floor.width) - originX;
+    const by = Math.floor(cell / floor.width) - originY;
+
+    if (bx < 0 || by < 1 || bx >= BOARD_CELLS || by > BOARD_CELLS || !rock(bx, by - 1)) {
+      continue;
+    }
+    solids.push(
+      findStairSolid(up, skinAt(by)?.spec.stair ?? null, {
+        x: bx,
+        y: by - 1,
+        base: ground.level(bx, by) * 2,
+        rise: Math.min(4, Math.max(1, ground.level(bx, by - 1) - ground.level(bx, by))) * 2,
+      }),
+    );
+  }
+  ground.solids = solids;
   const place = findFloorPlace(floor.id);
   const board: FloorBoard = {
     at: [place + atX, atY],

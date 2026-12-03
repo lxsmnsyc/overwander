@@ -463,6 +463,11 @@ export default function terrainCell(
   }
   if (mark != null) {
     context.drawImage(mark.art, 0, 0);
+    if (mark.cut != null) {
+      context.globalCompositeOperation = 'destination-out';
+      context.drawImage(mark.cut, 0, 0);
+      context.globalCompositeOperation = 'source-over';
+    }
   }
   if (made.size >= KEPT) {
     made.clear();

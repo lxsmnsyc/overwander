@@ -1,19 +1,22 @@
-import type { CellMark } from '../../../overworld/board/ground';
+import type { BoardSolid, CellMark, SolidFace } from '../../../overworld/board/ground';
 import type { StairPalette } from '../skins/types';
 
 /**
- * A floor's stairs, set into the wall the camera sees. Each stair is two
- * marks laid over the board's own ground: the steps on the floor cell that
- * is entered, and, on the rock cell north of it, the opening in the wall's
- * face. The opening is painted over the face tile, so the rock's own
- * texture runs round it. Seen from straight above only the steps are
- * drawn, since the wall's face is not there to hold an opening.
+ * A floor's stairs, built the way the fourth and fifth generations built them: a
+ * flight of five treads in a recess cut into the wall, between two cheek walls.
  *
- * - the way up climbs: a doorway in the wall with steps rising into it,
- *   each tread lit on its edge, the dark deepening toward the top;
- * - the way down descends: the steps sink away to the north, each tread
- *   darker than the one before, and a low, dark mouth is cut into the
- *   wall's foot where they end.
+ * On the laid-back board the flight is real geometry (`buildStairFaces`): treads at
+ * rising or falling heights, a riser under each, cheek walls standing up on both sides
+ * and a back wall. The wall's own tile has a window cut clean through it (`cut` on the
+ * mark) so the flight shows through, with a one-pixel jamb drawn round the window.
+ *
+ * - the way up climbs: each tread is lit, each riser shaded, and the flight rises
+ *   under the lintel to a lit landing at the top;
+ * - the way down descends: each tread sits lower and darker than the last, and the
+ *   flight ends in a dark landing under the wall.
+ *
+ * Seen from straight above there is no face to cut, so the flat board draws the flight
+ * on the floor cell as treads and shading (`up-floor`, `down-floor`).
  */
 export type StairLook = 'up-floor' | 'up-wall' | 'down-floor' | 'down-wall';
 
@@ -57,6 +60,174 @@ export function readColours(palette: StairPalette | null): Colours {
   };
 }
 
+/** Mixes two pixels, `share` of the way from the first to the second */
+export function mixPixel(one: Rgba, two: Rgba, share: number): Rgba {
+  return [
+    Math.round(one[0] + (two[0] - one[0]) * share),
+    Math.round(one[1] + (two[1] - one[1]) * share),
+    Math.round(one[2] + (two[2] - one[2]) * share),
+    Math.round(one[3] + (two[3] - one[3]) * share),
+  ];
+}
+
+type Rgb = readonly [number, number, number];
+
+/** Mixes two colours of a face */
+function mixRgb(one: Rgb, two: Rgb, share: number): Rgb {
+  return [
+    Math.round(one[0] + (two[0] - one[0]) * share),
+    Math.round(one[1] + (two[1] - one[1]) * share),
+    Math.round(one[2] + (two[2] - one[2]) * share),
+  ];
+}
+
+/** The flight: five treads, each this deep and this far above (or below) the last, in cells */
+const TREADS = 5;
+const UP_RISE = 0.2;
+const DOWN_DROP = 0.06;
+/** The window cut in the wall's tile: columns 2 to 13 and the rows from its top to the foot, as fractions of the cell */
+const WINDOW_LEFT = 2 / SIZE;
+const WINDOW_RIGHT = 14 / SIZE;
+/** The way up is cut high, to climb under a lintel; the way down is a lower mouth, so its treads fill it */
+const UP_TOP = 6 / SIZE;
+const DOWN_TOP = 8 / SIZE;
+/** A warm light on the landing the way up ends at */
+const LANDING: Rgb = [255, 232, 176];
+
+/**
+ * The faces of one flight, in the cell of wall it is cut into: across from its west
+ * edge, down from its north edge, and height from the ground south of it. `rise` is how
+ * high the wall stands over that ground, which its slope climbs over one cell
+ */
+export function buildStairFaces(
+  up: boolean,
+  palette: StairPalette | null,
+  rise = 2,
+): readonly SolidFace[] {
+  const colours = readColours(palette);
+  const tread: Rgb = [colours.tread[0], colours.tread[1], colours.tread[2]];
+  const riser: Rgb = [colours.riser[0], colours.riser[1], colours.riser[2]];
+  const dark: Rgb = [colours.dark[0], colours.dark[1], colours.dark[2]];
+  const lit: Rgb = [colours.frameLit[0], colours.frameLit[1], colours.frameLit[2]];
+  const shade: Rgb = [colours.frameShade[0], colours.frameShade[1], colours.frameShade[2]];
+  const faces: SolidFace[] = [];
+  const left = WINDOW_LEFT;
+  const right = WINDOW_RIGHT;
+  const depth = (1 - (up ? UP_TOP : DOWN_TOP)) / TREADS;
+  // The wall's face slopes from the ground at the south edge up to its top at the north
+  const slope = (down: number): number => rise * (1 - down);
+  const heightOf = (step: number): number => (up ? (step + 1) * UP_RISE : -step * DOWN_DROP);
+  const footOf = (step: number): number => step * UP_RISE;
+
+  for (let step = 0; step < TREADS; step++) {
+    const south = 1 - step * depth;
+    const north = south - depth;
+    const top = heightOf(step);
+    // How far the flight has gone: the way up lightens, the way down sinks into shadow
+    const along = step / (TREADS - 1);
+    // The way up ends on a landing in warm light
+    const lightUp = step === TREADS - 1 ? 0.55 : along * 0.2;
+    const topColour = up ? mixRgb(tread, LANDING, lightUp) : mixRgb(tread, dark, along * 0.75);
+    const riserColour = up
+      ? mixRgb(riser, dark, along * 0.15)
+      : mixRgb(riser, dark, 0.25 + along * 0.6);
+
+    faces.push({
+      points: [
+        [left, top, south],
+        [right, top, south],
+        [right, top, north],
+        [left, top, north],
+      ],
+      colour: topColour,
+    });
+    // The riser under a tread faces south on the way up; on the way down it faces north, from the tread to the one below
+    if (up) {
+      faces.push({
+        points: [
+          [left, footOf(step), south],
+          [right, footOf(step), south],
+          [right, top, south],
+          [left, top, south],
+        ],
+        colour: riserColour,
+      });
+    } else if (step > 0) {
+      faces.push({
+        points: [
+          [left, top, south],
+          [right, top, south],
+          [right, heightOf(step - 1), south],
+          [left, heightOf(step - 1), south],
+        ],
+        colour: riserColour,
+      });
+    }
+    // The cheeks stand from the tread to the wall's own face
+    const cheek = up ? mixRgb(lit, dark, along * 0.3) : mixRgb(lit, dark, 0.15 + along * 0.55);
+    const cheekFar = up
+      ? mixRgb(shade, dark, along * 0.3)
+      : mixRgb(shade, dark, 0.15 + along * 0.55);
+
+    for (const [across, colour] of [
+      [left, cheek],
+      [right, cheekFar],
+    ] as const) {
+      faces.push({
+        points: [
+          [across, top, south],
+          [across, top, north],
+          [across, slope(north), north],
+          [across, slope(south), south],
+        ],
+        colour,
+      });
+    }
+  }
+
+  // The back wall, where the flight goes under the lintel into the dark
+  const end = 1 - TREADS * depth;
+  const last = heightOf(TREADS - 1);
+
+  // In three bands, darkest at the foot, so the dark reads as depth rather than a hole
+  const deep: Rgb = [colours.deep[0], colours.deep[1], colours.deep[2]];
+  const top = slope(end);
+
+  for (let band = 0; band < 3; band++) {
+    const from = last + ((top - last) * band) / 3;
+    const to = last + ((top - last) * (band + 1)) / 3;
+
+    faces.push({
+      points: [
+        [left, from, end],
+        [right, from, end],
+        [right, to, end],
+        [left, to, end],
+      ],
+      colour: mixRgb(dark, deep, (band + (up ? 1.5 : 0.5)) / 3),
+    });
+  }
+  return faces;
+}
+
+const SOLIDS = new Map<string, readonly SolidFace[]>();
+
+/** The solid a stair's cell of wall holds, with the flight built once per look */
+export function findStairSolid(
+  up: boolean,
+  palette: StairPalette | null,
+  at: { x: number; y: number; base: number; rise: number },
+): BoardSolid {
+  const id = `${up}:${at.rise}:${palette == null ? '' : `${palette.tread.join(',')}:${palette.frameLit.join(',')}`}`;
+  let faces = SOLIDS.get(id);
+
+  if (faces == null) {
+    faces = buildStairFaces(up, palette, at.rise);
+    SOLIDS.set(id, faces);
+  }
+  return { x: at.x, y: at.y, base: at.base, faces };
+}
+
 const MARKS = new Map<string, CellMark>();
 
 /** The mark a stair's cell is laid with, made once */
@@ -95,6 +266,28 @@ export function findStairMark(look: StairLook, palette: StairPalette | null = nu
 
   const mark: CellMark = { key: `stairs:${id}`, art };
 
+  // The wall's tile has the window cut through it, which the flight stands behind
+  if (look === 'up-wall' || look === 'down-wall') {
+    const cut = document.createElement('canvas');
+
+    cut.width = SIZE;
+    cut.height = SIZE;
+
+    const paint = cut.getContext('2d');
+
+    if (paint != null) {
+      paint.fillStyle = '#000';
+      const top = look === 'up-wall' ? UP_TOP : DOWN_TOP;
+
+      paint.fillRect(
+        WINDOW_LEFT * SIZE,
+        top * SIZE,
+        (WINDOW_RIGHT - WINDOW_LEFT) * SIZE,
+        SIZE - top * SIZE,
+      );
+    }
+    mark.cut = cut;
+  }
   MARKS.set(id, mark);
   return mark;
 }
@@ -108,109 +301,70 @@ export function readStairPixel(
 ): Rgba {
   switch (look) {
     case 'up-wall':
-      return readWallPixel(true, x, y, colours);
+      return readJambPixel(UP_TOP, x, y, colours);
+    case 'down-wall':
+      return readJambPixel(DOWN_TOP, x, y, colours);
     case 'up-floor':
       return readFloorPixel(true, x, y, colours);
-    case 'down-wall':
-      return readWallPixel(false, x, y, colours);
     default:
       return readFloorPixel(false, x, y, colours);
   }
 }
 
-/** Mixes two pixels, `share` of the way from the first to the second */
-export function mixPixel(one: Rgba, two: Rgba, share: number): Rgba {
-  return [
-    Math.round(one[0] + (two[0] - one[0]) * share),
-    Math.round(one[1] + (two[1] - one[1]) * share),
-    Math.round(one[2] + (two[2] - one[2]) * share),
-    Math.round(one[3] + (two[3] - one[3]) * share),
-  ];
-}
+/** The one-pixel jamb round the window cut in the wall: lit on the left, shaded on the right and under the lintel */
+function readJambPixel(windowTop: number, x: number, y: number, colours: Colours): Rgba {
+  const left = Math.round(WINDOW_LEFT * SIZE);
+  const right = Math.round(WINDOW_RIGHT * SIZE) - 1;
+  const top = Math.round(windowTop * SIZE);
 
-/** The opening is ten pixels wide: from here to here, and no row above its top */
-const LEFT = 3;
-const RIGHT = 12;
-/** The top row of the opening for the way up, and for the low mouth of the way down */
-const UP_TOP = 3;
-const DOWN_TOP = 9;
-
-/** Whether a pixel is inside the opening cut in the face, whose top row is `top` */
-function isInside(x: number, y: number, top: number): boolean {
-  return y >= top && y <= 15 && x >= LEFT && x <= RIGHT;
-}
-
-/** What a pixel round the opening is: a lit stone on its left and top, a shaded one on its right and below */
-function readFrame(x: number, y: number, top: number, colours: Colours): Rgba | null {
-  if (isInside(x, y, top)) {
-    return null;
+  if (y >= top && x === left - 1) {
+    return colours.frameLit;
   }
-  // Two pixels of frame, so the doorway has a lintel and jambs that read at a small size
-  for (const reach of [1, 2]) {
-    if (isInside(x + reach, y, top) || isInside(x, y + reach, top)) {
-      return colours.frameLit;
-    }
-    if (isInside(x - reach, y, top) || isInside(x, y - reach, top)) {
-      return colours.frameShade;
-    }
+  if (y >= top && x === right + 1) {
+    return colours.frameShade;
+  }
+  if (y === top - 1 && x >= left - 1 && x <= right + 1) {
+    return mixPixel(colours.frameShade, colours.dark, 0.5);
   }
   return CLEAR;
 }
 
-/** The face of the rock with an opening cut in it: steps climbing inside for the way up, a low dark mouth for the way down */
-function readWallPixel(up: boolean, x: number, y: number, colours: Colours): Rgba {
-  const { dark, deep, tread, riser } = colours;
-  const top = up ? UP_TOP : DOWN_TOP;
-  const frame = readFrame(x, y, top, colours);
-
-  if (frame !== null) {
-    return frame;
-  }
-  if (!up) {
-    return mixPixel(deep, dark, (y - top) / (15 - top));
-  }
-  // Inside: treads of lit stone every third row from the foot, fading into the dark
-  const above = 15 - y;
-  const fade = Math.min(1, above / 12);
-
-  if (above % 3 === 0 && above < 12) {
-    return mixPixel(tread, dark, fade);
-  }
-  if (above % 3 === 1 && above < 12) {
-    return mixPixel(riser, dark, fade);
-  }
-  return mixPixel(deep, dark, fade);
-}
-
-/** The steps on the floor cell: treads rising to the north for the way up, sinking away for the way down */
+/**
+ * The flight seen from above, on the floor cell: cheek walls either side, five treads
+ * each with a shaded edge, lighter toward a lit landing on the way up, and darker into
+ * a dark landing on the way down
+ */
 function readFloorPixel(up: boolean, x: number, y: number, colours: Colours): Rgba {
   const { dark, tread, riser, frameLit, frameShade } = colours;
-  const away = Math.abs(x - 7.5);
 
-  if (away > 7) {
-    return CLEAR;
+  if (x < 2 || x > 13) {
+    return x < 2 ? frameLit : frameShade;
   }
-  if (away > 6) {
-    return x < 7.5 ? frameLit : frameShade;
-  }
+  // Rows from the south: a lip row, then five treads of three rows
+  const from = SIZE - 1 - y;
+  const step = Math.min(TREADS - 1, Math.floor(from / 3));
+  const row = from % 3;
+  const along = step / (TREADS - 1);
+
   if (up) {
-    // North first: a tread, then the riser below it, lighter toward the foot, and the last rows
-    // darkening where the steps pass into the opening
-    const row = y % 4;
-    const lift = 1 - y / 20;
-    const step = row === 3 ? mixPixel(riser, dark, 0.35) : mixPixel(tread, riser, 1 - lift);
-
-    return y < 3 ? mixPixel(step, dark, 0.3 * (3 - y)) : step;
+    if (y < 3) {
+      return mixPixel(tread, [255, 232, 176, 255], 0.6);
+    }
+    // The edge of each tread is the riser's shadow, deeper as the flight goes on
+    if (row === 0) {
+      return mixPixel(riser, dark, along * 0.3);
+    }
+    return mixPixel(tread, [255, 232, 176, 255], along * 0.25);
   }
-  if (y === 15) {
+  if (y < 3) {
+    return mixPixel(dark, colours.deep, 0.3);
+  }
+  // The lip is lit; each step is a darker tread with the riser's shadow on its far edge
+  if (step === 0 && row === 0) {
     return tread;
   }
-  // From the lip the treads sink to the north: steps of three rows, then the dark
-  const depth = (15 - y) / 15;
-  const row = (15 - y) % 3;
-
-  if (row === 0) {
-    return mixPixel(riser, dark, depth);
+  if (row === 2) {
+    return mixPixel(riser, dark, 0.35 + along * 0.65);
   }
-  return mixPixel(mixPixel(tread, riser, 0.5), dark, Math.min(1, depth * 1.15));
+  return mixPixel(tread, dark, 0.15 + along * 0.85);
 }

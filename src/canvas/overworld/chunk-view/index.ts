@@ -2751,6 +2751,51 @@ export default function createChunkView(
       return quad;
     };
 
+    /**
+     * A flight of stairs cut into a wall stands behind the window in the wall's tile, so its
+     * faces go down first, the far ones before the near, and the ground is laid over them
+     */
+    const paintSolids = (): void => {
+      if (!laidBack || ground.solids == null) {
+        return;
+      }
+
+      const faces: { depth: number; corners: ProjectedPoint[]; colour: string }[] = [];
+
+      for (const solid of ground.solids) {
+        const home = shifted({ x: solid.x, y: solid.y });
+
+        for (const face of solid.faces) {
+          const corners: ProjectedPoint[] = [];
+          let middle = 0;
+
+          for (const [sideways, height, deeper] of face.points) {
+            const spot = { x: home.x - 0.5 + sideways, y: home.y - 0.5 + deeper };
+
+            corners.push(at(projectBoardCell(spot, yaw(), (solid.base + height) * CELL_LIFT)));
+            middle += at(projectBoardCell(spot, yaw())).y / face.points.length;
+          }
+          faces.push({
+            depth: middle,
+            corners,
+            colour: `rgb(${face.colour[0]}, ${face.colour[1]}, ${face.colour[2]})`,
+          });
+        }
+      }
+      faces.sort((one, other) => one.depth - other.depth);
+      for (const face of faces) {
+        const grown = grownQuad(face.corners);
+
+        if (batch != null) {
+          batch.solid(face.colour, grown);
+          continue;
+        }
+        traceQuad(grown);
+        context.fillStyle = face.colour;
+        context.fill();
+      }
+    };
+
     if (show != null) {
       // The country as a scene: the ground at its own height, a cliff
       // tile between one level and the next, and a depth buffer to say
@@ -2775,6 +2820,7 @@ export default function createChunkView(
           [props.origin[0] - extra, props.origin[1] - extra],
           `${flat ? '2d' : '3d'}|${props.underground ? 'cave' : 'day'}|${ground.marks ?? ''}`,
         );
+        show.solids(ground.solids ?? []);
         built = window;
       }
     } else if (terrain != null) {
@@ -2782,6 +2828,7 @@ export default function createChunkView(
       // time the way it was. Smoothing off for the pass: these are
       // pixel tiles, and grown to the size of a cell they lose the
       // edges they are drawn with
+      paintSolids();
       context.save();
       context.imageSmoothingEnabled = false;
       for (const { square } of drawn) {

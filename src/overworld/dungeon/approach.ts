@@ -235,3 +235,40 @@ export function readApproachLevels(floor: Floor): Int16Array {
   heights.set(floor, rows);
   return rows;
 }
+
+/** How far the walls round the last hall stand over its floor, in levels */
+const CROWN_RISE = 4;
+
+const walls = new WeakMap<Floor, Int16Array>();
+
+/**
+ * How high the walls of each row of an approach floor stand, in levels. A hall and the flight
+ * above it share one wall, flat on top, a level over the hall the flight climbs to, so the
+ * flight runs between two tall walls and the hall's own sides stand as tall. The last hall's
+ * walls stand `CROWN_RISE` over it. The walls never step up row by row with the treads
+ */
+export function readApproachWalls(floor: Floor): Int16Array {
+  const kept = walls.get(floor);
+
+  if (kept != null) {
+    return kept;
+  }
+
+  const levels = readApproachLevels(floor);
+  const rows = new Int16Array(floor.height);
+  const flights = [...(floor.flights ?? [])].toSorted((a, b) => a.y - b.y);
+  // North of every flight is the last hall
+  let wall = levels[0] + CROWN_RISE;
+  let next = 0;
+
+  for (let row = 0; row < floor.height; row++) {
+    // A flight's top row starts the next wall south: its top hall's level, one over
+    if (next < flights.length && row === flights[next].y) {
+      wall = levels[row] + 1;
+      next++;
+    }
+    rows[row] = wall;
+  }
+  walls.set(floor, rows);
+  return rows;
+}

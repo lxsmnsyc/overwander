@@ -20,7 +20,7 @@ import {
   getDungeonKey,
 } from '../../../src/model/dungeon-record';
 import type { Floor } from '../../../src/overworld/dungeon/floor';
-import { readApproachLevels } from '../../../src/overworld/dungeon/approach';
+import { readApproachLevels, readApproachWalls } from '../../../src/overworld/dungeon/approach';
 import { drawRunFloor } from '../../../src/overworld/dungeon/run-floor';
 import { checkFloor } from '../../../src/overworld/dungeon/solver';
 import { findThinIslands } from '../../../src/overworld/dungeon/walls';
@@ -248,6 +248,23 @@ describe('the grand staircases', () => {
         expect(levels[room.y]).toBeGreaterThan(last);
         last = levels[room.y];
       }
+    }
+  });
+
+  it('stands flat-topped walls over each hall and the flight above it, a level over the flight', () => {
+    const floor = drawRunFloor(createRun(DungeonKind.EliteFour, LANDING_FLOOR));
+    const levels = readApproachLevels(floor);
+    const walls = readApproachWalls(floor);
+
+    for (const flight of floor.flights ?? []) {
+      // Beside the flight the wall is flat, a level over its top row
+      for (let row = flight.y; row < flight.y + flight.h; row++) {
+        expect(walls[row]).toBe(levels[flight.y] + 1);
+      }
+    }
+    // Every row stands its wall over its own floor
+    for (let row = 0; row < floor.height; row++) {
+      expect(walls[row]).toBeGreaterThan(levels[row]);
     }
   });
 });

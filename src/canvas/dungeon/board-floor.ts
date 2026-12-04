@@ -47,7 +47,7 @@ import {
 } from '../../overworld/dungeon/puzzles/conveyors';
 import { isExitOpen, readCrackedState } from '../../overworld/dungeon/puzzles/cracked';
 import { findClueRocks } from '../../overworld/dungeon/puzzles/clues';
-import { readApproachLevels } from '../../overworld/dungeon/approach';
+import { readApproachLevels, readApproachWalls } from '../../overworld/dungeon/approach';
 import { readStoneRoom, readStoneState } from '../../overworld/dungeon/puzzles/stones';
 import { type FloorLook, getFoeSheet, isRock, readSkinAt } from './look';
 import readRunner from './runner';
@@ -477,6 +477,8 @@ export function readFloorBoard(
   const flightAt = mapFlightCells(floor);
   // The rows of a floor of flights climb: each stands a level higher than the one south of it
   const climb = (floor.flights?.length ?? 0) > 0 ? readApproachLevels(floor) : null;
+  // The walls of a climb: flat-topped beside each hall and the flight above it
+  const climbWalls = climb == null ? null : readApproachWalls(floor);
   // Under the open sky a climb stands on a mountain, its last hall the peak
   const mountain =
     climb != null && skin?.spec.outdoors === true ? readPeakLevels(floor, climb) : null;
@@ -533,10 +535,15 @@ export function readFloorBoard(
       if (mountain != null) {
         return mountain(originX + x, originY + y);
       }
-      if (climb != null) {
-        const row = Math.min(Math.max(originY + y, 0), floor.height - 1);
+      if (climb != null && climbWalls != null) {
+        const fx = originX + x;
+        const fy = originY + y;
 
-        return climb[row] + (rock(x, y) ? 1 : 0);
+        // Past the floor's own walls the ground falls away, so nothing out there stands a face
+        if (fx < 0 || fy < 0 || fx >= floor.width || fy >= floor.height) {
+          return 0;
+        }
+        return rock(x, y) ? climbWalls[fy] : climb[fy];
       }
       // A ledge room's void lies deep and a ramp rises over the planks
       const ledge = ledgeLooks.get(cellAt(x, y));

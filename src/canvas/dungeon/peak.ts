@@ -1,14 +1,27 @@
-import { holdToSkirt, settleLevel } from '../../overworld/terrain/terrace';
+import SimplexNoise from '../../core/simplex';
+import { settleLevel } from '../../overworld/terrain/terrace';
 import type { Floor } from '../../overworld/dungeon/floor';
 import { isRock } from './look';
 
 /**
- * The mountain a climb under the open sky stands on, stood up the way the world's ground is
- * round a town on a slope. The last hall is the levelled ground and the rock round it is its
- * skirt (`holdToSkirt`): one level lower for each king's move out, until the ground the climb
- * stands on catches up, then settled so no step is one cell wide (`settleLevel`). The hall is
- * the highest ground, so it is the peak, on a stack of single cliffs down to the climb.
+ * The mountain a climb under the open sky stands on, stood up the way the world's ground is:
+ * a height field cut into levels, then settled so no step is one cell wide (`settleLevel`).
+ * The field is highest at the last hall, which is the peak, and falls away from it on every
+ * side, roughened by noise so its terraces are not rings drawn round a box. Lower down, the
+ * rock beside a flight keeps to a level over the steps, the snowfield the climb starts in.
  */
+
+/** How many cells the mountain runs out for each level it falls */
+const FALL = 2;
+
+/** How far the noise lifts or sinks the ground, in levels, and how wide its swells are, in cells */
+const ROUGH = 1.2;
+const SWELL = 5;
+
+/** Which field of the noise the mountain is read from */
+const PEAK_SALT = 0x5ea7;
+
+const noise = new SimplexNoise(0, PEAK_SALT);
 
 /** The walkable cells at a climb's highest level, as the box they fill */
 interface Peak {
@@ -83,14 +96,16 @@ export default function readPeakLevels(
     let level = rowLevel(y);
 
     if (isRock(floor, x, y)) {
-      // Rock beside a flight lower down stands a level over its steps, as on any climb; the
-      // rows of the hall and past it have no flight, so their rock lies at the climb's foot
-      const natural = level < peak.level ? level + 1 : 0;
-      // King's moves out from the hall, as a town's skirt counts them
-      const give = Math.max(peak.left - x, x - peak.right, peak.top - y, y - peak.bottom, 1);
+      // Out from the peak's box, a level down for every `FALL` cells, swelling with the noise,
+      // and never as high as the peak itself
+      const dx = Math.max(peak.left - x, x - peak.right, 0);
+      const dy = Math.max(peak.top - y, y - peak.bottom, 0);
+      const away = Math.hypot(dx, dy);
+      const field = peak.level - 1 - (away - 1) / FALL + ROUGH * noise.noise(x / SWELL, y / SWELL);
+      const mountain = Math.min(peak.level - 1, Math.floor(field));
 
-      // Held to the hall's skirt, and never as high as the hall
-      level = Math.min(peak.level - 1, holdToSkirt(natural, peak.level, give));
+      // Beside a flight lower down the rock stands a level over the steps, as it always has
+      level = Math.min(level + 1, mountain);
     }
     raws.set(key, level);
     return level;

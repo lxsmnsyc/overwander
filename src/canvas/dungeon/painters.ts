@@ -67,8 +67,11 @@ const FILES = import.meta.glob<{ default: () => TilePainterSpec[] }>('./painters
   eager: true,
 });
 
-/** Tiles the board draws from the terrain sheet, never through a painter */
-const BOARD_TILES = new Set<number>([FloorTile.Wall, FloorTile.Floor]);
+/**
+ * Tiles the board draws from the terrain sheet, never through a painter. A pillar is floor
+ * under a column the board stands as geometry, or lays as a mark seen from above
+ */
+const BOARD_TILES = new Set<number>([FloorTile.Wall, FloorTile.Floor, FloorTile.Pillar]);
 
 const PAINTERS = new Map<FloorTile, TilePainter>();
 

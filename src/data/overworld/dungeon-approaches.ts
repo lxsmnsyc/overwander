@@ -33,3 +33,22 @@ export const FOYER_ROWS = 5;
  * the way in is the bottom row, so at least five carpet cells lie between
  */
 export const HALL_ROWS = 8;
+
+/** The cells a hall of the Summit is wide, wall to wall */
+export const HALL_WIDTH = 9;
+
+/**
+ * The League's halls: wider and deeper than the Summit's, with room for a colonnade down
+ * each side, and wider flights between them. The Champion's hall is the deepest
+ */
+export const LEAGUE_HALL_WIDTH = 17;
+export const LEAGUE_STAIRS_WIDTH = 7;
+export const MEMBER_HALL_ROWS = 12;
+export const CHAMPION_HALL_ROWS = 16;
+
+/**
+ * Where a League hall's colonnades stand, in cells in from each side wall, and every how many
+ * rows a column stands down them, from the row after the hall's first
+ */
+export const COLONNADE_INSET = 3;
+export const COLONNADE_EVERY = 2;

@@ -2,7 +2,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import registerGameData from '../../../src/data/index';
 import {
   CARPET_WIDTH,
+  CHAMPION_HALL_ROWS,
   CHAMPION_STAIRS,
+  COLONNADE_INSET,
+  LEAGUE_HALL_WIDTH,
+  LEAGUE_STAIRS_WIDTH,
+  MEMBER_HALL_ROWS,
   MEMBER_STAIRS,
   STAIRS_WIDTH,
   STEP_RISE,
@@ -10,7 +15,7 @@ import {
 } from '../../../src/data/overworld/dungeon-approaches';
 import { LANDING_FLOOR, MEMBER_ROOMS } from '../../../src/data/overworld/dungeon-elite-four';
 import { LEGEND_FLOOR } from '../../../src/data/overworld/dungeon-summit';
-import { FloorTile, moveCell } from '../../../src/data/overworld/dungeon-floors';
+import { FloorTile, isTile, moveCell } from '../../../src/data/overworld/dungeon-floors';
 import readRunner from '../../../src/canvas/dungeon/runner';
 import { createFloorWalk, findFoesSeeing, stepFloor } from '../../../src/game/dungeon/rules';
 import {
@@ -79,8 +84,11 @@ describe('the grand staircases', () => {
       MEMBER_STAIRS,
       CHAMPION_STAIRS,
     ]);
-    for (const flight of [...(summit.flights ?? []), ...(league.flights ?? [])]) {
+    for (const flight of summit.flights ?? []) {
       expect(flight.w).toBe(STAIRS_WIDTH);
+    }
+    for (const flight of league.flights ?? []) {
+      expect(flight.w).toBe(LEAGUE_STAIRS_WIDTH);
     }
   });
 
@@ -168,6 +176,36 @@ describe('the grand staircases', () => {
         fieldMoves: new Set(),
       }),
     ).toEqual([]);
+  });
+
+  it("builds the League grand: wide halls, the Champion's the deepest, a colonnade down each side", () => {
+    const floor = drawRunFloor(createRun(DungeonKind.EliteFour, LANDING_FLOOR));
+    const rows: number[] = [];
+
+    for (const room of floor.rooms) {
+      expect(room.w).toBe(LEAGUE_HALL_WIDTH);
+      rows.push(room.h);
+
+      // A column every other row down both lines, the guard's row and the way in left clear
+      const lines = [room.x + COLONNADE_INSET, room.x + room.w - 1 - COLONNADE_INSET];
+
+      for (let y = room.y; y < room.y + room.h; y++) {
+        for (const x of lines) {
+          const standing = y > room.y && y < room.y + room.h - 1 && (y - room.y) % 2 === 1;
+
+          expect(isTile(floor.tiles, y * floor.width + x, FloorTile.Pillar), `${x},${y}`).toBe(
+            standing,
+          );
+        }
+      }
+    }
+    expect(rows).toEqual([
+      MEMBER_HALL_ROWS,
+      MEMBER_HALL_ROWS,
+      MEMBER_HALL_ROWS,
+      MEMBER_HALL_ROWS,
+      CHAMPION_HALL_ROWS,
+    ]);
   });
 
   it('stands each member, the Champion and the legend at the north end of a deep hall', () => {

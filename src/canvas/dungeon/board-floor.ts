@@ -27,7 +27,8 @@ import { findArrowMark, findSpinnerMark, findStopMark } from './painters/conveyo
 import { type FlightPart, findFlightMark, findMatMark } from './painters/flight';
 import { findStairMark, findStairSolid } from './painters/stairs';
 import readPeakLevels from './peak';
-import { type ColumnSide, findColumnSolid } from './painters/columns';
+import { COLONNADE_EVERY } from '../../data/overworld/dungeon-approaches';
+import { findColumnSolid, findPillarMark } from './painters/columns';
 import { UPRIGHT_EXTRA } from '../overworld/terrain-cell';
 import { findLedgeMark } from './painters/ledges';
 import {
@@ -616,6 +617,12 @@ export function readFloorBoard(
 
         return findFlightMark(step, skinAt(y)?.spec.stair, shut);
       }
+      // A column seen from above; the laid-back board stands it as geometry over the floor
+      const columns = skinAt(y)?.spec.columns;
+
+      if (columns != null && isTile(floor.tiles, cell, FloorTile.Pillar)) {
+        return laidBack ? null : findPillarMark(columns);
+      }
       const ledge = ledgeLooks.get(cell);
 
       if (ledge != null) {
@@ -674,13 +681,11 @@ export function readFloorBoard(
       }),
     );
   }
-  // A hall's columns, standing out of its walls along every straight run
+  // A hall's colonnades, a column standing free in every pillar cell
   placeColumns(solids, {
-    rock,
+    isPillar: (x, y) => !rock(x, y) && isTile(floor.tiles, cellAt(x, y), FloorTile.Pillar),
     level: ground.level,
     skinAt,
-    floorX: (x) => originX + x,
-    floorY: (y) => originY + y,
   });
   ground.solids = solids;
   const place = findFloorPlace(floor.id);
@@ -817,59 +822,41 @@ function placeFollower(walk: DungeonWalk, board: FloorBoard, behind: number): vo
   };
 }
 
-/** Every how many cells along a wall a column stands */
-const COLUMN_EVERY = 2;
-
 /**
- * Stand a column against each wall facing a hall's floor, every `COLUMN_EVERY` cells along a
- * straight run, counted on the floor's own cells so the board's moving window keeps them in
- * place. A wall's corner holds none, so two never meet there. The column runs from the floor
- * before the face to the face's top
+ * Stand a column in every pillar cell of the board, its architrave running to the next pillar
+ * down its line, if that is near enough to be the same colonnade
  */
 function placeColumns(
   solids: BoardSolid[],
   board: {
-    rock: (x: number, y: number) => boolean;
+    isPillar: (x: number, y: number) => boolean;
     level: (x: number, y: number) => number;
     skinAt: (y: number) => FloorSkin | null;
-    floorX: (x: number) => number;
-    floorY: (y: number) => number;
   },
 ): void {
-  const { rock, level, skinAt, floorX, floorY } = board;
+  const { isPillar, level, skinAt } = board;
 
   for (let y = 0; y < BOARD_CELLS; y++) {
     const palette = skinAt(y)?.spec.columns;
 
-    if (palette == null || skinAt(y)?.spec.upright !== true) {
+    if (palette == null) {
       continue;
     }
     for (let x = 0; x < BOARD_CELLS; x++) {
-      if (!rock(x, y)) {
+      if (!isPillar(x, y)) {
         continue;
       }
 
-      // A side wall's run goes north and south, a back wall's east and west
-      const upright = rock(x, y - 1) && rock(x, y + 1);
-      const across = rock(x - 1, y) && rock(x + 1, y);
-      const sides: [ColumnSide, number, number, boolean][] = [
-        ['east', 1, 0, upright && floorY(y) % COLUMN_EVERY === 0],
-        ['west', -1, 0, upright && floorY(y) % COLUMN_EVERY === 0],
-        ['south', 0, 1, across && floorX(x) % COLUMN_EVERY === 0],
-      ];
+      // The next column of the line, south of this one, carries the other end of the architrave
+      let beam = 0;
 
-      for (const [side, dx, dy, spaced] of sides) {
-        if (!spaced || rock(x + dx, y + dy)) {
-          continue;
-        }
-
-        const floorLevel = level(x + dx, y + dy);
-        const tall = level(x, y) - floorLevel + UPRIGHT_EXTRA;
-
-        if (tall > 0) {
-          solids.push(findColumnSolid(side, palette, { x, y, base: floorLevel * 2, tall }));
+      for (let reach = 1; reach <= COLONNADE_EVERY; reach++) {
+        if (isPillar(x, y + reach)) {
+          beam = reach;
+          break;
         }
       }
+      solids.push(findColumnSolid(palette, { x, y, base: level(x, y) * 2, beam }));
     }
   }
 }

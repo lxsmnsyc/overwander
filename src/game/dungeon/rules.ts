@@ -86,6 +86,7 @@ const SOLID = new Set<number>([
   FloorTile.Hole,
   FloorTile.Boulder,
   FloorTile.Barrier,
+  FloorTile.Pillar,
 ]);
 
 /** Tiles a following partner is not stood on: the solid ones, and gates, doors and blocks */

@@ -1,20 +1,18 @@
-import type { BoardSolid, SolidFace } from '../../../overworld/board/ground';
+import type { BoardSolid, CellMark, SolidFace } from '../../../overworld/board/ground';
 import { type Rgb, mixRgb, shadeRgb } from '../skins/pixels';
 import type { ColumnPalette } from '../skins/types';
 
 /**
- * A column standing against a hall's wall, built as real geometry on the laid-back board:
- * a square plinth, an eight-sided shaft and a capital under a square abacus. It stands out
- * of the wall's face, three quarters of it clear, and runs the face's whole height, so a
- * wall reads as a colonnade rather than a picture of one.
+ * A column of a hall's colonnade, built as real geometry on the laid-back board: a square
+ * plinth, an eight-sided shaft and a capital under a square abacus, standing free in the
+ * middle of its cell as a temple's do, with the architrave running from it to the next
+ * column down the line. Seen from straight above the flat board draws its top as a mark
+ * (`findPillarMark`).
  *
  * Heights are in the board's own units, two to a level, as the stairs' are (`STEP`); a
  * level is a cell tall on the screen, so the column's parts are worked out in cells and
  * doubled.
  */
-
-/** Which way a wall's face looks, the side the column stands out on */
-export type ColumnSide = 'east' | 'west' | 'south';
 
 /** Board height units to a cell */
 const UNITS = 2;
@@ -30,8 +28,10 @@ const PLINTH_TALL = 0.35;
 const ECHINUS_TALL = 0.25;
 const ABACUS_TALL = 0.2;
 
-/** How far the column's middle stands out of the wall's face, in cells */
-const STANDS_OUT = 0.2;
+/** How tall a column stands, in cells, and the architrave over it */
+const COLUMN_TALL = 4;
+const BEAM_TALL = 0.45;
+const BEAM_HALF = 0.36;
 
 /** The light falls from the south west, as it does on every face the board draws */
 const LIGHT: readonly [number, number, number] = [-0.6, 0.5, 0.62];
@@ -124,36 +124,34 @@ function buildColumnFaces(tall: number, palette: ColumnPalette): SolidFace[] {
   return faces;
 }
 
-/** Where a column's middle stands in its cell, on the face's line and stood out into the floor */
-const MIDDLES: Record<ColumnSide, readonly [number, number]> = {
-  east: [1 + STANDS_OUT, 0.5],
-  west: [-STANDS_OUT, 0.5],
-  south: [0.5, 1 + STANDS_OUT],
-};
-
 const BUILT = new Map<string, readonly SolidFace[]>();
 
 /**
- * The column standing against the face of the wall in a cell, the face on `side`. `base` is
- * the floor's height before it, in board units, and `tall` how high the face stands, in cells
+ * The column standing free in a cell. `base` is the floor's height under it, in board units,
+ * and `beam` how many cells south the next column of its line stands, which the architrave
+ * runs to, or 0 for the last of the line
  */
 export function findColumnSolid(
-  side: ColumnSide,
   palette: ColumnPalette,
-  at: { x: number; y: number; base: number; tall: number },
+  at: { x: number; y: number; base: number; beam: number },
 ): BoardSolid {
-  const id = `${side}:${at.tall}:${palette.shaft.join(',')}:${palette.trim.join(',')}`;
+  const id = `${at.beam}:${palette.shaft.join(',')}:${palette.trim.join(',')}`;
   let faces = BUILT.get(id);
 
   if (faces == null) {
-    const [mx, mz] = MIDDLES[side];
+    const built = buildColumnFaces(COLUMN_TALL, palette);
     const placed: SolidFace[] = [];
 
-    for (const face of buildColumnFaces(at.tall, palette)) {
+    // The architrave from this column's middle to the next one's, over the abacus
+    if (at.beam > 0) {
+      pushBeam(built, at.beam, palette);
+    }
+    // The column about its own middle, moved to the middle of its cell
+    for (const face of built) {
       const points: (readonly [number, number, number])[] = [];
 
       for (const [across, height, down] of face.points) {
-        points.push([across + mx, height, down + mz]);
+        points.push([across + 0.5, height, down + 0.5]);
       }
       placed.push({ points, colour: face.colour });
     }
@@ -161,4 +159,74 @@ export function findColumnSolid(
     BUILT.set(id, faces);
   }
   return { x: at.x, y: at.y, base: at.base, faces };
+}
+
+/** The architrave: a long box over the abacus, from the column's middle to `reach` cells south */
+function pushBeam(faces: SolidFace[], reach: number, palette: ColumnPalette): void {
+  const bottom = COLUMN_TALL * UNITS;
+  const top = (COLUMN_TALL + BEAM_TALL) * UNITS;
+  const colour = mixRgb(palette.shaft, palette.trim, 0.25);
+
+  // Its two long sides, its south end and its top; the north end is the column's own abacus
+  for (const [ax, az, bx, bz, nx, nz] of [
+    [-BEAM_HALF, 0, -BEAM_HALF, reach, -1, 0],
+    [BEAM_HALF, reach, BEAM_HALF, 0, 1, 0],
+    [-BEAM_HALF, reach, BEAM_HALF, reach, 0, 1],
+  ] as const) {
+    faces.push({
+      points: [
+        [ax, bottom, az],
+        [bx, bottom, bz],
+        [bx, top, bz],
+        [ax, top, az],
+      ],
+      colour: lightColour(colour, [nx, 0, nz]),
+    });
+  }
+  faces.push({
+    points: [
+      [-BEAM_HALF, top, 0],
+      [BEAM_HALF, top, 0],
+      [BEAM_HALF, top, reach],
+      [-BEAM_HALF, top, reach],
+    ],
+    colour: lightColour(colour, [0, 1, 0]),
+  });
+}
+
+const MARKS = new Map<string, CellMark>();
+
+/** A column seen from straight above, for the flat board: its abacus over the plinth's shadow */
+export function findPillarMark(palette: ColumnPalette): CellMark {
+  const id = `${palette.shaft.join(',')}:${palette.trim.join(',')}`;
+  const kept = MARKS.get(id);
+
+  if (kept != null) {
+    return kept;
+  }
+
+  const art = document.createElement('canvas');
+
+  art.width = 16;
+  art.height = 16;
+
+  const context = art.getContext('2d');
+
+  if (context != null) {
+    const paint = (colour: Rgb, x: number, y: number, size: number): void => {
+      context.fillStyle = `rgb(${colour[0]}, ${colour[1]}, ${colour[2]})`;
+      context.fillRect(x, y, size, size);
+    };
+
+    // The plinth's shadow, the abacus in the stone, and its lit north west edge in the trim
+    paint(shadeRgb(palette.shaft, -0.55), 2, 3, 13);
+    paint(mixRgb(palette.shaft, palette.trim, 0.2), 2, 2, 12);
+    paint(shadeRgb(palette.shaft, 0.1), 3, 3, 10);
+    paint(palette.trim, 5, 5, 6);
+  }
+
+  const mark: CellMark = { key: `pillar:${id}`, art };
+
+  MARKS.set(id, mark);
+  return mark;
 }

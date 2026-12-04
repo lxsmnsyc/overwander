@@ -1,4 +1,10 @@
-import { STAIRS_WIDTH, STEP_RISE } from '../../data/overworld/dungeon-approaches';
+import {
+  COLONNADE_EVERY,
+  COLONNADE_INSET,
+  HALL_WIDTH,
+  STAIRS_WIDTH,
+  STEP_RISE,
+} from '../../data/overworld/dungeon-approaches';
 import { FloorTile } from '../../data/overworld/dungeon-floors';
 import type {
   Floor,
@@ -20,7 +26,9 @@ import type {
  * and only the foes' names differ.
  *
  * Each hall is nine cells wide and each flight five, centred, so the rock
- * either side of a flight is two cells at least and paired. The way in is
+ * either side of a flight is two cells at least and paired; the League's are
+ * wider (`width`, `stairs`) and stand a colonnade down each side of a hall
+ * (`colonnade`), freestanding columns the walk goes round. The way in is
  * the south end of the first hall, on the middle column, which the carpet
  * follows north to the last seat. A flight is walkable ground that
  * climbs: every step row stands `STEP_RISE` levels over the row south of
@@ -30,8 +38,7 @@ import type {
  * foot is beaten, which the walker's rules and the solver both read.
  */
 
-/** A hall's width, and the rock round the whole floor */
-const HALL_WIDTH = 9;
+/** The rock round the whole floor */
 const MARGIN = 2;
 
 /** What an approach is made of, from the south up */
@@ -42,11 +49,15 @@ export interface ApproachSpec {
   flights: number[];
   /** Whether each flight is sealed until the guard of the hall at its foot is beaten */
   sealed: boolean;
+  /** A hall's width and a flight's, in cells: the Summit's `HALL_WIDTH` and `STAIRS_WIDTH` if left out */
+  width?: number;
+  stairs?: number;
+  /** Whether each hall stands a colonnade down both sides */
+  colonnade?: boolean;
 }
 
-/** How far a hall's guard sees ahead, and to each side, so no way to the seal slips past */
+/** How far a hall's guard sees ahead */
 const GUARD_SIGHT = 3;
-const GUARD_WIDE = 4;
 
 /** The row a hall's guard stands on, counted from the hall's top row: the north end, before the way on */
 const GUARD_ROW = 0;
@@ -58,7 +69,9 @@ const GUARD_ROW = 0;
  * `${floor}:${hall}:0`, which is how the League tells its members apart
  */
 export function buildApproach(request: FloorRequest, spec: ApproachSpec): Floor {
-  const width = HALL_WIDTH + MARGIN * 2;
+  const hallWidth = spec.width ?? HALL_WIDTH;
+  const stairsWidth = spec.stairs ?? STAIRS_WIDTH;
+  const width = hallWidth + MARGIN * 2;
   let height = MARGIN * 2;
 
   for (const rows of spec.halls) {
@@ -84,7 +97,7 @@ export function buildApproach(request: FloorRequest, spec: ApproachSpec): Floor 
       boss = foe;
     }
   }
-  const flightX = MARGIN + ((HALL_WIDTH - STAIRS_WIDTH) >> 1);
+  const flightX = MARGIN + ((hallWidth - stairsWidth) >> 1);
   const last = spec.halls.length - 1;
 
   // The top is laid first and the walk comes down the grid, so hall `last` is the north-most
@@ -92,9 +105,12 @@ export function buildApproach(request: FloorRequest, spec: ApproachSpec): Floor 
 
   for (let hall = last; hall >= 0; hall--) {
     const rows = spec.halls[hall];
-    const rect: Rect = { x: MARGIN, y: top, w: HALL_WIDTH, h: rows };
+    const rect: Rect = { x: MARGIN, y: top, w: hallWidth, h: rows };
 
     fillRect(tiles, width, rect, FloorTile.Floor);
+    if (spec.colonnade === true) {
+      placeColonnades(tiles, width, rect);
+    }
     rooms[hall] = { id: hall, ...rect, role: hall === 0 ? 'entry' : 'guard' };
     top += rows;
 
@@ -104,7 +120,7 @@ export function buildApproach(request: FloorRequest, spec: ApproachSpec): Floor 
       const flight: FloorFlight = {
         x: flightX,
         y: top,
-        w: STAIRS_WIDTH,
+        w: stairsWidth,
         h: length,
         from: hall - 1,
       };
@@ -120,7 +136,7 @@ export function buildApproach(request: FloorRequest, spec: ApproachSpec): Floor 
 
   for (let hall = 0; hall <= last; hall++) {
     const rect = rooms[hall];
-    const centre = rect.x + (HALL_WIDTH >> 1);
+    const centre = rect.x + (hallWidth >> 1);
     seats[hall] = -1;
     if (hall < guards.length && !(hall === last && boss !== undefined)) {
       const guard = guards[hall];
@@ -134,7 +150,7 @@ export function buildApproach(request: FloorRequest, spec: ApproachSpec): Floor 
         cell,
         facing: 2,
         sight: GUARD_SIGHT,
-        wide: GUARD_WIDE,
+        wide: hallWidth >> 1,
       });
     }
   }
@@ -143,7 +159,7 @@ export function buildApproach(request: FloorRequest, spec: ApproachSpec): Floor 
       id: `${request.floor}:${last}:0`,
       ...boss,
       room: last,
-      cell: rooms[last].y * width + rooms[last].x + (HALL_WIDTH >> 1),
+      cell: rooms[last].y * width + rooms[last].x + (hallWidth >> 1),
       facing: 2,
       sight: 0,
     });
@@ -179,7 +195,7 @@ export function buildApproach(request: FloorRequest, spec: ApproachSpec): Floor 
     height,
     tiles,
     // The way in is the south end of the first hall, on the middle of the carpet, walking north
-    entry: (rooms[0].y + rooms[0].h - 1) * width + MARGIN + (HALL_WIDTH >> 1),
+    entry: (rooms[0].y + rooms[0].h - 1) * width + MARGIN + (hallWidth >> 1),
     stairs: null,
     rooms,
     foes,
@@ -188,6 +204,19 @@ export function buildApproach(request: FloorRequest, spec: ApproachSpec): Floor 
     doors,
     flights,
   };
+}
+
+/**
+ * A hall's two colonnades: a column every `COLONNADE_EVERY` rows, `COLONNADE_INSET` cells in
+ * from each side wall, from the row after the first to the row before the last, so the guard's
+ * row and the way in stay clear and the walk passes either side of each line
+ */
+function placeColonnades(tiles: Uint8Array, width: number, hall: Rect): void {
+  for (let y = hall.y + 1; y < hall.y + hall.h - 1; y += COLONNADE_EVERY) {
+    for (const x of [hall.x + COLONNADE_INSET, hall.x + hall.w - 1 - COLONNADE_INSET]) {
+      tiles[y * width + x] = FloorTile.Pillar;
+    }
+  }
 }
 
 function fillRect(tiles: Uint8Array, width: number, rect: Rect, tile: FloorTile): void {

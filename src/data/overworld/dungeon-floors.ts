@@ -39,6 +39,7 @@ export const enum FloorTile {
   Sandbar = 25,
   Void = 26,
   Plank = 27,
+  Pillar = 28,
 } // append-only; drawing and treading are registered per tile by the puzzle-room nodes
 
 /** 0 north, 1 east, 2 south, 3 west. */

@@ -6,8 +6,11 @@ import {
   registerGateStyle,
 } from '../../../canvas/gate/registry';
 import {
+  CHAMPION_HALL_ROWS,
   CHAMPION_STAIRS,
-  HALL_ROWS,
+  LEAGUE_HALL_WIDTH,
+  LEAGUE_STAIRS_WIDTH,
+  MEMBER_HALL_ROWS,
   MEMBER_STAIRS,
 } from '../../../data/overworld/dungeon-approaches';
 import {
@@ -55,14 +58,18 @@ export function listTowerFoes(floor: number): FoeSpec[] {
   return foes;
 }
 
-/** The League floor: five halls, three short stairs between the members and a long one to the Champion */
+/**
+ * The League floor: five grand halls with a colonnade down each side, three short stairs
+ * between the members and a long one to the Champion, whose hall is the deepest
+ */
 function drawLeagueFloor(run: DungeonRunRecord): Floor {
   const halls: number[] = [];
   const flights: number[] = [];
 
-  for (let at = 0; at <= MEMBER_ROOMS; at++) {
-    halls.push(HALL_ROWS);
+  for (let at = 0; at < MEMBER_ROOMS; at++) {
+    halls.push(MEMBER_HALL_ROWS);
   }
+  halls.push(CHAMPION_HALL_ROWS);
   for (let at = 1; at < MEMBER_ROOMS; at++) {
     flights.push(MEMBER_STAIRS);
   }
@@ -75,7 +82,14 @@ function drawLeagueFloor(run: DungeonRunRecord): Floor {
       theme: null,
       foes: listTowerFoes(LANDING_FLOOR),
     },
-    { halls, flights, sealed: true },
+    {
+      halls,
+      flights,
+      sealed: true,
+      width: LEAGUE_HALL_WIDTH,
+      stairs: LEAGUE_STAIRS_WIDTH,
+      colonnade: true,
+    },
   );
 }
 

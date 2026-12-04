@@ -17,6 +17,7 @@ const SOLID = new Set<number>([
   FloorTile.Barrier,
   FloorTile.Block,
   FloorTile.Door,
+  FloorTile.Pillar,
 ]);
 
 /**

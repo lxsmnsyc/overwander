@@ -300,9 +300,15 @@ describe('the grand staircases', () => {
         expect(walls[row]).toBe(levels[flight.y] + 1);
       }
     }
-    // Every row stands its wall over its own floor
-    for (let row = 0; row < floor.height; row++) {
+    // Every row up to the way in stands its wall over its own floor, and the rock south of the
+    // way in is level with it, so no wall stands between the camera and the first hall
+    const entryRow = Math.floor(floor.entry / floor.width);
+
+    for (let row = 0; row <= entryRow; row++) {
       expect(walls[row]).toBeGreaterThan(levels[row]);
+    }
+    for (let row = entryRow + 1; row < floor.height; row++) {
+      expect(walls[row]).toBe(levels[entryRow]);
     }
   });
 });

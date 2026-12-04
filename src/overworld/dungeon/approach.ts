@@ -274,7 +274,8 @@ const walls = new WeakMap<Floor, Int16Array>();
  * How high the walls of each row of an approach floor stand, in levels. A hall and the flight
  * above it share one wall, flat on top, a level over the hall the flight climbs to, so the
  * flight runs between two tall walls and the hall's own sides stand as tall. The last hall's
- * walls stand `CROWN_RISE` over it. The walls never step up row by row with the treads
+ * walls stand `CROWN_RISE` over it, and the rock south of the way in is level with it. The walls
+ * never step up row by row with the treads
  */
 export function readApproachWalls(floor: Floor): Int16Array {
   const kept = walls.get(floor);
@@ -297,6 +298,14 @@ export function readApproachWalls(floor: Floor): Int16Array {
       next++;
     }
     rows[row] = wall;
+  }
+
+  // The rock south of the way in stands between the camera and the first hall, so it keeps the
+  // entry's level: a wall as tall as the hall's sides there would hide the hall's far end
+  const entryRow = Math.floor(floor.entry / floor.width);
+
+  for (let row = entryRow + 1; row < floor.height; row++) {
+    rows[row] = levels[entryRow];
   }
   walls.set(floor, rows);
   return rows;

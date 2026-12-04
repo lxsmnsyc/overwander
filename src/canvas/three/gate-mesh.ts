@@ -56,8 +56,8 @@ import { BRICK, SLAB, type StoneTile, readStoneTile } from '../gate/stone';
  * flat shaded by a light from the viewer's left shoulder that turns with the
  * camera, as the board's sun does: of the two sides a gate turns to the
  * camera, the left one is lit and the right one is not. The emblem is a quad
- * turned to face the camera every frame, and the beam a quad turned round
- * the upright to face it.
+ * standing upright and turned to the camera every frame, stretched to read
+ * round, and the beam a quad turned round the upright to face it.
  */
 
 /** Where a gate stands in the scene and what it is */
@@ -991,22 +991,38 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
         part.renderOrder = part === one.lifted ? LIFT_ORDER : order;
       }
 
-      // The emblem faces the camera: turned with it, and leaned back as far as the board is
-      one.emblem.rotation.set(-view.lean, view.yaw, 0, 'YXZ');
+      // The emblem stands upright, turned to the camera, so its own up is the world's and it
+      // leans with the board's perspective as the pillars under it do. A plane standing
+      // upright is drawn `cos(lean)` as tall as one facing the camera, so it is stretched by
+      // as much again and still reads round. Seen from straight above, it lies facing up
+      if (upright) {
+        one.emblem.rotation.set(0, view.yaw, 0, 'YXZ');
+        one.emblem.scale.set(1, 1 / Math.cos(view.lean), 1);
+      } else {
+        one.emblem.rotation.set(-view.lean, view.yaw, 0, 'YXZ');
+        one.emblem.scale.set(1, 1, 1);
+      }
       // A lit one floats, rising and falling on the beam's pulse
       one.emblem.position.y =
         model.parts.emblem.y + (model.parts.emblem.glow == null ? 0 : getEmblemBob(clock));
 
-      // Its light follows it, the halo and rays square to the screen as it is
+      // Its light follows it, the halo and rays standing as it does
       if (one.halo != null && one.haloLook != null) {
         one.halo.position.copy(one.emblem.position);
         one.halo.rotation.copy(one.emblem.rotation);
+        one.halo.scale.copy(one.emblem.scale);
         one.haloLook.opacity = HALO_ALPHA * pulse * gate.alpha;
         pulsing = true;
       }
       if (one.rays != null && one.raysLook != null) {
         one.rays.position.copy(one.emblem.position);
-        one.rays.rotation.set(-view.lean, view.yaw, getRayTurn(clock), 'YXZ');
+        one.rays.rotation.copy(one.emblem.rotation);
+        one.rays.scale.copy(one.emblem.scale);
+        // Turned in the picture rather than the plane, so the stretch does not skew the spin
+        if (one.raysLook.map != null) {
+          one.raysLook.map.center.set(0.5, 0.5);
+          one.raysLook.map.rotation = getRayTurn(clock);
+        }
         one.raysLook.opacity = RAYS_ALPHA * pulse * gate.alpha;
       }
       if (one.cast != null) {
@@ -1019,6 +1035,7 @@ export default function createGateMeshes(scene: Scene): GateMeshes {
 
         one.lifted.visible = strength > 0;
         one.lifted.rotation.copy(one.emblem.rotation);
+        one.lifted.scale.copy(one.emblem.scale);
         one.lifted.position.copy(one.emblem.position);
         one.liftLook.opacity = strength;
       }

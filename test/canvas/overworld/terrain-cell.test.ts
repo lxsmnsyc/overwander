@@ -5,8 +5,10 @@ import {
   type CellLook,
   UPRIGHT_EXTRA,
   isFaceShown,
+  isTall,
   layersAt,
   readWallLevel,
+  stackFace,
 } from '../../../src/canvas/overworld/terrain-cell';
 import type { TerrainRole, TerrainTiles } from '../../../src/canvas/overworld/terrain-tiles';
 
@@ -297,5 +299,32 @@ describe('an upright wall in front of the camera', () => {
     expect(isFaceShown(level, upright, 0, 0)).toBe(true);
     // Rock two cells from the floor draws nothing, so no face drops into it
     expect(isFaceShown(level, upright, -1, 2)).toBe(false);
+  });
+});
+
+describe('a cliff more than a level tall', () => {
+  it('stands a cell flat over ground more than a level below it, on a side or a corner', () => {
+    const level = (x: number, y: number): number => (x === 0 && y === 0 ? 3 : 1);
+    const corner = (x: number, y: number): number => (x === 1 && y === 1 ? 0 : 1);
+    const gentle = (x: number, y: number): number => (x === 0 && y === 0 ? 2 : 1);
+
+    expect(isTall(level, 0, 0)).toBe(true);
+    expect(isTall((x, y) => corner(x, y) + (x === 0 && y === 0 ? 1 : 0), 0, 0)).toBe(true);
+    expect(isTall(gentle, 0, 0)).toBe(false);
+  });
+
+  it('draws its face as a tile for each level, the last cut short', () => {
+    const pieces = stackFace(10, 6.5, 6.5, 1);
+
+    expect(pieces).toHaveLength(4);
+    for (const piece of pieces.slice(0, 3)) {
+      expect(piece.showFrom).toBe(1);
+      expect(piece.showTo).toBe(1);
+    }
+    expect(pieces[3]).toMatchObject({ top: 7, from: 6.5, to: 6.5, showFrom: 0.5, showTo: 0.5 });
+  });
+
+  it('keeps a face of one level as one tile', () => {
+    expect(stackFace(2, 1, 1, 1)).toEqual([{ top: 2, from: 1, to: 1, showFrom: 1, showTo: 1 }]);
   });
 });

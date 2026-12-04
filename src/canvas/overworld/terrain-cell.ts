@@ -248,6 +248,56 @@ function isCutAway(
 }
 
 /**
+ * Whether a cell stands over ground more than a level below it, on any side or corner. A
+ * slope falling that far would stretch one tile over every level of it, so a tall cell stands
+ * flat at its height as an upright wall does, and its faces are a tile for each level
+ */
+export function isTall(level: (x: number, y: number) => number, x: number, y: number): boolean {
+  const here = level(x, y);
+
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (level(x + dx, y + dy) < here - 1) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * The height each tile of a face stands for: one level. A face taller than that is drawn as
+ * a stack of tiles, one per level from its top down, and the last is cut short where the
+ * face ends. Each piece is the top and foot of one tile, as heights, and how much of the
+ * tile's height it shows at each end of its foot
+ */
+export function stackFace(
+  top: number,
+  lowFrom: number,
+  lowTo: number,
+  step: number,
+): { top: number; from: number; to: number; showFrom: number; showTo: number }[] {
+  const pieces: { top: number; from: number; to: number; showFrom: number; showTo: number }[] = [];
+
+  for (let high = top; high > Math.min(lowFrom, lowTo) + step * 0.01; high -= step) {
+    const from = Math.max(lowFrom, high - step);
+    const to = Math.max(lowTo, high - step);
+
+    if (from >= high && to >= high) {
+      continue;
+    }
+    pieces.push({
+      top: high,
+      from,
+      to,
+      showFrom: (high - from) / step,
+      showTo: (high - to) / step,
+    });
+  }
+  return pieces;
+}
+
+/**
  * Whether an upright wall's face may drop to the cell beside it: the ground, or a wall whose
  * top is drawn because ground lies lower round it. Solid rock inside a wall draws nothing,
  * so a face dropping into it would stand alone in the dark
@@ -601,7 +651,8 @@ export function layersAt(
     const here = level(x, y);
     const near = around(x, y, (cx, cy) => level(cx, cy) >= here);
     const face = pack.of(look.biome(x, y), 'face');
-    const upright = look.upright?.(x, y) === true;
+    // A built wall stands upright, and so does a cell over ground more than a level below
+    const upright = look.upright?.(x, y) === true || (standing && isTall(level, x, y));
     const covered = look.covered?.(x, y) === true;
     const top = standing && (upright || covered) ? pack.of(look.biome(x, y), 'top') : null;
 

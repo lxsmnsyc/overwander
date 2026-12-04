@@ -69,7 +69,9 @@ import terrainCell, {
   UPRIGHT_SIDES,
   composeFace,
   isFaceShown,
+  isTall,
   readWallLevel,
+  stackFace,
 } from '../../../canvas/overworld/terrain-cell';
 import { type BoardGate, GateState } from '../../../canvas/gate/registry';
 import { GATE_REACH, GATE_SPAN, getBeamPulse } from '../../../canvas/gate/parts';
@@ -1637,6 +1639,10 @@ export default function createChunkView(
     kept: new Map(),
   };
 
+  // A built wall, or a cell over ground more than a level below it, stands flat at its height
+  const isUprightCell = (x: number, y: number): boolean =>
+    props.ground.upright?.(x, y) === true || isTall((cx, cy) => props.ground.level(cx, cy), x, y);
+
   const cornerLifts = (cell: BoardCell): number[] => {
     const sunk = (cx: number, cy: number): number => {
       let low = Number.POSITIVE_INFINITY;
@@ -1659,7 +1665,7 @@ export default function createChunkView(
     // is cut down to a rim where it would hide the ground behind it from the camera
     const ground = props.ground;
 
-    if (ground.upright?.(cell.x, cell.y) === true) {
+    if (isUprightCell(cell.x, cell.y)) {
       const turns = yawTurns(yaw());
 
       if (wallCuts.ground !== ground || wallCuts.turns !== turns) {
@@ -2674,6 +2680,7 @@ export default function createChunkView(
       corners: ProjectedPoint[],
       square?: BoardCell,
       through = false,
+      shown = 1,
     ): void => {
       if (batch == null) {
         drawTileQuad(context, sheet, { x: 0, y: 0 }, 16, corners, 0, through);
@@ -2681,7 +2688,8 @@ export default function createChunkView(
       }
       const lit = square == null || !isLit(lighting) ? undefined : tileLight(square);
 
-      batch.quad(sheet, { x: 0, y: 0, width: 16, height: 16 }, grownQuad(corners), 1, lit);
+      // A face's last piece, cut short, shows the top of its tile only
+      batch.quad(sheet, { x: 0, y: 0, width: 16, height: 16 * shown }, grownQuad(corners), 1, lit);
     };
 
     /**
@@ -2822,7 +2830,7 @@ export default function createChunkView(
      * farthest first. They go down before the wall's own top, which hides the ones turned away
      */
     const paintFaces = (square: BoardCell): void => {
-      if (!laidBack || ground.upright?.(square.x, square.y) !== true || terrain == null) {
+      if (!laidBack || !isUprightCell(square.x, square.y) || terrain == null) {
         return;
       }
 
@@ -2834,7 +2842,12 @@ export default function createChunkView(
 
       const [top] = cornerLifts(square);
       const home = shifted(square);
-      const standing: { depth: number; corners: ProjectedPoint[]; art: HTMLCanvasElement }[] = [];
+      const standing: {
+        depth: number;
+        corners: ProjectedPoint[];
+        art: HTMLCanvasElement;
+        show: number;
+      }[] = [];
 
       for (const side of UPRIGHT_SIDES) {
         const beside = { x: square.x + side.dx, y: square.y + side.dz };
@@ -2864,23 +2877,35 @@ export default function createChunkView(
           projectBoardCell({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, yaw()),
         ).y;
 
-        const corners = [
-          at(projectBoardCell(from, yaw(), top)),
-          at(projectBoardCell(to, yaw(), top)),
-          at(projectBoardCell(to, yaw(), lowTo)),
-          at(projectBoardCell(from, yaw(), lowFrom)),
-        ];
-
         // A face turned away from the camera winds the other way on screen, and is behind its wall's top
-        if (isTurnedAway(corners)) {
+        if (
+          isTurnedAway([
+            at(projectBoardCell(from, yaw(), top)),
+            at(projectBoardCell(to, yaw(), top)),
+            at(projectBoardCell(to, yaw(), lowTo)),
+            at(projectBoardCell(from, yaw(), lowFrom)),
+          ])
+        ) {
           continue;
         }
-        // One tile over the face's whole height
-        standing.push({ art: composeFace(face, mark), depth, corners });
+        // A tile for each level of the face, from its top down
+        for (const piece of stackFace(top, lowFrom, lowTo, TERRACE_LIFT)) {
+          standing.push({
+            art: composeFace(face, mark),
+            depth,
+            show: Math.max(piece.showFrom, piece.showTo),
+            corners: [
+              at(projectBoardCell(from, yaw(), piece.top)),
+              at(projectBoardCell(to, yaw(), piece.top)),
+              at(projectBoardCell(to, yaw(), piece.to)),
+              at(projectBoardCell(from, yaw(), piece.from)),
+            ],
+          });
+        }
       }
       standing.sort((one, other) => one.depth - other.depth);
       for (const one of standing) {
-        layTile(one.art, one.corners, square);
+        layTile(one.art, one.corners, square, false, one.show);
       }
     };
 

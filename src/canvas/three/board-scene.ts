@@ -30,7 +30,9 @@ import terrainCell, {
   UPRIGHT_SIDES,
   composeFace,
   isFaceShown,
+  isTall,
   readWallLevel,
+  stackFace,
 } from '../overworld/terrain-cell';
 import SceneMarks from './scene-marks';
 import createGateMeshes, { type GateMeshes, type ScenePlacedGate } from './gate-mesh';
@@ -383,7 +385,7 @@ export default function createBoardScene(
     const slots = new Map<HTMLCanvasElement, number>();
     const points: number[] = [];
     const uvs: number[] = [];
-    const laid: { slot: number; at: number }[] = [];
+    const laid: { slot: number; at: number; showFrom: number; showTo: number }[] = [];
 
     faceCells = [];
 
@@ -436,10 +438,30 @@ export default function createBoardScene(
             slot = slots.size;
             slots.set(art, slot);
           }
-          // One tile over the face's whole height
-          laid.push({ slot, at: points.length / 3 });
-          points.push(fromX, top, fromZ, toX, top, toZ, toX, lowTo, toZ, fromX, lowFrom, fromZ);
-          faceCells.push([x, z]);
+          // A tile for each level of the face, from its top down
+          for (const piece of stackFace(top, lowFrom, lowTo, STEP)) {
+            laid.push({
+              slot,
+              at: points.length / 3,
+              showFrom: piece.showFrom,
+              showTo: piece.showTo,
+            });
+            points.push(
+              fromX,
+              piece.top,
+              fromZ,
+              toX,
+              piece.top,
+              toZ,
+              toX,
+              piece.to,
+              toZ,
+              fromX,
+              piece.from,
+              fromZ,
+            );
+            faceCells.push([x, z]);
+          }
         }
       }
     }
@@ -456,11 +478,12 @@ export default function createBoardScene(
         paint.drawImage(art, slot * TILE, 0);
       }
     }
-    for (const { slot } of laid) {
+    for (const { slot, showFrom, showTo } of laid) {
       const u0 = (slot * TILE + 0.5) / facePage.width;
       const u1 = (slot * TILE + TILE - 0.5) / facePage.width;
 
-      uvs.push(u0, 1, u1, 1, u1, 0, u0, 0);
+      // A piece cut short shows the top of its tile only
+      uvs.push(u0, 1, u1, 1, u1, 1 - showTo, u0, 1 - showFrom);
     }
 
     const order: number[] = [];
@@ -581,7 +604,9 @@ export default function createBoardScene(
     // An upright wall stands flat at its own height: no corner of it sinks to the floor,
     // and the faces from its top edge down to the ground beside it are built on their own
     const upright = (x: number, z: number): boolean =>
-      laidBack && look.upright?.(origin[0] + x, origin[1] + z) === true;
+      laidBack &&
+      (look.upright?.(origin[0] + x, origin[1] + z) === true ||
+        isTall(levelOf, origin[0] + x, origin[1] + z));
 
     for (let z = 0; z < cells; z += 1) {
       for (let x = 0; x < cells; x += 1) {

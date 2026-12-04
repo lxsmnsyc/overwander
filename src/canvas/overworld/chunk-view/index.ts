@@ -3202,6 +3202,39 @@ export default function createChunkView(
       floor: number;
     } | null = null;
 
+    /**
+     * A standing picture's corners leaned the way an upright edge on its
+     * cell is: the camera's perspective reaches height, so a wall's edges
+     * lean out toward the board's rim, and a picture standing beside it
+     * leans with it rather than staying square to the page. Each corner
+     * slides along the line a vertical through the foot draws, by how far
+     * above the foot it stands
+     */
+    const leanCorners = (corners: { x: number; y: number }[]): { x: number; y: number }[] => {
+      if (standingOn == null || flat) {
+        return corners;
+      }
+
+      // The page's drift per pixel climbed, read off a cell's height
+      const cell = { x: standingOn.spot.x, y: standingOn.spot.z };
+      const height = standingOn.spot.y / BOARD_SPAN;
+      const foot = at(projectBoardCell(cell, yaw(), height));
+      const top = at(projectBoardCell(cell, yaw(), height + CELL_LIFT));
+      const climb = foot.y - top.y;
+
+      if (climb <= 0) {
+        return corners;
+      }
+
+      const drift = (top.x - foot.x) / climb;
+      const base = standingOn.middle.y;
+
+      for (const corner of corners) {
+        corner.x += (base - corner.y) * drift;
+      }
+      return corners;
+    };
+
     const place = (quad: SpriteQuad | null, alpha = 1): boolean => {
       if (quad == null || batch == null) {
         return false;
@@ -3232,7 +3265,7 @@ export default function createChunkView(
           ? undefined
           : shading(litAt(lighting, spot.x + 0.5, spot.z + 0.5));
 
-      batch.quad(quad.sheet, quad.source, cornersOf(quad), alpha, lit);
+      batch.quad(quad.sheet, quad.source, leanCorners(cornersOf(quad)), alpha, lit);
       // Back to the ground for whatever else the cell has on it
       marks?.depth(standingOn?.floor ?? 0);
       return true;

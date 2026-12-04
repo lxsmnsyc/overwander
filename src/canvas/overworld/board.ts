@@ -49,6 +49,14 @@ export { BOARD_CELLS, BOARD_CENTER, BOARD_RADIUS, BOARD_SPAN, VIEW_RADIUS };
 const FOCAL = 2.4;
 
 /**
+ * How much nearer the camera a point stands for each board width it rises, as a share of the
+ * camera's distance: what makes a wall's top wider than its foot, so upright edges lean in
+ * toward a vanishing point below the board as they do under a real lens. Weaker than a lens
+ * placed at `FOCAL` would give, which would put the top of a tall wall behind the camera
+ */
+const HEIGHT_LENS = 0.2;
+
+/**
  * A point on the ground, in board fractions: `u` across from the left
  * edge, `v` back from the near edge — 0 is the far row, 1 is the row
  * nearest the camera. Cell centres and cell corners are both asked
@@ -195,6 +203,8 @@ export interface BoardView {
   compass: number;
   /** How much bigger than the board's middle row things are at a depth */
   scaleAt: (v: number) => number;
+  /** How much of the camera's distance a board width of height takes off, none when flat on */
+  lift: number;
   /** The projection: the board's middle at the origin, one unit wide */
   raw: (point: GroundPoint, height?: number) => ProjectedPoint;
   /** And its inverse, before the fit and the turn are taken off */
@@ -223,6 +233,7 @@ function createView(
   // point on the screen is not where its widest point on the ground was
   const outer = groundRing(compass, 96);
   const rise = riseOf(pitch);
+  const lift = focal == null ? 0 : HEIGHT_LENS;
   /**
    * The perspective factor at a depth: how much bigger or smaller than
    * the board's middle row things are there
@@ -237,7 +248,8 @@ function createView(
    * middle at the origin, one unit wide
    */
   const raw = (point: GroundPoint, height = 0): ProjectedPoint => {
-    const scale = scaleAt(point.v);
+    // Height brings a point nearer the camera too, so it is drawn bigger than the ground under it
+    const scale = 1 / (1 / scaleAt(point.v) - lift * height);
 
     return {
       x: (point.u - 0.5) * scale,
@@ -339,6 +351,7 @@ function createView(
     aspect: bounds.height / bounds.width,
     span: bounds.width,
     scaleAt,
+    lift,
     raw,
     groundAt,
     bounds,
@@ -611,7 +624,7 @@ export function boardClipMatrix(
   screen: { width: number; height: number },
   picture: { x: number; y: number; width: number; height: number },
 ): number[] {
-  const { bounds, middle, depth, rise, mode } = looking;
+  const { bounds, middle, depth, rise, mode, lift } = looking;
   const fit = fitAt(yaw);
   const cell = 1 / BOARD_SPAN;
   const cos = Math.cos(yaw);
@@ -628,19 +641,21 @@ export function boardClipMatrix(
   const along = ax * cx + bx;
   const up = -ay * fit;
   const back = by - ay * cy;
+  // The divisor's own constant: a point at the player's height is as far off as the ground
+  const level = 1 + lift * standing;
 
   return [
     (over * cos - along * lens * sin) * cell,
-    0,
+    -along * lift * cell,
     (-over * sin - along * lens * cos) * cell,
-    along,
+    along * level,
 
     (up * depth - back * lens) * sin * cell,
-    -up * rise * cell,
+    -(up * rise + back * lift) * cell,
     (up * depth - back * lens) * cos * cell,
     // The ground under the camera, taken off the height the same way
     // the projection above takes it off
-    back + up * rise * standing,
+    back * level + up * rise * standing,
 
     -DEPTH_RANGE * rise * sin * cell,
     -DEPTH_RANGE * depth * cell,
@@ -649,10 +664,11 @@ export function boardClipMatrix(
     // level 0, high ground runs past the clip planes and is cut away
     DEPTH_RANGE * depth * standing,
 
+    // Depth and height both bring a point nearer, which is the divisor of the perspective
     -lens * sin * cell,
-    0,
+    -lift * cell,
     -lens * cos * cell,
-    1,
+    level,
   ];
 }
 

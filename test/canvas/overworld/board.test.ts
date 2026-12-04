@@ -3,6 +3,7 @@ import {
   BOARD_CELLS,
   BOARD_CENTER,
   BOARD_RADIUS,
+  BOARD_SPAN,
   BORDER_CELLS,
   CLOSE_RADIUS,
   PAINT_CELLS,
@@ -11,6 +12,7 @@ import {
   VIEW_RADIUS,
   boardCellAtFraction,
   boardCells,
+  boardClipMatrix,
   boardIndexOf,
   boardView,
   cellAtFraction,
@@ -27,6 +29,7 @@ import {
   projectGround,
   reachOf,
   setBoardScreen,
+  setBoardStand,
   unprojectGround,
   viewFor,
   yawTurns,
@@ -550,5 +553,62 @@ describe('which quarter the camera is standing in', () => {
     expect(yawTurns(-Math.PI / 2)).toBe(3);
     expect(yawTurns(-Math.PI)).toBe(2);
     expect(yawTurns(-4 * Math.PI)).toBe(0);
+  });
+});
+
+describe('the laid-back camera', () => {
+  afterEach(() => {
+    setBoardStand(0);
+  });
+
+  /** Where the scene's matrix draws a point given in cells, as fractions of the picture */
+  function readClipFraction(
+    matrix: number[],
+    [x, y, z]: [number, number, number],
+  ): { x: number; y: number } {
+    const row = (at: number): number =>
+      matrix[at] * x + matrix[at + 1] * y + matrix[at + 2] * z + matrix[at + 3];
+    const w = row(12);
+
+    return { x: (row(0) / w + 1) / 2, y: (1 - row(4) / w) / 2 };
+  }
+
+  it('draws a point above the ground where the canvas projection does, at any stand', () => {
+    const screen = { width: 1280, height: 720 };
+
+    setBoardScreen(screen.width, screen.height);
+    for (const stand of [0, 0.4]) {
+      setBoardStand(stand);
+
+      const matrix = boardClipMatrix(0, screen, { x: 0, y: 0, ...screen });
+
+      for (const point of [
+        [0, 0, 0],
+        [3, 8, -4],
+        [-5, 14, 6],
+        [2, 22, 9],
+      ] as [number, number, number][]) {
+        const [x, y, z] = point;
+        const drawn = readClipFraction(matrix, point);
+        const expected = projectAir(
+          { u: 0.5 + x / BOARD_SPAN, v: 0.5 + z / BOARD_SPAN },
+          y / BOARD_SPAN,
+        );
+
+        expect(drawn.x).toBeCloseTo(expected.x, 6);
+        expect(drawn.y).toBeCloseTo(expected.y, 6);
+      }
+    }
+  });
+
+  it('draws a wall wider at its top than at its foot, so its upright edges lean in', () => {
+    setBoardScreen(1280, 720);
+
+    const foot = projectAir({ u: 0.3, v: 0.5 }, 0);
+    const top = projectAir({ u: 0.3, v: 0.5 }, 0.5);
+
+    expect(top.scale).toBeGreaterThan(foot.scale);
+    // The top of an edge left of the middle stands further left than its foot
+    expect(top.x).toBeLessThan(foot.x);
   });
 });

@@ -22,7 +22,7 @@ export function drawMemberHall(name: string, accent: Rgb): SkinSpec {
   const floor = drawSlabs(light, dark, grout);
   const wall = mixRgb([50, 48, 60], accent, 0.18);
   const pale = mixRgb([232, 226, 214], accent, 0.12);
-  const behind = mixRgb([58, 54, 68], accent, 0.24);
+  const stone = mixRgb([176, 168, 158], accent, 0.14);
   const trim = shadeRgb(accent, 0.1);
 
   return {
@@ -30,7 +30,7 @@ export function drawMemberHall(name: string, accent: Rgb): SkinSpec {
     floor,
     low: (x, y) => shadeRgb(floor(x, y), -0.3),
     top: drawCeiling(wall),
-    face: drawPanels(behind, trim, null),
+    face: drawAshlar(stone),
     columns: { shaft: pale, trim },
     lip: shadeRgb(wall, -0.5),
     lipLit: mixRgb(accent, [255, 244, 214], 0.45),
@@ -62,7 +62,7 @@ export function drawChampionHall(): SkinSpec {
     floor,
     low: (x, y) => shadeRgb(floor(x, y), -0.3),
     top: drawCeiling(wall),
-    face: drawPanels(wall, GOLD_DARK, CRIMSON),
+    face: drawAshlar([214, 200, 172]),
     columns: { shaft: [248, 240, 220], trim: GOLD },
     lip: [30, 18, 26],
     lipLit: GOLD,
@@ -153,33 +153,36 @@ function drawWeave(base: Rgb): Pixel {
 }
 
 /**
- * A panelled wall: a sunk panel edged in the trim over a dado rail, the wall's colour lit a
- * little toward the top. The Champion's panels hang a banner, edged in the trim
+ * A wall of dressed stone: courses of blocks five pixels tall and eight long, each course set
+ * half a block over from the one under it. The face's ten rows hold two courses, so the faces
+ * stacked level on level read as one wall rather than a picture repeated. Each block is a
+ * shade of its own, lit along its top edge and set in a thin dark joint
  */
-function drawPanels(behind: Rgb, trim: Rgb, banner: Rgb | null): Pixel {
+function drawAshlar(stone: Rgb): Pixel {
+  const joint = shadeRgb(stone, -0.32);
+
   return (x, y) => {
     const row = y - 6;
+    const course = Math.floor(row / 5);
+    const across = x + (course % 2 === 0 ? 0 : 4);
+    const along = across % 8;
 
-    // The dado rail along the foot, in the trim
-    if (row === 7) {
-      return trim;
-    }
-    if (row > 7) {
-      return shadeRgb(behind, -0.12);
+    // The face's last row is shaded as its foot by the rim (`readRimPixel`), which makes it the
+    // joint under the lower course; a joint of its own there would stack into a dark stripe
+    if ((row % 5 === 4 && row < 9) || along === 7) {
+      return joint;
     }
 
-    // The panel's moulding, lit on its top and left, shaded on its bottom and right
-    const inside = x >= 2 && x <= 13 && row >= 0 && row <= 5;
+    // One shade to a block, read off the block's own place so a block keeps it across its pixels
+    const block = Math.floor(across / 8);
+    const tone = (noise(block, course, 15) - 0.5) * 0.1;
+    let colour = shadeRgb(stone, tone);
 
-    if (inside && (x === 2 || row === 0)) {
-      return shadeRgb(trim, 0.12);
+    if (row % 5 === 0) {
+      colour = shadeRgb(colour, 0.08);
+    } else if (along === 0) {
+      colour = shadeRgb(colour, 0.04);
     }
-    if (inside && (x === 13 || row === 5)) {
-      return shadeRgb(trim, -0.3);
-    }
-    if (inside && banner != null && x >= 5 && x <= 10) {
-      return x === 5 || x === 10 ? shadeRgb(trim, -0.1) : shadeRgb(banner, -0.03 * row);
-    }
-    return shadeRgb(behind, inside ? -0.08 : 0.03 * (6 - row) * 0.3);
+    return noise(x, y, 16) < 0.06 ? shadeRgb(colour, -0.05) : colour;
   };
 }

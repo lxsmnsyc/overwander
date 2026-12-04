@@ -107,11 +107,18 @@ function readRawLevel(world: World, x: number, y: number): number {
   // closes on that level a step at a time, so no cliff there is taller
   // than one level. Where two towns reach, it keeps within both
   for (const { town, give } of townSkirts(world, x, y)) {
-    const base = elevationLevel(world, town.x, town.y);
-
-    level = Math.min(base + give, Math.max(base - give, level));
+    level = holdToSkirt(level, elevationLevel(world, town.x, town.y), give);
   }
   return level;
+}
+
+/**
+ * A level held within `give` of a base: the ground round levelled ground, which stands one
+ * more level off it for every step out until the natural level catches up. A town's skirt is
+ * this, and so is the mountain under a dungeon's last hall: a stack of single cliffs
+ */
+export function holdToSkirt(level: number, base: number, give: number): number {
+  return Math.min(base + give, Math.max(base - give, level));
 }
 
 /** The level the elevation field alone puts a cell on */

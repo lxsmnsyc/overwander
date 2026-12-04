@@ -378,9 +378,11 @@ export default function createBoardScene(
     upright: (x: number, z: number) => boolean,
   ): void => {
     const levelOf = (wx: number, wz: number): number => look.level?.(wx, wz) ?? 0;
-    // Rock inside a wall draws nothing, built or not, so no face drops into it
+    // Rock inside a wall draws nothing, built or not, so no face drops into it, unless it is
+    // covered and draws its top all the same
     const uprightAt = (wx: number, wz: number): boolean =>
-      look.upright?.(wx, wz) === true || look.bare?.(wx, wz) === true;
+      (look.upright?.(wx, wz) === true || look.bare?.(wx, wz) === true) &&
+      look.covered?.(wx, wz) !== true;
 
     const middle = cells / 2;
     const slots = new Map<HTMLCanvasElement, number>();
@@ -562,6 +564,9 @@ export default function createBoardScene(
         return named * STEP;
       }
 
+      // Rock beside a way through a step stands on its own, so the way does not sink to it
+      let rockLow = Number.POSITIVE_INFINITY;
+
       for (const [ox, oz] of SQUARES) {
         const ax = cx + ox;
         const az = cz + oz;
@@ -569,9 +574,13 @@ export default function createBoardScene(
         if (ax < 0 || az < 0 || ax >= cells || az >= cells) {
           continue;
         }
-        low = Math.min(low, heights[at(ax, az)]);
+        if (look.bare?.(origin[0] + ax, origin[1] + az) === true) {
+          rockLow = Math.min(rockLow, heights[at(ax, az)]);
+        } else {
+          low = Math.min(low, heights[at(ax, az)]);
+        }
       }
-      return low;
+      return Number.isFinite(low) ? low : rockLow;
     };
 
     // A cell stands flat at its own height: no corner of it sinks to the ground beside it,

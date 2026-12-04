@@ -1641,11 +1641,19 @@ export default function createChunkView(
   const cornerLifts = (cell: BoardCell): number[] => {
     const sunk = (cx: number, cy: number): number => {
       let low = Number.POSITIVE_INFINITY;
+      // Rock beside a way through a step stands on its own, so the way does not sink to it
+      let rock = Number.POSITIVE_INFINITY;
 
       for (const [ox, oy] of SQUARES) {
-        low = Math.min(low, props.ground.level(cx + ox, cy + oy));
+        const level = props.ground.level(cx + ox, cy + oy);
+
+        if (props.ground.bare?.(cx + ox, cy + oy) === true) {
+          rock = Math.min(rock, level);
+        } else {
+          low = Math.min(low, level);
+        }
       }
-      return low * TERRACE_LIFT;
+      return (Number.isFinite(low) ? low : rock) * TERRACE_LIFT;
     };
 
     // A cell stands flat at its own height, its faces standing apart from it, and an upright
@@ -2839,8 +2847,11 @@ export default function createChunkView(
           (lowFrom >= top && lowTo >= top) ||
           !isFaceShown(
             (x, y) => ground.level(x, y),
-            // Rock inside a wall draws nothing, built or not, so no face drops into it
-            (x, y) => ground.upright?.(x, y) === true || ground.bare?.(x, y) === true,
+            // Rock inside a wall draws nothing, built or not, so no face drops into it,
+            // unless it is covered and draws its top all the same
+            (x, y) =>
+              (ground.upright?.(x, y) === true || ground.bare?.(x, y) === true) &&
+              ground.covered?.(x, y) !== true,
             beside.x,
             beside.y,
           )

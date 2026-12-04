@@ -26,6 +26,7 @@ import { findBarrierMark, findButtonMark } from './painters/barriers';
 import { findArrowMark, findSpinnerMark, findStopMark } from './painters/conveyors';
 import { type FlightPart, findFlightMark, findMatMark } from './painters/flight';
 import { findStairMark, findStairSolid } from './painters/stairs';
+import readPeakLevels from './peak';
 import { UPRIGHT_EXTRA } from '../overworld/terrain-cell';
 import { findLedgeMark } from './painters/ledges';
 import {
@@ -476,6 +477,9 @@ export function readFloorBoard(
   const flightAt = mapFlightCells(floor);
   // The rows of a floor of flights climb: each stands a level higher than the one south of it
   const climb = (floor.flights?.length ?? 0) > 0 ? readApproachLevels(floor) : null;
+  // Under the open sky a climb stands on a mountain, its last hall the peak
+  const mountain =
+    climb != null && skin?.spec.outdoors === true ? readPeakLevels(floor, climb) : null;
   // The window a stair is cut through in the wall north of the way in or the way on
   const findWallStair = (x: number, y: number): CellMark | null => {
     if (!rock(x, y) || rock(x, y + 1)) {
@@ -526,6 +530,9 @@ export function readFloorBoard(
     route: () => false,
     town: () => false,
     level: (x, y) => {
+      if (mountain != null) {
+        return mountain(originX + x, originY + y);
+      }
       if (climb != null) {
         const row = Math.min(Math.max(originY + y, 0), floor.height - 1);
 

@@ -130,6 +130,9 @@ function elevationLevel(world: World, x: number, y: number): number {
   return level;
 }
 
+/** How far below its own height a cell's level is looked for, past any field's steepest drop */
+const SETTLE_REACH = 64;
+
 /**
  * Whether a step up stands two cells wide here.
  *
@@ -139,13 +142,18 @@ function elevationLevel(world: World, x: number, y: number): number {
  * of ground standing at least that high, which is the same opening
  * the water is held to
  */
-function broad(world: World, x: number, y: number, level: number): boolean {
+function isBroad(
+  raw: (x: number, y: number) => number,
+  x: number,
+  y: number,
+  level: number,
+): boolean {
   for (const [ox, oy] of SQUARES) {
     let whole = true;
 
     for (let dy = 0; whole && dy < 2; dy += 1) {
       for (let dx = 0; whole && dx < 2; dx += 1) {
-        whole = rawLevelAt(world, x + ox + dx, y + oy + dy) >= level;
+        whole = raw(x + ox + dx, y + oy + dy) >= level;
       }
     }
     if (whole) {
@@ -155,6 +163,26 @@ function broad(world: World, x: number, y: number, level: number): boolean {
   return false;
 }
 
+/**
+ * The level a cell keeps of the one a height field gives it: the highest at which it is part
+ * of a 2x2 block standing that high, so no step is ever one cell wide. Any ground stood up in
+ * levels is settled this way, the world's and a dungeon's mountain alike
+ */
+export function settleLevel(raw: (x: number, y: number) => number, x: number, y: number): number {
+  const top = raw(x, y);
+
+  // The cell's lowest block always stands, so the search ends at most there
+  for (let level = top; level > top - SETTLE_REACH; level -= 1) {
+    if (isBroad(raw, x, y, level)) {
+      return level;
+    }
+  }
+  return top - SETTLE_REACH;
+}
+
+/** Each world's raw levels as one reader, made once */
+const READERS = new WeakMap<World, (x: number, y: number) => number>();
+
 /** How high the ground stands at a cell */
 export function levelAt(world: World, x: number, y: number): number {
   // A plateau is all one level whatever lies past it, so the width
@@ -162,12 +190,14 @@ export function levelAt(world: World, x: number, y: number): number {
   if (world.flattensTowns && plateauAt(world, x, y) != null) {
     return rawLevelAt(world, x, y);
   }
-  for (let level = rawLevelAt(world, x, y); level > 0; level -= 1) {
-    if (broad(world, x, y, level)) {
-      return level;
-    }
+
+  let raw = READERS.get(world);
+
+  if (raw == null) {
+    raw = (ax: number, ay: number): number => rawLevelAt(world, ax, ay);
+    READERS.set(world, raw);
   }
-  return 0;
+  return Math.max(0, settleLevel(raw, x, y));
 }
 
 /**

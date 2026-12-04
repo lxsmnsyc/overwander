@@ -3,7 +3,7 @@ import type { SkinSpec } from '../types';
 
 /**
  * The Summit: a mountain path of grey gravel with drifts of snow on it,
- * between walls of layered rock, snow on their tops
+ * between walls of layered rock capped in snow
  */
 
 const GRAVEL: Rgb = [116, 108, 104];
@@ -39,8 +39,14 @@ export default function drawSummit(): SkinSpec {
       return chance > 0.97 ? [255, 255, 255] : SNOW;
     },
     face: (x, y) => {
-      // Rock alone: the snow on its top is the top's, drawn on its edge
       const row = y - 6;
+      // The snow hangs over the rock's top in a ragged lip
+      const drip = 1 + (noise(x, 0, 24) < 0.5 ? 1 : 0) + (noise(x, 1, 24) < 0.2 ? 1 : 0);
+
+      if (row < drip) {
+        return row === drip - 1 ? SNOW_SHADE : SNOW;
+      }
+
       let colour = ROCK;
 
       if (row % 4 === 3) {

@@ -48,5 +48,5 @@ In `renders/`, at 1440x900 in the game with its UI (`pnpm dungeon:open`). Each s
 
 ## Follow-up: one wall model, and the Summit's peak
 
-- Every cliff, the overworld's included, now stands upright: a cell lies flat at its height, the higher one lays the ring's top with its lip along the dropping edge (`Terrain.top`), and the drop is a face of the ring's rock rows alone. The sloped and mitred wall code is gone.
+- Natural cliffs (the overworld, and the Lair, Summit and Trail looks) keep their slope. On the laid-back board the slope is drawn from the ring's rock rows alone (`Terrain.wall`), and the plateau's lip is laid on the flat top above it, along the edge they share (`Terrain.lip`). Built looks stay upright.
 - The Summit's last floor stands on a mountain stood up as the world's ground is: a height field highest at the legend's hall, roughened by simplex noise, cut into levels and settled by the same 2x2 rule (`settleLevel`, shared with `levelAt`) so no terrace is one cell wide (`canvas/dungeon/peak.ts`). Lower down, the rock beside the flight keeps its level over the steps.

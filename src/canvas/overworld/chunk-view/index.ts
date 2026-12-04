@@ -69,7 +69,6 @@ import terrainCell, {
   UPRIGHT_SIDES,
   composeFace,
   isFaceShown,
-  isStanding,
   readWallLevel,
 } from '../../../canvas/overworld/terrain-cell';
 import { type BoardGate, GateState } from '../../../canvas/gate/registry';
@@ -1656,11 +1655,11 @@ export default function createChunkView(
       return (Number.isFinite(low) ? low : rock) * TERRACE_LIFT;
     };
 
-    // A cell stands flat at its own height, its faces standing apart from it, and an upright
-    // wall is cut down to a rim where it would hide the ground behind it from the camera
+    // An upright wall stands flat at its own height, its faces standing apart from it, and
+    // is cut down to a rim where it would hide the ground behind it from the camera
     const ground = props.ground;
 
-    if (isStanding(ground, cell.x, cell.y)) {
+    if (ground.upright?.(cell.x, cell.y) === true) {
       const turns = yawTurns(yaw());
 
       if (wallCuts.ground !== ground || wallCuts.turns !== turns) {
@@ -2823,7 +2822,7 @@ export default function createChunkView(
      * farthest first. They go down before the wall's own top, which hides the ones turned away
      */
     const paintFaces = (square: BoardCell): void => {
-      if (!laidBack || !isStanding(ground, square.x, square.y) || terrain == null) {
+      if (!laidBack || ground.upright?.(square.x, square.y) !== true || terrain == null) {
         return;
       }
 
@@ -2847,11 +2846,7 @@ export default function createChunkView(
           (lowFrom >= top && lowTo >= top) ||
           !isFaceShown(
             (x, y) => ground.level(x, y),
-            // Rock inside a wall draws nothing, built or not, so no face drops into it,
-            // unless it is covered and draws its top all the same
-            (x, y) =>
-              (ground.upright?.(x, y) === true || ground.bare?.(x, y) === true) &&
-              ground.covered?.(x, y) !== true,
+            (x, y) => ground.upright?.(x, y) === true,
             beside.x,
             beside.y,
           )

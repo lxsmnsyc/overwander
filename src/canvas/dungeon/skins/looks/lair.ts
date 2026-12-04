@@ -3,7 +3,7 @@ import type { SkinSpec } from '../types';
 
 /**
  * A Lair: a ruined shrine. Cracked flagstones with moss in their seams,
- * walls of old masonry, and rubble
+ * walls of old masonry with moss hanging off the top course, and rubble
  * grown over above
  */
 
@@ -59,6 +59,10 @@ export default function drawLair(): SkinSpec {
       const seamX = course === 0 ? 0 : 4;
       const block = Math.floor((x + 16 - seamX) / 8);
 
+      // The moss hangs from the top course in strands of uneven length
+      if (row < 2 && noise(x, 0, 36) < 0.6) {
+        return row === 0 || noise(x, 1, 37) < 0.5 ? MOSS : shadeRgb(MOSS, -0.2);
+      }
       if (rowInCourse === 0 || (x + 16 - seamX) % 8 === 0) {
         return MORTAR;
       }

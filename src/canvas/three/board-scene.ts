@@ -30,7 +30,6 @@ import terrainCell, {
   UPRIGHT_SIDES,
   composeFace,
   isFaceShown,
-  isStanding,
   readWallLevel,
 } from '../overworld/terrain-cell';
 import SceneMarks from './scene-marks';
@@ -378,11 +377,7 @@ export default function createBoardScene(
     upright: (x: number, z: number) => boolean,
   ): void => {
     const levelOf = (wx: number, wz: number): number => look.level?.(wx, wz) ?? 0;
-    // Rock inside a wall draws nothing, built or not, so no face drops into it, unless it is
-    // covered and draws its top all the same
-    const uprightAt = (wx: number, wz: number): boolean =>
-      (look.upright?.(wx, wz) === true || look.bare?.(wx, wz) === true) &&
-      look.covered?.(wx, wz) !== true;
+    const uprightAt = (wx: number, wz: number): boolean => look.upright?.(wx, wz) === true;
 
     const middle = cells / 2;
     const slots = new Map<HTMLCanvasElement, number>();
@@ -583,10 +578,10 @@ export default function createBoardScene(
       return Number.isFinite(low) ? low : rockLow;
     };
 
-    // A cell stands flat at its own height: no corner of it sinks to the ground beside it,
-    // and the faces from its top edge down to that ground are built on their own
+    // An upright wall stands flat at its own height: no corner of it sinks to the floor,
+    // and the faces from its top edge down to the ground beside it are built on their own
     const upright = (x: number, z: number): boolean =>
-      laidBack && isStanding(look, origin[0] + x, origin[1] + z);
+      laidBack && look.upright?.(origin[0] + x, origin[1] + z) === true;
 
     for (let z = 0; z < cells; z += 1) {
       for (let x = 0; x < cells; x += 1) {

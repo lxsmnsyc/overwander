@@ -14,6 +14,13 @@ import { isRock } from './look';
 /** How many cells the mountain runs out for each level it falls */
 const FALL = 3;
 
+/**
+ * How many rows of a flight climb one level on the mountain. The mountain falls no faster than
+ * a level every two cells, which leaves a flat cell under each slope; a flight climbing faster
+ * runs down a cutting, and its foot stands in a pit walled by cliffs stacked level on level
+ */
+const FLIGHT_ROWS = 2;
+
 /** How far the noise lifts or sinks the ground, in levels, and how wide its swells are, in cells */
 const ROUGH = 1.2;
 const SWELL = 5;
@@ -79,10 +86,32 @@ export default function readPeakLevels(
     return null;
   }
 
-  const rowLevel = (y: number): number => climb[Math.min(Math.max(y, 0), floor.height - 1)];
+  // A row's level on the mountain, the climb taken at the mountain's own pace
+  const rowLevel = (y: number): number =>
+    climb[Math.min(Math.max(y, 0), floor.height - 1)] / FLIGHT_ROWS;
+  const top = peak.level / FLIGHT_ROWS;
   const raws = new Map<number, number>();
   const settled = new Map<number, number>();
   const keyOf = (x: number, y: number): number => (y + 0x8000) * 0x10000 + (x + 0x8000);
+
+  // How far a cell stands across its row from the row's walkable cells, in cells: a row with
+  // none is as far as the mountain reaches
+  const findAcross = (x: number, y: number): number => {
+    const row = Math.min(Math.max(y, 0), floor.height - 1);
+    let left = Number.POSITIVE_INFINITY;
+    let right = Number.NEGATIVE_INFINITY;
+
+    for (let cx = 0; cx < floor.width; cx++) {
+      if (!isRock(floor, cx, row)) {
+        left = Math.min(left, cx);
+        right = Math.max(right, cx);
+      }
+    }
+    if (left > right) {
+      return Number.POSITIVE_INFINITY;
+    }
+    return Math.max(left - x, x - right, 0) + Math.abs(y - row);
+  };
 
   // The field's level at a cell, before the 2x2 rule
   const raw = (x: number, y: number): number => {
@@ -101,11 +130,14 @@ export default function readPeakLevels(
       const dx = Math.max(peak.left - x, x - peak.right, 0);
       const dy = Math.max(peak.top - y, y - peak.bottom, 0);
       const away = Math.hypot(dx, dy);
-      const field = peak.level - 1 - (away - 1) / FALL + ROUGH * noise.noise(x / SWELL, y / SWELL);
-      const mountain = Math.min(peak.level - 1, Math.floor(field));
+      const field = top - 1 - (away - 1) / FALL + ROUGH * noise.noise(x / SWELL, y / SWELL);
+      const mountain = Math.min(top - 1, Math.floor(field));
 
-      // Beside a flight lower down the rock stands a level over the steps, as it always has
-      level = Math.min(level + 1, mountain);
+      // Beside the steps or a room lower down the rock stands level with them, and climbs a
+      // level for every two cells it stands away, until the mountain is lower
+      const across = findAcross(x, y);
+
+      level = Math.min(Math.ceil(level) + Math.floor(across / 2), mountain);
     }
     raws.set(key, level);
     return level;
@@ -163,7 +195,7 @@ function readLedges(
 ): (x: number, y: number) => number {
   const wide = floor.width + LEDGE_PAD * 2;
   const tall = floor.height + LEDGE_PAD * 2;
-  const levels = new Int16Array(wide * tall);
+  const levels = new Float64Array(wide * tall);
   const rock = new Uint8Array(wide * tall);
 
   for (let y = 0; y < tall; y++) {
@@ -215,7 +247,8 @@ function readLedges(
         if (pass < 0 && rock[other] === 1) {
           bound = Math.min(bound, levels[other] + 1);
         } else if (pass > 0) {
-          bound = Math.max(bound, levels[other] - 1);
+          // Rock stands on whole levels, even beside a flight halfway up one
+          bound = Math.max(bound, Math.ceil(levels[other] - 1));
         }
       }
     }

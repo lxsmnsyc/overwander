@@ -78,16 +78,38 @@ describe('the mountain under the Summit', () => {
           [0, -1],
           [-1, -1],
         ]) {
-          let whole = true;
-
-          for (let dy = 0; dy < 2; dy++) {
-            for (let dx = 0; dx < 2; dx++) {
-              whole &&= at(x + ox + dx, y + oy + dy) >= at(x, y);
-            }
-          }
-          broad ||= whole;
+          broad ||=
+            Math.min(
+              at(x + ox, y + oy),
+              at(x + ox + 1, y + oy),
+              at(x + ox, y + oy + 1),
+              at(x + ox + 1, y + oy + 1),
+            ) >= at(x, y);
         }
         expect(broad, `${x},${y}`).toBe(true);
+      }
+    }
+  });
+
+  it('leaves a flat cell under every slope before the next one falls', () => {
+    const floor = drawLegendFloor();
+    const levels = readPeakLevels(floor, readApproachLevels(floor));
+    const at = (x: number, y: number): number => levels?.(x, y) ?? 0;
+
+    for (let y = -10; y < floor.height + 10; y++) {
+      for (let x = -10; x < floor.width + 10; x++) {
+        if (!isRock(floor, x, y)) {
+          continue;
+        }
+        // No cell within two king's moves stands more than a level over a cell of rock
+        let highest = Number.NEGATIVE_INFINITY;
+
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            highest = Math.max(highest, at(x + dx, y + dy));
+          }
+        }
+        expect(highest - at(x, y), `${x},${y}`).toBeLessThanOrEqual(1);
       }
     }
   });

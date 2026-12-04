@@ -3,10 +3,11 @@ import type { SkinSpec } from '../types';
 
 /**
  * The League's hall: a floor of polished slabs with a carpet laid down the
- * way through, and walls of pilasters under a dark ceiling. A member's hall
- * is worked in their type's colour (the carpet, the trims on the pillars
- * and a tint through the marble); the Champion's is white and gold with
- * crimson banners between the pillars
+ * way through, and panelled walls under a dark ceiling with columns standing
+ * out of them (`columns`, built as geometry by the board). A member's hall
+ * is worked in their type's colour (the carpet, the panels' mouldings, the
+ * columns' capitals and a tint through the marble); the Champion's is white
+ * and gold with crimson banners hung in the panels
  */
 
 const GOLD: Rgb = [226, 186, 84];
@@ -29,7 +30,8 @@ export function drawMemberHall(name: string, accent: Rgb): SkinSpec {
     floor,
     low: (x, y) => shadeRgb(floor(x, y), -0.3),
     top: drawCeiling(wall),
-    face: drawPilasters(pale, behind, trim, null),
+    face: drawPanels(behind, trim, null),
+    columns: { shaft: pale, trim },
     lip: shadeRgb(wall, -0.5),
     lipLit: mixRgb(accent, [255, 244, 214], 0.45),
     carpet: { field: drawWeave(shadeRgb(accent, -0.12)), trim: GOLD_DARK, trimLit: GOLD },
@@ -60,7 +62,8 @@ export function drawChampionHall(): SkinSpec {
     floor,
     low: (x, y) => shadeRgb(floor(x, y), -0.3),
     top: drawCeiling(wall),
-    face: drawPilasters([248, 240, 220], CRIMSON, GOLD, GOLD_DARK),
+    face: drawPanels(wall, GOLD_DARK, CRIMSON),
+    columns: { shaft: [248, 240, 220], trim: GOLD },
     lip: [30, 18, 26],
     lipLit: GOLD,
     carpet: { field: drawWeave(CRIMSON), trim: GOLD_DARK, trimLit: [246, 218, 130] },
@@ -150,29 +153,33 @@ function drawWeave(base: Rgb): Pixel {
 }
 
 /**
- * A wall of pilasters: a fluted shaft lit from the left, with a capital
- * and a base worked in the trim, and the wall behind it in the gaps. The
- * Champion's gaps hang a banner, edged in gold
+ * A panelled wall: a sunk panel edged in the trim over a dado rail, the wall's colour lit a
+ * little toward the top. The Champion's panels hang a banner, edged in the trim
  */
-function drawPilasters(shaft: Rgb, behind: Rgb, trim: Rgb, banner: Rgb | null): Pixel {
+function drawPanels(behind: Rgb, trim: Rgb, banner: Rgb | null): Pixel {
   return (x, y) => {
     const row = y - 6;
-    const capital = row <= 1 || row >= 8;
 
-    if (x < 2 || x > 13 || (!capital && (x < 3 || x > 12))) {
-      if (banner != null) {
-        return x === 2 || x === 13 ? banner : shadeRgb(behind, 0.04 * Math.sin(row));
-      }
-      return shadeRgb(behind, -0.02 * row);
+    // The dado rail along the foot, in the trim
+    if (row === 7) {
+      return trim;
     }
-    if (capital) {
-      return row === 1 || row === 8 ? trim : shadeRgb(shaft, 0.05 - Math.abs(x - 5) * 0.015);
+    if (row > 7) {
+      return shadeRgb(behind, -0.12);
     }
 
-    const across = (x - 3) / 9;
-    const lit = 1 - Math.abs(across - 0.3) * 1.1;
-    const fluting = x === 6 || x === 9 ? -0.14 : 0;
+    // The panel's moulding, lit on its top and left, shaded on its bottom and right
+    const inside = x >= 2 && x <= 13 && row >= 0 && row <= 5;
 
-    return shadeRgb(shaft, (lit - 0.7) * 0.7 + fluting);
+    if (inside && (x === 2 || row === 0)) {
+      return shadeRgb(trim, 0.12);
+    }
+    if (inside && (x === 13 || row === 5)) {
+      return shadeRgb(trim, -0.3);
+    }
+    if (inside && banner != null && x >= 5 && x <= 10) {
+      return x === 5 || x === 10 ? shadeRgb(trim, -0.1) : shadeRgb(banner, -0.03 * row);
+    }
+    return shadeRgb(behind, inside ? -0.08 : 0.03 * (6 - row) * 0.3);
   };
 }

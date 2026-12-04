@@ -13,6 +13,12 @@ export interface StairPalette {
   riser: Rgb;
 }
 
+/** The columns standing against a hall's walls: the shaft's stone and the capital's trim */
+export interface ColumnPalette {
+  shaft: Rgb;
+  trim: Rgb;
+}
+
 /** A carpet laid along the way through a hall, drawn as the board's paving */
 export interface CarpetSpec {
   field: Pixel;
@@ -52,6 +58,8 @@ export interface SkinSpec {
    * does, rather than falling away into the dark over a cave's walls
    */
   outdoors: boolean;
+  /** Columns standing out of the walls as real geometry, where the look has them */
+  columns?: ColumnPalette;
   /** How much light reaches the whole floor, from 0 (the cave's black) to 1: a hall is lit, a lair is not */
   ambient: number;
 }

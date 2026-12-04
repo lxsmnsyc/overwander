@@ -27,6 +27,7 @@ import { findArrowMark, findSpinnerMark, findStopMark } from './painters/conveyo
 import { type FlightPart, findFlightMark, findMatMark } from './painters/flight';
 import { findStairMark, findStairSolid } from './painters/stairs';
 import readPeakLevels from './peak';
+import { type ColumnSide, findColumnSolid } from './painters/columns';
 import { UPRIGHT_EXTRA } from '../overworld/terrain-cell';
 import { findLedgeMark } from './painters/ledges';
 import {
@@ -673,6 +674,14 @@ export function readFloorBoard(
       }),
     );
   }
+  // A hall's columns, standing out of its walls along every straight run
+  placeColumns(solids, {
+    rock,
+    level: ground.level,
+    skinAt,
+    floorX: (x) => originX + x,
+    floorY: (y) => originY + y,
+  });
   ground.solids = solids;
   const place = findFloorPlace(floor.id);
   const board: FloorBoard = {
@@ -806,4 +815,61 @@ function placeFollower(walk: DungeonWalk, board: FloorBoard, behind: number): vo
     at: [board.place + (behind % floor.width), Math.floor(behind / floor.width)],
     sheet: getPartnerNpc(partner).sheet,
   };
+}
+
+/** Every how many cells along a wall a column stands */
+const COLUMN_EVERY = 2;
+
+/**
+ * Stand a column against each wall facing a hall's floor, every `COLUMN_EVERY` cells along a
+ * straight run, counted on the floor's own cells so the board's moving window keeps them in
+ * place. A wall's corner holds none, so two never meet there. The column runs from the floor
+ * before the face to the face's top
+ */
+function placeColumns(
+  solids: BoardSolid[],
+  board: {
+    rock: (x: number, y: number) => boolean;
+    level: (x: number, y: number) => number;
+    skinAt: (y: number) => FloorSkin | null;
+    floorX: (x: number) => number;
+    floorY: (y: number) => number;
+  },
+): void {
+  const { rock, level, skinAt, floorX, floorY } = board;
+
+  for (let y = 0; y < BOARD_CELLS; y++) {
+    const palette = skinAt(y)?.spec.columns;
+
+    if (palette == null || skinAt(y)?.spec.upright !== true) {
+      continue;
+    }
+    for (let x = 0; x < BOARD_CELLS; x++) {
+      if (!rock(x, y)) {
+        continue;
+      }
+
+      // A side wall's run goes north and south, a back wall's east and west
+      const upright = rock(x, y - 1) && rock(x, y + 1);
+      const across = rock(x - 1, y) && rock(x + 1, y);
+      const sides: [ColumnSide, number, number, boolean][] = [
+        ['east', 1, 0, upright && floorY(y) % COLUMN_EVERY === 0],
+        ['west', -1, 0, upright && floorY(y) % COLUMN_EVERY === 0],
+        ['south', 0, 1, across && floorX(x) % COLUMN_EVERY === 0],
+      ];
+
+      for (const [side, dx, dy, spaced] of sides) {
+        if (!spaced || rock(x + dx, y + dy)) {
+          continue;
+        }
+
+        const floorLevel = level(x + dx, y + dy);
+        const tall = level(x, y) - floorLevel + UPRIGHT_EXTRA;
+
+        if (tall > 0) {
+          solids.push(findColumnSolid(side, palette, { x, y, base: floorLevel * 2, tall }));
+        }
+      }
+    }
+  }
 }

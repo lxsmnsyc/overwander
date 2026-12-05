@@ -36,52 +36,34 @@ import {
 } from '../../../canvas/overworld/board';
 import type SpeciesSpriteAnimation from '../../../canvas/sprites/species-sprite-animation';
 import { SPRITE_DIRECTIONS, type SpriteDirection } from '../../../canvas/sprites/sheet';
-import drawSparkle, { SPARKLE_LIFE } from '../../../canvas/effects/sparkle';
+import { SPARKLE_LIFE } from '../../../canvas/effects/sparkle';
 import type { SpawnStep } from './spawn-walk';
-import drawHerald, { HERALD_BURST_LIFE } from '../../../canvas/overworld/herald';
+import { HERALD_BURST_LIFE } from '../../../canvas/overworld/herald';
 import speciesSize from '../../../canvas/sprites/species-size';
 import {
   batchAmbient,
   batchSkybox,
   getAmbient,
   getSkybox,
-  paintAmbient,
-  paintSkybox,
+  readSkyFill,
 } from '../../../canvas/overworld/daylight';
 import Weather from '../../../data/overworld/weather';
 import pixelRatio from '../../../canvas/ratio';
-import paintSky, { CAVERN, type Lamp, batchSky, batchWash, paintCavern } from '../../../canvas/sky';
+import { CAVERN, type Lamp, batchSky, batchWash } from '../../../canvas/sky';
 import createTwist from '../../../canvas/overworld/twist';
 import { localNow } from '../../../auth/clock';
 import loadSpeciesSprite from '../../../canvas/sprites/species-sprites';
-import drawTileQuad, { findCornerDiagonal, grownQuad } from '../../../canvas/overworld/tile-quad';
-import loadTerrainTiles, {
-  type TerrainTiles,
-  asTerrainId,
-} from '../../../canvas/overworld/terrain-tiles';
+import loadTerrainTiles, { asTerrainId } from '../../../canvas/overworld/terrain-tiles';
 import createBoardScene, {
   type BoardScene,
   type SceneGate,
   type SceneSpot,
   hazeAt,
 } from '../../../canvas/three/board-scene';
-import terrainCell, {
-  UPRIGHT_SIDES,
-  composeFace,
-  isFaceShown,
-  isTall,
-  readWallLevel,
-  stackFace,
-} from '../../../canvas/overworld/terrain-cell';
-import { type BoardGate, GateState } from '../../../canvas/gate/registry';
+import { isTall, readWallLevel } from '../../../canvas/overworld/terrain-cell';
+import type { BoardGate } from '../../../canvas/gate/registry';
 import { GATE_REACH, GATE_SPAN, getBeamPulse } from '../../../canvas/gate/parts';
-import {
-  type GateView,
-  type StampedGate,
-  createGateStamps,
-  drawGateLight,
-} from '../../../canvas/overworld/gate-sprite';
-import QuadBatch, { type Painter } from '../../../canvas/gl/quad-batch';
+import type { Painter } from '../../../canvas/gl/quad-batch';
 import Bakery, { type Baked } from '../../../canvas/bakery';
 import {
   type ShadowPatch,
@@ -190,8 +172,6 @@ import {
   auraCorners,
   bakeShadowDisc,
   bakeWord,
-  drawCellAura,
-  drawPhenomenon,
   facingOf,
   landmarkCallOut,
   paintCellAura,
@@ -201,12 +181,7 @@ import {
   phenomenonSpan,
   plantCallOut,
 } from '../../../canvas/overworld/scenery';
-import {
-  RaidBeacon,
-  beaconCorners,
-  drawRaidBeacon,
-  paintRaidBeacon,
-} from '../../../canvas/overworld/beacon';
+import { RaidBeacon, beaconCorners, paintRaidBeacon } from '../../../canvas/overworld/beacon';
 
 /**
  * How near the viewer the backdrop is drawn, in the scene's own clip
@@ -235,14 +210,6 @@ const PRESSABLE = boardCells();
 const FOLLOWER_UID = '\u0000follower';
 
 /** Whether a point falls inside a quad, its corners given in order round it */
-/** Whether a face's corners, top left round to foot left, wind clockwise on screen: the face looks away */
-function isTurnedAway(corners: readonly { x: number; y: number }[]): boolean {
-  const [first, second, third] = corners;
-
-  return (
-    (second.x - first.x) * (third.y - second.y) - (second.y - first.y) * (third.x - second.x) <= 0
-  );
-}
 
 function inQuad(point: { x: number; y: number }, corners: { x: number; y: number }[]): boolean {
   let inside = false;
@@ -603,10 +570,8 @@ export interface ChunkViewSettings {
   stepHighlight: boolean;
 }
 
-/** The three stacked canvases the board is drawn on, back to front */
+/** The two stacked canvases the board is drawn on, back to front */
 export interface ChunkViewElements {
-  /** The picture, under everything and answering no pointer */
-  layer: HTMLCanvasElement;
   /** The scene, swapped for a fresh element whenever it is rebuilt at another size */
   stage: HTMLCanvasElement;
   /** The one that answers the pointer and the keyboard */
@@ -622,14 +587,17 @@ export interface ChunkView {
 /**
  * Draw the chunk onto its canvases until disposed. `props` is read as
  * the board is drawn, so a getter on it is followed without being told,
- * and `invalidate` is how anything else says a redraw is due
+ * and `invalidate` is how anything else says a redraw is due.
+ * `onUnsupported` is called when the browser gives no WebGL context,
+ * since the board has no other way to be drawn
  */
 export default function createChunkView(
   elements: ChunkViewElements,
   props: ChunkCanvasProps,
   settings: () => ChunkViewSettings,
+  onUnsupported?: () => void,
 ): ChunkView {
-  const { canvas, layer } = elements;
+  const { canvas } = elements;
   let stage = elements.stage;
   /** What disposing undoes, in the order it was set up */
   const undo: (() => void)[] = [];
@@ -1122,11 +1090,10 @@ export default function createChunkView(
    * puts those two answers on a tile
    */
   const standPiece = (
-    context: CanvasRenderingContext2D,
     piece: { sheet: BasicSprite; name: string } | null,
     middle: { x: number; y: number; scale: number },
     magnify: number,
-    lay?: (placed: SpriteQuad | null, alpha?: number) => boolean,
+    lay: (placed: SpriteQuad | null, alpha?: number) => boolean,
     /** How faint to draw it, asked once the piece has been placed */
     fade?: (placed: SpriteQuad | null) => number,
     /** What it throws on the ground, laid before the piece itself */
@@ -1148,11 +1115,6 @@ export default function createChunkView(
       stands == null
         ? (CELL * SCENERY_CELLS * middle.scale * magnify) / cell.sourceHeight
         : (CELL * middle.scale * magnify) / stands;
-    // The atlas is pixel art and BasicSprite draws for the interface,
-    // where nothing is scaled up far enough to care
-    const smoothing = context.imageSmoothingEnabled;
-
-    context.imageSmoothingEnabled = false;
     // Where the piece meets the ground, which the sheet worked out
     // when it was cut: the middle of the patch it stands on, never the
     // shadow the rip lays under it. Standing the cell's floor on the
@@ -1171,10 +1133,7 @@ export default function createChunkView(
       shadow?.(quad);
     }
 
-    if (lay?.(quad, alpha) !== true) {
-      piece.sheet.draw(context, piece.name, left, top, alpha === 1 ? where : { ...where, alpha });
-    }
-    context.imageSmoothingEnabled = smoothing;
+    lay(quad, alpha);
   };
 
   /**
@@ -1310,15 +1269,6 @@ export default function createChunkView(
   /** The way the player last walked, which is the way they stand. */
   let heading: SpriteDirection = 'Down';
 
-  /**
-   * The countries in sight, once their ground has landed.
-   *
-   * One pack for every country rather than a sheet apiece, so it is
-   * asked for once. Not part of the wait the pokemon are: a board with
-   * nothing packed is drawn in the flat colour it always was, so there
-   * is nothing to gain by standing still until it arrives
-   */
-  let terrain: TerrainTiles | null = null;
   /** The scene the country is drawn in, once there is art for it */
   let staged: BoardScene | null = null;
   /** The window the scene was last built for, so it is rebuilt on a step */
@@ -1369,8 +1319,6 @@ export default function createChunkView(
    */
   let gatesPulsing = false;
   let pulseDrawn = 0;
-  /** The gates' own pictures, for a board with no scene to stand them in */
-  const gateStamps = createGateStamps();
 
   /** How many cells the scene reaches past the board on each side: only the full board reaches further */
   const edgeExtra = (): number => (settings().boardEdge === 'full' ? FULL_BOARD_EXTRA : 0);
@@ -1412,9 +1360,14 @@ export default function createChunkView(
         if (!live) {
           return;
         }
-        terrain = pack;
+        try {
+          scene = createBoardScene(stage, pack, BOARD_CELLS + extra * 2, extra);
+        } catch {
+          // No WebGL context to be had: the board stays its flat colour and says why
+          onUnsupported?.();
+          return;
+        }
         dirty = true;
-        scene = createBoardScene(stage, pack, BOARD_CELLS + extra * 2, extra);
         staged = scene;
         built = null;
       },
@@ -1936,31 +1889,13 @@ export default function createChunkView(
   };
 
   const element = canvas;
-  const context = element.getContext('2d');
 
-  if (context == null) {
-    return { invalidate: () => {}, dispose: () => {} };
-  }
+  // Nothing is drawn on the element that answers the pointer, so it keeps one pixel
+  element.width = 1;
+  element.height = 1;
 
-  /**
-   * The picture, on its own canvas under the one that answers the
-   * pointer: a 2D context and a GL context cannot both be had from
-   * the same element.
-   *
-   * Stacked rather than drawn aside and copied in. A canvas over
-   * another cannot be washed by it, and the hour's light is a
-   * multiply, which has to read what is under it — so the layer
-   * paints the country itself and the wash lands on something
-   * opaque. What is left above is only what still has to be painted
-   */
-  const drawing = layer;
-
-  /**
-   * The batch, or null where the browser will not give a WebGL
-   * context and where it has taken one away. Both leave the 2D
-   * passes to draw as they always did
-   */
-  let layerBatch = QuadBatch.create(drawing);
+  /** The flat colour laid on it while the scene is being built, or '' once it is */
+  let waitingFill: string | null = null;
 
   /**
    * The drawn art, kept as pictures. Nothing on this sheet changes
@@ -1983,9 +1918,7 @@ export default function createChunkView(
   const overLight: Colour = [1, 1, 1, 1];
 
   /**
-   * How much light reaches a cell this frame. With no scene the dark
-   * underground is the cave's veil, black past the lamps, whatever
-   * reaches everywhere in a scene
+   * How much light reaches a cell this frame, as the scene lights it
    */
   const lightAt = (cell: number): number => {
     if (!isLit(lighting)) {
@@ -1993,23 +1926,12 @@ export default function createChunkView(
     }
 
     const square = shifted(boardCellOf(cell));
-    // The same test the frame uses before it blacks the cave out, so a
-    // mark is never lit where the board under it is dark
-    const painting = staged?.marks ?? layerBatch;
-    const veiled = painting == null && props.underground && props.lit !== true;
-    // A floor that is dim past its lamp lets its ambient light reach a mark as it reaches the board
-    const reading = litAt(
-      veiled && (props.caveAmbient ?? 0) <= 0
-        ? { ambient: CAVE_LIGHT, sources: lighting.sources }
-        : lighting,
-      square.x + 0.5,
-      square.y + 0.5,
-    );
+    const reading = litAt(lighting, square.x + 0.5, square.y + 0.5);
 
     // A scene lights its ground in plain light, which a painter's colours
     // are not: bent onto the page's curve, as the sprites are, so a mark
     // is as lit as the ground under it
-    const seen = veiled ? reading : encoded(reading, overLight);
+    const seen = encoded(reading, overLight);
 
     return Math.max(seen[0], seen[1], seen[2]);
   };
@@ -2079,12 +2001,6 @@ export default function createChunkView(
     [1, 1, 1, 1],
     [1, 1, 1, 1],
   ];
-  const cornerwise: Colour[] = [
-    [1, 1, 1, 1],
-    [1, 1, 1, 1],
-    [1, 1, 1, 1],
-    [1, 1, 1, 1],
-  ];
 
   // Bent to the page's own curve on the way in: these go to the
   // shader that multiplies the stored colours, unlike the country's
@@ -2099,21 +2015,6 @@ export default function createChunkView(
       copyInto(held, light);
     }
     return evenly;
-  };
-
-  /**
-   * The light at the four corners of a square, far left, far right,
-   * near right, near left: the order a quad's corners come in, so a
-   * lamp's pool falls off across a tile rather than in steps of one
-   */
-  const tileLight = (square: BoardCell): Colour[] => {
-    const at = shifted(square);
-
-    copyInto(cornerwise[0], litAt(lighting, at.x, at.y));
-    copyInto(cornerwise[1], litAt(lighting, at.x + 1, at.y));
-    copyInto(cornerwise[2], litAt(lighting, at.x + 1, at.y + 1));
-    copyInto(cornerwise[3], litAt(lighting, at.x, at.y + 1));
-    return cornerwise;
   };
 
   /**
@@ -2180,23 +2081,6 @@ export default function createChunkView(
   };
   /** What the batch holds of it, so a newly baked piece re-uploads */
   let baked = -1;
-  /** Whether the layer has been emptied down to a pixel under the scene */
-  let layerIdle = false;
-
-  drawing.addEventListener('webglcontextlost', (event) => {
-    // Refused, because the default is that the context never comes
-    // back: the board wants it again the moment it can have it
-    event.preventDefault();
-    layerBatch = null;
-  });
-  drawing.addEventListener('webglcontextrestored', () => {
-    layerBatch = QuadBatch.create(drawing);
-    layerIdle = false;
-  });
-  later(() => {
-    layerBatch?.dispose();
-    layerBatch = null;
-  });
 
   // How big the page is, watched rather than measured once: the
   // canvas *is* the page, so a resized window or a turned phone is a
@@ -2249,21 +2133,6 @@ export default function createChunkView(
     reach: CELL * magnify * props.lamp * point.scale,
     squash: lampSquash(),
   });
-
-  /**
-   * Lay four corners out as a path, ready to be filled or stroked.
-   * Nothing here is a rect: a cell is a quad, with its two far
-   * corners closer together than its two near ones, and so is the
-   * board
-   */
-  const traceQuad = (corners: { x: number; y: number }[]): void => {
-    context.beginPath();
-    context.moveTo(corners[0].x, corners[0].y);
-    for (const corner of corners.slice(1)) {
-      context.lineTo(corner.x, corner.y);
-    }
-    context.closePath();
-  };
 
   /**
    * The four corners of the ring around the player, in the picture's
@@ -2375,14 +2244,6 @@ export default function createChunkView(
 
     /** The scene, where there is terrain art to build one from */
     const show = staged;
-    /**
-     * What the marks are written into: the scene's own, so a grid
-     * line is hidden by the cliff in front of it and covered by
-     * whatever stands on the cell. The layer below only draws where
-     * there is no scene
-     */
-    const marks = show?.marks ?? null;
-    const batch: Painter | null = marks ?? layerBatch;
 
     /**
      * The screen, as it is this frame.
@@ -2394,24 +2255,6 @@ export default function createChunkView(
      */
     const screen = box;
     const ratio = pixelRatio();
-
-    // A backing store of one pixel while the layer below is drawing
-    // the picture. The element is still the whole page — it is what
-    // the pointer and the keyboard talk to — but it has nothing on
-    // it, so there is no second screen of pixels to composite
-    const across = batch == null ? Math.round(screen.width * ratio) : 1;
-    const down = batch == null ? Math.round(screen.height * ratio) : 1;
-
-    if (element.width !== across) {
-      element.width = across;
-    }
-    if (element.height !== down) {
-      element.height = down;
-    }
-    // Set rather than multiplied: resizing a canvas throws its
-    // transform away, so this is what puts it back — and it is the
-    // only transform the drawing below assumes
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
 
     // Which of the two boards this screen is drawn with, before a
     // single point is put through it: a screen taller than it is
@@ -2435,10 +2278,36 @@ export default function createChunkView(
      */
     const flat = boardView().mode === '2d';
 
+    // Until the scene is built the board is one flat colour, the cave's
+    // dark or the hour's sky, laid on the element that answers the pointer
+    let waiting = '';
+
+    if (show == null) {
+      waiting = props.underground
+        ? (props.backdrop ?? CAVERN.colour)
+        : readSkyFill(worldTime(), props.latitude);
+    }
+
+    if (waitingFill !== waiting) {
+      element.style.background = waiting;
+      waitingFill = waiting;
+    }
+    if (show == null) {
+      return;
+    }
+
+    /**
+     * What the marks are written into: the scene's own, so a grid
+     * line is hidden by the cliff in front of it and covered by
+     * whatever stands on the cell
+     */
+    const marks = show.marks;
+    const batch: Painter = marks;
+
     // The scene's camera is the board's own projection, so it is
     // handed the page it is drawn on rather than placed to look like
     // it: what is ruled on the ground lands on the ground
-    show?.look(yaw(), screen, placed, ratio, camera());
+    show.look(yaw(), screen, placed, ratio, camera());
 
     const hazy = settings().boardEdge === 'haze' && props.plainBoard !== true;
 
@@ -2475,36 +2344,29 @@ export default function createChunkView(
         });
       }
     }
-    show?.light(isLit(lighting) ? (x, z) => litAt(lighting, x, z) : null);
+    show.light(isLit(lighting) ? (x, z) => litAt(lighting, x, z) : null);
 
-    if (show != null) {
-      if (!hazy) {
-        show.haze(null);
-      } else if (props.underground) {
-        show.haze({
-          top: props.backdrop ?? CAVERN.colour,
-          bottom: props.backdrop ?? CAVERN.colour,
-        });
-      } else {
-        const { zenith, horizon } = getSkybox(worldTime(), props.latitude);
-        // Taken down by whatever reaches the board: a day the sky has
-        // put out takes the sky with it, so the rim does not glow
-        // around a country nothing is lighting
-        const light = lighting.ambient;
+    if (!hazy) {
+      show.haze(null);
+    } else if (props.underground) {
+      show.haze({
+        top: props.backdrop ?? CAVERN.colour,
+        bottom: props.backdrop ?? CAVERN.colour,
+      });
+    } else {
+      const { zenith, horizon } = getSkybox(worldTime(), props.latitude);
+      // Taken down by whatever reaches the board: a day the sky has
+      // put out takes the sky with it, so the rim does not glow
+      // around a country nothing is lighting
+      const light = lighting.ambient;
 
-        show.haze({ top: dimmed(zenith, light), bottom: dimmed(horizon, light) });
-      }
+      show.haze({ top: dimmed(zenith, light), bottom: dimmed(horizon, light) });
     }
 
     /** How long since the last frame, for anything easing its way somewhere */
     const since = Math.max(0, Math.min(VEIL_FADE, clock - paintedAt));
 
     paintedAt = clock;
-
-    // Last frame's picture, cleared: what is drawn over it is the
-    // country to the corners of the canvas, so nothing of it may be
-    // left showing through a square the ground has since slid off
-    context.clearRect(0, 0, screen.width, screen.height);
 
     /** The whole layer, as the four corners the backdrop fills */
     const screenBox = [
@@ -2514,75 +2376,41 @@ export default function createChunkView(
       { x: 0, y: screen.height },
     ];
 
-    if (marks == null) {
-      layerIdle = false;
-    } else if (!layerIdle) {
-      // Nothing of the old layer is left showing under the scene, and one
-      // clear pixel is all it keeps rather than a screen composited for nothing
-      layerBatch?.begin(1, 1, 1);
-      layerBatch?.end();
-      layerIdle = layerBatch != null;
+    batch.begin(screen.width, screen.height, ratio);
+    if (baked !== bakery.revision) {
+      batch.invalidate(bakery.sheet);
+      baked = bakery.revision;
     }
-    if (batch != null) {
-      batch.begin(screen.width, screen.height, ratio);
-      if (baked !== bakery.revision) {
-        batch.invalidate(bakery.sheet);
-        baked = bakery.revision;
-      }
-      // Behind everything in the scene, which is what a backdrop is
-      marks?.depth(BEHIND);
-      // The hour's sky over the whole layer, or the cave's dark. Opaque,
-      // which is what lets the hour's light be a multiply: a wash only
-      // means what it means over something opaque
-      if (props.underground) {
-        batch.solid(props.backdrop ?? CAVERN.colour, screenBox);
-      } else {
-        batchSkybox(
-          batch,
-          screen.width,
-          screen.height,
-          worldTime(),
-          props.latitude,
-          lighting.ambient,
-        );
-      }
+    // Behind everything in the scene, which is what a backdrop is
+    marks.depth(BEHIND);
+    // The hour's sky over the whole layer, or the cave's dark. Opaque,
+    // which is what lets the hour's light be a multiply: a wash only
+    // means what it means over something opaque
+    if (props.underground) {
+      batch.solid(props.backdrop ?? CAVERN.colour, screenBox);
+    } else {
+      batchSkybox(
+        batch,
+        screen.width,
+        screen.height,
+        worldTime(),
+        props.latitude,
+        lighting.ambient,
+      );
     }
-
-    context.save();
-
-    if (batch == null) {
-      if (props.underground) {
-        context.fillStyle = props.backdrop ?? CAVERN.colour;
-        context.fillRect(0, 0, screen.width, screen.height);
-      } else {
-        paintSkybox(context, screen.width, screen.height, worldTime(), props.latitude);
-      }
-    }
-
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
 
     // What the wait is, where the board is. It is drawn over the
     // ground rather than instead of it: the country is already
     // correct, and only what stands on it is late
     if (loading) {
-      marks?.glass();
+      marks.glass();
 
       const middle = at(projectAir({ u: 0.5, v: 0.5 }, boardStand(), yaw()));
       const size = Math.round(LOADING_SIZE * magnify);
       const font = `bold ${size}px monospace`;
-      const word =
-        batch == null
-          ? null
-          : bakeWord(bakery, readLoadingLabel(), font, COLORS.loading, COLORS.loadingHalo);
+      const word = bakeWord(bakery, readLoadingLabel(), font, COLORS.loading, COLORS.loadingHalo);
 
-      if (batch == null || word == null) {
-        context.font = font;
-        context.fillStyle = COLORS.loadingHalo;
-        context.fillText(readLoadingLabel(), middle.x, middle.y + 1);
-        context.fillStyle = COLORS.loading;
-        context.fillText(readLoadingLabel(), middle.x, middle.y);
-      } else {
+      if (word != null) {
         // Stamped at the size it was baked, so the halo is the one
         // the stroke drew rather than a scaled copy of it
         const half = { x: word.width / 2, y: word.height / 2 };
@@ -2620,13 +2448,6 @@ export default function createChunkView(
     // turned in quarters, so it changes over at the halfway point
     const turns = yawTurns(yaw());
 
-    /**
-     * One tile, on whichever layer the ground is being drawn on.
-     *
-     * The batched layer is handed the cell's true four corners; the
-     * 2D one can only take three of them and reads the fourth as a
-     * parallelogram, which is the approximation it has always drawn
-     */
     /** What the new tilesets are asked about a cell. */
     const look = {
       biome: (x: number, y: number) => {
@@ -2667,60 +2488,7 @@ export default function createChunkView(
     const floorOf = (square: BoardCell, lift: number, spread?: number): number => {
       const spot = shifted(square);
 
-      return show?.depthAt({ x: spot.x, z: spot.y, y: lift * BOARD_SPAN }, spread) ?? 0;
-    };
-
-    /**
-     * One composed cell, laid on its quad in the world's own way
-     * round: the cell was composed with the shore already turned in
-     * it, and nothing else in it follows the camera
-     */
-    const layTile = (
-      sheet: HTMLCanvasElement,
-      corners: ProjectedPoint[],
-      square?: BoardCell,
-      through = false,
-      shown = 1,
-    ): void => {
-      if (batch == null) {
-        drawTileQuad(context, sheet, { x: 0, y: 0 }, 16, corners, 0, through);
-        return;
-      }
-      const lit = square == null || !isLit(lighting) ? undefined : tileLight(square);
-
-      // A face's last piece, cut short, shows the top of its tile only
-      batch.quad(sheet, { x: 0, y: 0, width: 16, height: 16 * shown }, grownQuad(corners), 1, lit);
-    };
-
-    /**
-     * One cell of ground, composed from the pack. Answers whether it
-     * drew anything, since a cell it could not draw still wants the
-     * flat colour it had before
-     *
-     * It is the fallback for a board with no scene: one cell is a
-     * few layers composed into a tile of its own, so the board lays
-     * a single quad for it the way it always has
-     */
-    const paintGround = (square: BoardCell, corners: ProjectedPoint[]): boolean => {
-      const pack = terrain;
-      const cell =
-        pack == null
-          ? null
-          : terrainCell(pack, look, square.x, square.y, undefined, turns, laidBack);
-
-      if (cell == null) {
-        return false;
-      }
-      // A wall's corner cell is split through the corner that stands apart, as the scene splits it
-      let through = false;
-
-      if (laidBack && look.role(square.x, square.y) === 'wall') {
-        const [farLeft, farRight, nearRight, nearLeft] = cornerLifts(square);
-
-        through = !findCornerDiagonal(farLeft, farRight, nearRight, nearLeft);
-      }
-      layTile(cell, corners, square, through);
-      return true;
+      return show.depthAt({ x: spot.x, z: spot.y, y: lift * BOARD_SPAN }, spread);
     };
 
     /**
@@ -2804,232 +2572,37 @@ export default function createChunkView(
 
     const { drawn, lifted } = kept;
 
-    /**
-     * The ground, in one pass of its own before anything is ruled
-     * over it, over every square the picture is made of
-     */
-    /**
-     * A cell's quad with each corner sunk to the lowest ground meeting
-     * there, the scene's own rule, so a cliff tile runs from the ground
-     * above it to the ground below
-     */
-    const slopedQuad = (square: BoardCell): ProjectedPoint[] => {
-      const cell = shifted(square);
-      const lifts = laidBack ? cornerLifts(square) : [0, 0, 0, 0];
+    // The country as a scene: the ground at its own height, a cliff
+    // tile between one level and the next, and a depth buffer to say
+    // what is in front of what. Rebuilt on a step rather than a
+    // frame, since the geometry is in cells and only the camera
+    // moves between them
+    // The shape of the screen is part of it, since the flat board
+    // stands no elevation, and so is the quarter the camera is
+    // round to, since that is what picks the edge tiles
+    const extra = edgeExtra();
+    const window = `${props.origin[0]},${props.origin[1]}|${flat ? '2d' : '3d'}|${turns}|${
+      props.underground ? 'cave' : 'day'
+    }|${extra}|${ground.marks ?? ''}`;
 
-      const quad: ProjectedPoint[] = [];
-
-      for (let corner = 0; corner < lifts.length; corner++) {
-        quad.push(at(projectBoardCellQuad(cell, yaw(), lifts[corner])[corner]));
-      }
-      return quad;
-    };
-
-    /**
-     * The faces of an upright wall, from its top edge down to the ground beside it, the
-     * farthest first. They go down before the wall's own top, which hides the ones turned away
-     */
-    const paintFaces = (square: BoardCell): void => {
-      if (!laidBack || !isUprightCell(square.x, square.y) || terrain == null) {
-        return;
-      }
-
-      const face = terrain.of(look.biome(square.x, square.y), 'face');
-
-      if (face == null) {
-        return;
-      }
-
-      const [top] = cornerLifts(square);
-      const home = shifted(square);
-      const standing: {
-        depth: number;
-        corners: ProjectedPoint[];
-        art: HTMLCanvasElement;
-        show: number;
-      }[] = [];
-
-      for (const side of UPRIGHT_SIDES) {
-        const beside = { x: square.x + side.dx, y: square.y + side.dz };
-        const lifts = cornerLifts(beside);
-        const lowFrom = lifts[side.below[0]];
-        const lowTo = lifts[side.below[1]];
-
-        if (
-          (lowFrom >= top && lowTo >= top) ||
-          !isFaceShown(
-            (x, y) => ground.level(x, y),
-            (x, y) => ground.upright?.(x, y) === true,
-            beside.x,
-            beside.y,
-          )
-        ) {
-          continue;
-        }
-
-        // Corners in the tile's order: the top of the face left to right, then its foot right to left
-        const from = { x: home.x - 0.5 + side.from[0], y: home.y - 0.5 + side.from[1] };
-        const to = { x: home.x - 0.5 + side.to[0], y: home.y - 0.5 + side.to[1] };
-
-        // A stair's window is cut in the face looking south, the side the floor is walked from
-        const mark = side.dz === 1 ? look.faceMark(square.x, square.y) : null;
-        const depth = at(
-          projectBoardCell({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, yaw()),
-        ).y;
-
-        // A face turned away from the camera winds the other way on screen, and is behind its wall's top
-        if (
-          isTurnedAway([
-            at(projectBoardCell(from, yaw(), top)),
-            at(projectBoardCell(to, yaw(), top)),
-            at(projectBoardCell(to, yaw(), lowTo)),
-            at(projectBoardCell(from, yaw(), lowFrom)),
-          ])
-        ) {
-          continue;
-        }
-        // A tile for each level of the face, from its top down
-        for (const piece of stackFace(top, lowFrom, lowTo, TERRACE_LIFT)) {
-          standing.push({
-            art: composeFace(face, mark),
-            depth,
-            show: Math.max(piece.showFrom, piece.showTo),
-            corners: [
-              at(projectBoardCell(from, yaw(), piece.top)),
-              at(projectBoardCell(to, yaw(), piece.top)),
-              at(projectBoardCell(to, yaw(), piece.to)),
-              at(projectBoardCell(from, yaw(), piece.from)),
-            ],
-          });
-        }
-      }
-      standing.sort((one, other) => one.depth - other.depth);
-      for (const one of standing) {
-        layTile(one.art, one.corners, square, false, one.show);
-      }
-    };
-
-    /**
-     * A flight of stairs cut into a wall stands behind the window in the wall's tile, so its
-     * faces go down first, the far ones before the near, and the ground is laid over them
-     */
-    const paintSolids = (): void => {
-      if (!laidBack || ground.solids == null) {
-        return;
-      }
-
-      const faces: { depth: number; corners: ProjectedPoint[]; colour: string }[] = [];
-
-      for (const solid of ground.solids) {
-        const home = shifted({ x: solid.x, y: solid.y });
-
-        for (const face of solid.faces) {
-          const corners: ProjectedPoint[] = [];
-          let middle = 0;
-
-          for (const [sideways, height, deeper] of face.points) {
-            const spot = { x: home.x - 0.5 + sideways, y: home.y - 0.5 + deeper };
-
-            corners.push(at(projectBoardCell(spot, yaw(), (solid.base + height) * CELL_LIFT)));
-            middle += at(projectBoardCell(spot, yaw())).y / face.points.length;
-          }
-          faces.push({
-            depth: middle,
-            corners,
-            colour: `rgb(${face.colour[0]}, ${face.colour[1]}, ${face.colour[2]})`,
-          });
-        }
-      }
-      faces.sort((one, other) => one.depth - other.depth);
-      for (const face of faces) {
-        const grown = grownQuad(face.corners);
-
-        if (batch != null) {
-          batch.solid(face.colour, grown);
-          continue;
-        }
-        traceQuad(grown);
-        context.fillStyle = face.colour;
-        context.fill();
-      }
-    };
-
-    if (show != null) {
-      // The country as a scene: the ground at its own height, a cliff
-      // tile between one level and the next, and a depth buffer to say
-      // what is in front of what. Rebuilt on a step rather than a
-      // frame, since the geometry is in cells and only the camera
-      // moves between them
-      // The shape of the screen is part of it, since the flat board
-      // stands no elevation, and so is the quarter the camera is
-      // round to, since that is what picks the edge tiles
-      const extra = edgeExtra();
-      const window = `${props.origin[0]},${props.origin[1]}|${flat ? '2d' : '3d'}|${turns}|${
-        props.underground ? 'cave' : 'day'
-      }|${extra}|${ground.marks ?? ''}`;
-
-      if (built !== window) {
-        // Asked in the board's own cells, which is what the look
-        // answers: the window it covers is already the world's
-        show.ground(
-          look,
-          [-extra, -extra],
-          turns,
-          [props.origin[0] - extra, props.origin[1] - extra],
-          `${flat ? '2d' : '3d'}|${props.underground ? 'cave' : 'day'}|${ground.marks ?? ''}`,
-        );
-        show.solids(ground.solids ?? []);
-        built = window;
-      }
-    } else if (terrain != null) {
-      // No scene to draw it in, so the country is laid a quad at a
-      // time the way it was. Smoothing off for the pass: these are
-      // pixel tiles, and grown to the size of a cell they lose the
-      // edges they are drawn with
-      paintSolids();
-      context.save();
-      context.imageSmoothingEnabled = false;
-      for (const { square } of drawn) {
-        paintFaces(square);
-        paintGround(square, slopedQuad(square));
-      }
-      context.restore();
+    if (built !== window) {
+      // Asked in the board's own cells, which is what the look
+      // answers: the window it covers is already the world's
+      show.ground(
+        look,
+        [-extra, -extra],
+        turns,
+        [props.origin[0] - extra, props.origin[1] - extra],
+        `${flat ? '2d' : '3d'}|${props.underground ? 'cave' : 'day'}|${ground.marks ?? ''}`,
+      );
+      show.solids(ground.solids ?? []);
+      built = window;
     }
-
-    /**
-     * A town's streets, where the country has no paving of its own.
-     *
-     * The pack lays a street with the rest of the cell, so this is
-     * only for a board drawing nothing but flat colour: a wash over
-     * the road's cells, grown by a hair since two washes meeting on
-     * a hairline leave a seam down the middle
-     */
-    context.save();
-    for (const square of painted) {
-      if (terrain != null || !ground.road(square.x, square.y)) {
-        continue;
-      }
-      const corners: ProjectedPoint[] = [];
-
-      for (const point of projectBoardCellQuad(shifted(square), yaw())) {
-        corners.push(at(point));
-      }
-      const washed = grownQuad(corners);
-
-      if (batch != null) {
-        batch.solid(COLORS.road, washed);
-        continue;
-      }
-      traceQuad(washed);
-      context.fillStyle = COLORS.road;
-      context.fill();
-    }
-    context.restore();
 
     /**
      * A piece of baked art, stamped on the point it belongs to.
-     * Answers whether it drew, since a piece the sheet had no room
-     * for is drawn the way it always was
+     * Answers whether it drew: a piece the sheet had no room for is
+     * left out
      */
     const stamp = (
       sheet: HTMLCanvasElement,
@@ -3037,7 +2610,7 @@ export default function createChunkView(
       spot: ProjectedPoint,
       span: number,
     ): boolean => {
-      if (batch == null || piece == null || !(span > 0)) {
+      if (piece == null || !(span > 0)) {
         return false;
       }
       const half = span / 2;
@@ -3091,45 +2664,15 @@ export default function createChunkView(
         edges.push([corners[3], corners[0]]);
       }
       for (const [from, to] of edges) {
-        if (batch != null) {
-          batch.line(COLORS.chunk, from, to, CHUNK_LINE);
-          continue;
-        }
-        context.beginPath();
-        context.moveTo(from.x, from.y);
-        context.lineTo(to.x, to.y);
-        context.strokeStyle = COLORS.chunk;
-        context.lineWidth = CHUNK_LINE;
-        context.stroke();
-        context.lineWidth = 1;
+        batch.line(COLORS.chunk, from, to, CHUNK_LINE);
       }
     };
     const rule = (corners: ProjectedPoint[], glow: number): void => {
-      if (batch != null) {
-        if (glow > 0) {
-          batch.solid(COLORS.highlight, corners, glow);
-        }
-        if (gridLines) {
-          batch.outline(COLORS.grid, corners, 1);
-        }
-        return;
-      }
-      if (!gridLines && glow <= 0) {
-        return;
-      }
-      traceQuad(corners);
-
       if (glow > 0) {
-        const prior = context.globalAlpha;
-
-        context.globalAlpha = prior * glow;
-        context.fillStyle = COLORS.highlight;
-        context.fill();
-        context.globalAlpha = prior;
+        batch.solid(COLORS.highlight, corners, glow);
       }
       if (gridLines) {
-        context.strokeStyle = COLORS.grid;
-        context.stroke();
+        batch.outline(COLORS.grid, corners, 1);
       }
     };
 
@@ -3140,19 +2683,8 @@ export default function createChunkView(
      * one, so it reads on snow as well as on grass
      */
     const callOut = (corners: ProjectedPoint[], colour: string): void => {
-      if (batch != null) {
-        batch.outline(COLORS.ringShade, corners, MARK_WEIGHT + 2);
-        batch.outline(colour, corners, MARK_WEIGHT);
-        return;
-      }
-      traceQuad(corners);
-      context.strokeStyle = COLORS.ringShade;
-      context.lineWidth = MARK_WEIGHT + 2;
-      context.stroke();
-      context.strokeStyle = colour;
-      context.lineWidth = MARK_WEIGHT;
-      context.stroke();
-      context.lineWidth = 1;
+      batch.outline(COLORS.ringShade, corners, MARK_WEIGHT + 2);
+      batch.outline(colour, corners, MARK_WEIGHT);
     };
 
     /**
@@ -3161,13 +2693,9 @@ export default function createChunkView(
      * tinted, which is what every round thing on this board is
      */
     const dot = (spot: { x: number; y: number }, radius: number, colour: string): void => {
-      const disc = batch == null ? null : bakeShadowDisc(bakery);
+      const disc = bakeShadowDisc(bakery);
 
-      if (batch == null || disc == null) {
-        context.fillStyle = colour;
-        context.beginPath();
-        context.arc(spot.x, spot.y, radius, 0, Math.PI * 2);
-        context.fill();
+      if (disc == null) {
         return;
       }
       const reach = radius * SHADOW_STAMP;
@@ -3187,10 +2715,6 @@ export default function createChunkView(
       );
     };
 
-    /**
-     * A sprite laid into the batch. Answers whether it went, so a
-     * caller can draw it the old way when there is no batch
-     */
     /**
      * Where the loop has got to, so a piece knows which cell it is
      * standing on: the scene wants a place on the board rather than
@@ -3236,10 +2760,10 @@ export default function createChunkView(
     };
 
     const place = (quad: SpriteQuad | null, alpha = 1): boolean => {
-      if (quad == null || batch == null) {
+      if (quad == null) {
         return false;
       }
-      if (marks != null && show != null && standingOn != null) {
+      if (standingOn != null) {
         // Standing up in the world, however flat the picture is: how
         // far above its own foot the box reaches, in cells, is what
         // says how near the viewer its top edge is
@@ -3267,7 +2791,7 @@ export default function createChunkView(
 
       batch.quad(quad.sheet, quad.source, leanCorners(cornersOf(quad)), alpha, lit);
       // Back to the ground for whatever else the cell has on it
-      marks?.depth(standingOn?.floor ?? 0);
+      marks.depth(standingOn?.floor ?? 0);
       return true;
     };
 
@@ -3276,9 +2800,9 @@ export default function createChunkView(
      * stretched and turned away from the light by how low it is
      */
     const shade = (patch: ShadowPatch | null): boolean => {
-      const disc = batch == null || patch == null ? null : bakeShadowDisc(bakery);
+      const disc = patch == null ? null : bakeShadowDisc(bakery);
 
-      if (batch == null || patch == null || disc == null) {
+      if (patch == null || disc == null) {
         return false;
       }
       batch.quad(
@@ -3316,16 +2840,7 @@ export default function createChunkView(
         alpha: 1,
       };
 
-      if (shade(patch)) {
-        return;
-      }
-      context.save();
-      context.fillStyle = patch.colour;
-      context.globalAlpha = patch.alpha;
-      context.beginPath();
-      context.ellipse(patch.x, patch.y, patch.radiusX, patch.radiusY, patch.angle, 0, Math.PI * 2);
-      context.fill();
-      context.restore();
+      shade(patch);
     };
 
     /** Which phenomena have been repainted for this frame already */
@@ -3345,10 +2860,9 @@ export default function createChunkView(
       }
       animating = true;
       const squash = shadowSquash();
-      const picture = batch == null ? null : paintCellAura(aura, part, clock, squash);
+      const picture = paintCellAura(aura, part, clock, squash);
 
-      if (picture == null || batch == null) {
-        drawCellAura(context, middle, aura, part, clock, magnify, squash);
+      if (picture == null) {
         return;
       }
       // Repainted since it was uploaded, so the batch is told once a frame
@@ -3403,13 +2917,9 @@ export default function createChunkView(
       }
       animating = true;
       const squash = shadowSquash();
-      const picture = batch == null ? null : paintRaidBeacon(beacon, part, clock, squash);
+      const picture = paintRaidBeacon(beacon, part, clock, squash);
 
-      if (picture == null || batch == null) {
-        context.save();
-        context.globalAlpha = alpha;
-        drawRaidBeacon(context, middle, beacon, part, clock, magnify, squash);
-        context.restore();
+      if (picture == null) {
         return;
       }
       if (!repaintedAuras.has(`beacon${beacon}:${part}`)) {
@@ -3458,7 +2968,7 @@ export default function createChunkView(
 
       // Lying on the cell they ring, so a cliff in front of it hides
       // them and whatever stands on it covers them
-      marks?.depth(floorOf(square, lift));
+      marks.depth(floorOf(square, lift));
       rule(outline, hot ? HOVER_GLOW : 0);
       if (chunkLines) {
         chunkEdges(square, outline);
@@ -3470,15 +2980,7 @@ export default function createChunkView(
         if (step != null) {
           const colour = step === 'cliff' ? '#ff0000' : '#00ff00';
 
-          if (batch == null) {
-            traceQuad(outline);
-            context.globalAlpha *= 0.45;
-            context.fillStyle = colour;
-            context.fill();
-            context.globalAlpha /= 0.45;
-          } else {
-            batch.solid(colour, outline, 0.45);
-          }
+          batch.solid(colour, outline, 0.45);
         }
       }
       if (hot) {
@@ -3532,28 +3034,24 @@ export default function createChunkView(
           const middle = at(groundPoint(index));
           animating = true;
           // Faded into the haze the way the ground under it is
-          marks?.carry(0, 0, hazy ? 1 - hazeAt(reachOf(shifted(square))) : 1);
-          const picture = batch == null ? null : paintPhenomenon(showing, clock);
-          let drew = false;
+          marks.carry(0, 0, hazy ? 1 - hazeAt(reachOf(shifted(square))) : 1);
+          const picture = paintPhenomenon(showing, clock);
 
-          if (picture != null && batch != null) {
+          if (picture != null) {
             // Repainted since it was uploaded, so the batch is told
             // once for each kind rather than once for each cell
             if (!repainted.has(showing)) {
               batch.invalidate(picture);
               repainted.add(showing);
             }
-            drew = stamp(
+            stamp(
               picture,
               { x: 0, y: 0, width: picture.width, height: picture.height },
               middle,
               phenomenonSpan(middle, magnify),
             );
           }
-          if (!drew) {
-            drawPhenomenon(context, middle, showing, clock, magnify);
-          }
-          marks?.carry(0, 0);
+          marks.carry(0, 0);
         }
         continue;
       }
@@ -3594,7 +3092,7 @@ export default function createChunkView(
       const spot = shifted(cell);
       const floor = liftOf(cell);
 
-      marks?.depth(floorOf(cell, floor, RING_SPREAD));
+      marks.depth(floorOf(cell, floor, RING_SPREAD));
       const midU = 0.5 + (spot.x - BOARD_CENTER) / BOARD_SPAN;
       const midV = 0.5 + (spot.y - BOARD_CENTER) / BOARD_SPAN;
       const radius = spread / BOARD_SPAN / 2;
@@ -3613,25 +3111,7 @@ export default function createChunkView(
           ),
         );
       }
-      if (batch != null) {
-        batch.outline(colour, ring, RIPPLE_WEIGHT, alpha);
-        return;
-      }
-      context.beginPath();
-      context.moveTo(ring[0].x, ring[0].y);
-      for (const corner of ring.slice(1)) {
-        context.lineTo(corner.x, corner.y);
-      }
-      context.closePath();
-
-      const prior = context.globalAlpha;
-
-      context.globalAlpha = prior * alpha;
-      context.strokeStyle = colour;
-      context.lineWidth = RIPPLE_WEIGHT;
-      context.stroke();
-      context.lineWidth = 1;
-      context.globalAlpha = prior;
+      batch.outline(colour, ring, RIPPLE_WEIGHT, alpha);
     };
 
     // Where each pokemon stands this frame: its ring follows it cell to cell
@@ -3669,7 +3149,7 @@ export default function createChunkView(
       const spot = shifted(cell);
       const floor = liftOf(cell);
 
-      marks?.depth(floorOf(cell, floor, RING_SPREAD));
+      marks.depth(floorOf(cell, floor, RING_SPREAD));
       const midU = 0.5 + (spot.x - BOARD_CENTER) / BOARD_SPAN;
       const midV = 0.5 + (spot.y - BOARD_CENTER) / BOARD_SPAN;
       const round = radius / BOARD_SPAN / 2;
@@ -3688,28 +3168,9 @@ export default function createChunkView(
           ),
         );
       }
-      if (batch != null) {
-        for (let step = 0; step < arc.length - 1; step++) {
-          batch.line(colour, arc[step], arc[step + 1], HERALD_WEIGHT, alpha);
-        }
-        return;
+      for (let step = 0; step < arc.length - 1; step++) {
+        batch.line(colour, arc[step], arc[step + 1], HERALD_WEIGHT, alpha);
       }
-
-      const prior = context.globalAlpha;
-
-      context.beginPath();
-      context.moveTo(arc[0].x, arc[0].y);
-      for (const point of arc.slice(1)) {
-        context.lineTo(point.x, point.y);
-      }
-      context.globalAlpha = prior * alpha;
-      context.strokeStyle = colour;
-      context.lineWidth = HERALD_WEIGHT;
-      context.lineCap = 'round';
-      context.stroke();
-      context.lineWidth = 1;
-      context.lineCap = 'butt';
-      context.globalAlpha = prior;
     };
 
     /**
@@ -3750,7 +3211,7 @@ export default function createChunkView(
         const midV = 0.5 + (spot.y - BOARD_CENTER) / BOARD_SPAN;
         const seed = nameSeed(standing.id);
 
-        marks?.depth(floorOf(cell, floor, RING_SPREAD));
+        marks.depth(floorOf(cell, floor, RING_SPREAD));
         for (let mote = 0; mote < HERALD_MOTES; mote++) {
           // Each on its own clock, so they are never a row of lights
           // rising together
@@ -3773,17 +3234,7 @@ export default function createChunkView(
             { x: point.x - half, y: point.y + half },
           ];
 
-          if (batch != null) {
-            batch.solid(colour, speck, alpha);
-            continue;
-          }
-
-          const prior = context.globalAlpha;
-
-          context.globalAlpha = prior * alpha;
-          context.fillStyle = colour;
-          context.fillRect(point.x - half, point.y - half, half * 2, half * 2);
-          context.globalAlpha = prior;
+          batch.solid(colour, speck, alpha);
         }
       }
     }
@@ -3792,11 +3243,11 @@ export default function createChunkView(
     // its neighbours draw their own edges over it, so a ring left in
     // the loop would come out with two sides missing
     if (hoveredOutline != null) {
-      marks?.depth(hoveredFloor);
+      marks.depth(hoveredFloor);
       callOut(hoveredOutline, COLORS.highlight);
     }
     if (goalOutline != null) {
-      marks?.depth(goalFloor);
+      marks.depth(goalFloor);
       callOut(goalOutline, COLORS.goal);
 
       // One ring out of the square as it is pressed, so the tap itself shows
@@ -3816,21 +3267,8 @@ export default function createChunkView(
     const reach = props.plainBoard === true ? null : reachOutline();
 
     if (reach != null) {
-      marks?.depth(floorOf(midCell, liftOf(midCell), RING_SPREAD));
-      if (batch == null) {
-        context.beginPath();
-        context.moveTo(reach[0].x, reach[0].y);
-        for (const corner of reach.slice(1)) {
-          context.lineTo(corner.x, corner.y);
-        }
-        context.closePath();
-        context.strokeStyle = COLORS.highlight;
-        context.lineWidth = 2;
-        context.stroke();
-        context.lineWidth = 1;
-      } else {
-        batch.outline(COLORS.highlight, reach, 2);
-      }
+      marks.depth(floorOf(midCell, liftOf(midCell), RING_SPREAD));
+      batch.outline(COLORS.highlight, reach, 2);
     }
 
     /**
@@ -3960,9 +3398,8 @@ export default function createChunkView(
       life: number,
       middle: ProjectedPoint,
       scale: number,
-      /** The picture at this moment, for the batch, and the same drawn straight on */
+      /** The picture at this moment, for the batch */
       paint: (seed: number, age: number, density: number) => HTMLCanvasElement | null,
-      draw: (seed: number, age: number, spot: ProjectedPoint, sized: number) => void,
       /** Whether this one is starting now, for a caller with a cue to play */
     ): boolean => {
       // Seeded off the pokemon rather than off the ground, so the
@@ -3984,11 +3421,9 @@ export default function createChunkView(
       const spent = age > life;
 
       animating ||= !spent;
-      const glint = batch == null || spent ? null : paint(seed, age, scale * ratio);
+      const glint = spent ? null : paint(seed, age, scale * ratio);
 
-      if (!spent && (batch == null || glint == null)) {
-        draw(seed, age, middle, scale);
-      } else if (batch != null && glint != null) {
+      if (glint != null) {
         // Painted in screen pixels around the point the pokemon
         // stands on, so it is stamped at the size it was painted
         const half = { x: glint.width / ratio / 2, y: glint.height / ratio / 2 };
@@ -4120,8 +3555,6 @@ export default function createChunkView(
 
     /** How solid each gate is drawn this frame, by cell */
     const gateFades = new Map<number, number>();
-    /** The gates drawn on the canvas this frame, with no scene to stand them in */
-    const stampedGates: StampedGate[] = [];
 
     for (const index of standOrder.order) {
       const cell = boardCellOf(index);
@@ -4150,7 +3583,7 @@ export default function createChunkView(
       }
 
       // What stands in the haze fades in the same steps as the ground under it
-      marks?.carry(0, 0, hazy ? 1 - hazeAt(reachOf(drawnAt)) : 1);
+      marks.carry(0, 0, hazy ? 1 - hazeAt(reachOf(drawnAt)) : 1);
 
       const floor = floorOf(cell, liftOf(cell));
 
@@ -4160,7 +3593,7 @@ export default function createChunkView(
         floor,
       };
       // Everything ruled or stamped on this cell lies on top of it
-      marks?.depth(floor);
+      marks.depth(floor);
 
       // Nothing standing anywhere while the sheets are still coming:
       // a field that fills in one pokemon at a time reads as a page
@@ -4187,7 +3620,6 @@ export default function createChunkView(
         stampAura(index, middle, 'ground');
         stampBeacon(index, middle, 'ground');
         standPiece(
-          context,
           sceneryOn(index),
           middle,
           magnify,
@@ -4198,7 +3630,6 @@ export default function createChunkView(
           },
         );
         standPiece(
-          context,
           grottoOn(index),
           middle,
           magnify,
@@ -4209,7 +3640,6 @@ export default function createChunkView(
           },
         );
         standPiece(
-          context,
           landmarkOn(index),
           middle,
           magnify,
@@ -4222,31 +3652,6 @@ export default function createChunkView(
             standShadow(quad, middle);
           },
         );
-
-        // With no scene, the gate is drawn here, in its place in the order
-        const gate = show == null ? gates.get(index) : undefined;
-
-        if (gate != null) {
-          const lift = flat ? 0 : props.ground.level(cell.x, cell.y) * TERRACE_LIFT;
-          const view: GateView = {
-            project: (x, z, y) =>
-              at(
-                projectBoardCell(
-                  { x: drawnAt.x + x, y: drawnAt.y + z },
-                  yaw(),
-                  lift + y * CELL_LIFT,
-                ),
-              ),
-            cell: CELL * middle.scale * magnify,
-            yaw: yaw(),
-            flat,
-            clock,
-          };
-
-          stampedGates.push(
-            gateStamps.stamp(context, batch, index, gate, view, gateFades.get(index) ?? 1, ratio),
-          );
-        }
       }
 
       // A bush is drawn before whatever is standing beside it: it is
@@ -4283,9 +3688,7 @@ export default function createChunkView(
         if (grown != null) {
           standShadow(grown, middle);
         }
-        if (!place(grown, alpha)) {
-          plant.draw(context, middle.x, middle.y, alpha === 1 ? growing : { ...growing, alpha });
-        }
+        place(grown, alpha);
       }
 
       const person = loading ? null : personOn(index);
@@ -4324,22 +3727,13 @@ export default function createChunkView(
           squash: shadowSquash(),
         };
 
-        if (!shade(person.shadowOf(middle.x, middle.y, thrown))) {
-          person.drawShadow(context, middle.x, middle.y, thrown);
-        }
+        shade(person.shadowOf(middle.x, middle.y, thrown));
         const stood = person.quadOf(middle.x, middle.y, standingPerson);
         const alpha = veil(index, Standing.Person, stood);
 
         pickOn(index, stood, true);
 
-        if (!place(stood, alpha)) {
-          person.draw(
-            context,
-            middle.x,
-            middle.y,
-            alpha === 1 ? standingPerson : { ...standingPerson, alpha },
-          );
-        }
+        place(stood, alpha);
       }
 
       const passing = loading ? undefined : crowdOn.get(index);
@@ -4371,21 +3765,12 @@ export default function createChunkView(
           squash: shadowSquash(),
         };
 
-        if (!shade(stranger.shadowOf(spot.x, spot.y, thrown))) {
-          stranger.drawShadow(context, spot.x, spot.y, thrown);
-        }
+        shade(stranger.shadowOf(spot.x, spot.y, thrown));
 
         const stood = stranger.quadOf(spot.x, spot.y, standingStranger);
         const alpha = veil(index, Standing.Person, stood);
 
-        if (!place(stood, alpha)) {
-          stranger.draw(
-            context,
-            spot.x,
-            spot.y,
-            alpha === 1 ? standingStranger : { ...standingStranger, alpha },
-          );
-        }
+        place(stood, alpha);
       }
 
       if (!loading) {
@@ -4456,9 +3841,7 @@ export default function createChunkView(
             ...(fade < 1 ? { alpha: fade } : {}),
           };
 
-          if (!shade(sprite.shadowOf(where.x, where.y, thrown))) {
-            sprite.drawShadow(context, where.x, where.y, thrown);
-          }
+          shade(sprite.shadowOf(where.x, where.y, thrown));
           // Upright, and at its own size: the ground is tilted and
           // the pokemon on it are not, which is what a billboard is
           // and what makes them look like they are standing up out
@@ -4468,14 +3851,7 @@ export default function createChunkView(
 
           pickOn(index, stood, true);
 
-          if (!place(stood, alpha)) {
-            sprite.draw(
-              context,
-              where.x,
-              where.y,
-              alpha === 1 ? placement : { ...placement, alpha },
-            );
-          }
+          place(stood, alpha);
 
           if (standing.shiny) {
             announced ||= announce(
@@ -4486,9 +3862,6 @@ export default function createChunkView(
               where,
               scale,
               (seed, age, density) => paintSparkle(standing.id, seed, age, density),
-              (seed, age, spot, sized) => {
-                drawSparkle(context, seed, age, spot.x, spot.y, sized);
-              },
             );
           }
           if (standing.rank != null) {
@@ -4502,9 +3875,6 @@ export default function createChunkView(
               where,
               scale,
               (seed, age, density) => paintHerald(name, seed, age, colour, density),
-              (seed, age, spot, sized) => {
-                drawHerald(context, seed, age, spot.x, spot.y, sized, colour);
-              },
             );
 
             if (started && heralded !== 'mythical') {
@@ -4531,7 +3901,7 @@ export default function createChunkView(
           middle: afoot,
           floor: floorOf(midCell, height),
         };
-        marks?.depth(standingOn.floor);
+        marks.depth(standingOn.floor);
 
         if (mount != null && riding != null) {
           const thrown = {
@@ -4540,12 +3910,8 @@ export default function createChunkView(
             squash: shadowSquash(),
           };
 
-          if (!shade(mount.shadowOf(spot.x, spot.y, thrown))) {
-            mount.drawShadow(context, spot.x, spot.y, thrown);
-          }
-          if (!place(mount.quadOf(spot.x, spot.y, riding))) {
-            mount.draw(context, spot.x, spot.y, riding);
-          }
+          shade(mount.shadowOf(spot.x, spot.y, thrown));
+          place(mount.quadOf(spot.x, spot.y, riding));
         } else if (walker == null || walking == null) {
           // The dot it was before the sheet landed, on its own line
           const radius = CELL * 0.3 * spot.scale * magnify;
@@ -4563,17 +3929,13 @@ export default function createChunkView(
             squash: shadowSquash(),
           };
 
-          if (!shade(walker.shadowOf(spot.x, spot.y, thrown))) {
-            walker.drawShadow(context, spot.x, spot.y, thrown);
-          }
+          shade(walker.shadowOf(spot.x, spot.y, thrown));
           // A hop lifts them off the ground, which keeps its shadow; a push leans them toward the way
           const tall = walker.sourceFrameHeight * walking.scale;
           const upX = spot.x + gait.leanX * tall * LEAN_SHARE;
           const upY = spot.y - gait.lift * tall * HOP_SHARE + gait.leanY * tall * LEAN_SHARE;
 
-          if (!place(walker.quadOf(upX, upY, walking))) {
-            walker.draw(context, upX, upY, walking);
-          }
+          place(walker.quadOf(upX, upY, walking));
         }
         // Everything from here is nearer the camera than they are,
         // so it is the only thing that can stand in front of them
@@ -4584,44 +3946,30 @@ export default function createChunkView(
     pickable = picks;
 
     // The dungeon gates, stood where the ground is drawn and at its height
-    if (show != null) {
-      const standing: SceneGate[] = [];
-      // An open emblem is lifted over the night as a raid site's light is, as the canvas board does
-      const gateLift = props.underground
-        ? 0
-        : Math.min(1, getAmbient(worldTime(), props.latitude).depth * BEACON_NIGHT_LIFT);
+    const standingGates: SceneGate[] = [];
+    // An open emblem is lifted over the night as a raid site's light is
+    const gateLift = props.underground
+      ? 0
+      : Math.min(1, getAmbient(worldTime(), props.latitude).depth * BEACON_NIGHT_LIFT);
 
-      for (const [index, gate] of gates) {
-        // Only the gates the stand pass reached, as for everything else standing
-        if (!gateFades.has(index)) {
-          continue;
-        }
-        const square = boardCellOf(index);
-        const spot = shifted(square);
-
-        standing.push({
-          spot: { x: spot.x, z: spot.y, y: liftOf(square) * BOARD_SPAN },
-          style: gate.style,
-          state: gate.state,
-          alpha: gateFades.get(index) ?? 1,
-          lift: gateLift,
-        });
+    for (const [index, gate] of gates) {
+      // Only the gates the stand pass reached, as for everything else standing
+      if (!gateFades.has(index)) {
+        continue;
       }
-      gatesPulsing = show.gates(standing, clock);
-      pulseDrawn = getBeamPulse(clock);
-    }
-    // Without one they were stamped in the stand pass, and a drawn open one's beam pulses all the same
-    if (show == null) {
-      const stood = new Set<number>();
+      const square = boardCellOf(index);
+      const spot = shifted(square);
 
-      gatesPulsing = false;
-      for (const { index, gate } of stampedGates) {
-        stood.add(index);
-        gatesPulsing ||= gate.state === GateState.Open;
-      }
-      gateStamps.forget(stood);
-      pulseDrawn = getBeamPulse(clock);
+      standingGates.push({
+        spot: { x: spot.x, z: spot.y, y: liftOf(square) * BOARD_SPAN },
+        style: gate.style,
+        state: gate.state,
+        alpha: gateFades.get(index) ?? 1,
+        lift: gateLift,
+      });
     }
+    gatesPulsing = show.gates(standingGates, clock);
+    pulseDrawn = getBeamPulse(clock);
 
     if (announced) {
       props.onShiny?.();
@@ -4633,8 +3981,7 @@ export default function createChunkView(
     // The board is finished, so it is put back where it was found:
     // what is drawn from here is the player's own instruments, and
     // they are not the thing being carried off
-    context.restore();
-    batch?.carry(0, 0, 1);
+    batch.carry(0, 0, 1);
 
     // The hour's own light, over everything standing in the world
     // and under everything the player reads: a compass tinted by the
@@ -4654,7 +4001,7 @@ export default function createChunkView(
 
     // In front of the world rather than in it: the light and the
     // weather are the glass the board is seen through
-    marks?.glass();
+    marks.glass();
 
     // A change of weather crossfades rather than switching in one frame
     if (props.weather !== skies.to) {
@@ -4669,32 +4016,7 @@ export default function createChunkView(
       animating = true;
     }
 
-    if (batch == null) {
-      // No hour underground: the sun does not reach a cave, and the
-      // dark below is the cave's own
-      if (!props.underground) {
-        paintAmbient(context, screen.width, screen.height, worldTime(), props.latitude);
-      }
-      if (props.underground) {
-        // No sky down here, so no weather and no hour: the dark is
-        // the cave's own and the only thing that lifts it is a light
-        if (props.lit !== true) {
-          paintCavern(
-            context,
-            screen.width,
-            screen.height,
-            lamps,
-            props.caveAmbient == null && props.lampColour == null
-              ? null
-              : { ambient: props.caveAmbient ?? 0, lamp: props.lampColour ?? CAVERN.glow },
-          );
-        }
-      } else {
-        // A strength of 0 draws nothing, so outside a fade this is one sky
-        paintSky(context, screen.width, screen.height, skies.from, clock, 1 - risen, lamps, sky);
-        paintSky(context, screen.width, screen.height, skies.to, clock, risen, lamps, sky);
-      }
-    } else if (!props.underground) {
+    if (!props.underground) {
       // The hour over the whole picture, the way it always was: the
       // sky and the weather stand in it as much as the ground does.
       // What the lighting answers for is the dark places, so the
@@ -4715,21 +4037,11 @@ export default function createChunkView(
     // by as much as the night took
     const night = props.underground ? 0 : getAmbient(worldTime(), props.latitude).depth;
 
-    // An open gate's emblem throws light, added over the wash by day and by night
-    for (const stamped of stampedGates) {
-      drawGateLight(context, batch, stamped);
-    }
-
     if (night > 0) {
       for (const { middle, beacon } of glowing) {
-        const picture =
-          batch == null ? null : paintRaidBeacon(beacon, 'air', clock, shadowSquash());
+        const picture = paintRaidBeacon(beacon, 'air', clock, shadowSquash());
 
-        if (picture == null || batch == null) {
-          context.save();
-          context.globalAlpha = Math.min(1, night * BEACON_NIGHT_LIFT);
-          drawRaidBeacon(context, middle, beacon, 'air', clock, magnify, shadowSquash());
-          context.restore();
+        if (picture == null) {
           continue;
         }
         batch.quad(
@@ -4739,35 +4051,6 @@ export default function createChunkView(
           Math.min(1, night * BEACON_NIGHT_LIFT),
           undefined,
           'smooth',
-        );
-      }
-
-      // So is an open gate's emblem, as the scene leaves it out of the night
-      for (const { gate, emblem, medallion, alpha } of stampedGates) {
-        if (gate.state !== GateState.Open) {
-          continue;
-        }
-        // Lifted only as far as the gate is solid, so one giving way to the player stays faded
-        const lift = Math.min(1, night * BEACON_NIGHT_LIFT) * alpha;
-
-        if (batch == null) {
-          context.save();
-          context.globalAlpha = lift;
-          context.imageSmoothingEnabled = false;
-          context.drawImage(medallion, emblem.left, emblem.top, emblem.width, emblem.height);
-          context.restore();
-          continue;
-        }
-        batch.quad(
-          medallion,
-          { x: 0, y: 0, width: medallion.width, height: medallion.height },
-          [
-            { x: emblem.left, y: emblem.top },
-            { x: emblem.left + emblem.width, y: emblem.top },
-            { x: emblem.left + emblem.width, y: emblem.top + emblem.height },
-            { x: emblem.left, y: emblem.top + emblem.height },
-          ],
-          lift,
         );
       }
     }
@@ -4803,17 +4086,8 @@ export default function createChunkView(
       const halo = grownArrow(points, magnify);
       const ink = mark.north ? COLORS.compassNorth : COLORS.compass;
 
-      if (batch == null) {
-        traceQuad(halo);
-        context.fillStyle = COLORS.compassHalo;
-        context.fill();
-        traceQuad(points);
-        context.fillStyle = ink;
-        context.fill();
-      } else {
-        batch.triangle(COLORS.compassHalo, halo);
-        batch.triangle(ink, points);
-      }
+      batch.triangle(COLORS.compassHalo, halo);
+      batch.triangle(ink, points);
     }
 
     // A veil still easing in or out is drawn again next frame
@@ -4822,12 +4096,9 @@ export default function createChunkView(
     }
     // Nothing else goes on the picture, so it is handed over here:
     // the ground, the world standing on it, the hour's light, the
-    // sky and the compass, in one call
-    // The scene finishes its own marks as it renders, so ending them here too built them twice
-    if (show == null) {
-      batch?.end();
-    }
-    show?.draw();
+    // sky and the compass, in one call. The scene finishes its own
+    // marks as it renders
+    show.draw();
 
     // Nothing else is written on the board. The chunk used to caption
     // itself in a corner of the picture, which cost four cells of

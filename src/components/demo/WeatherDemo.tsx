@@ -50,9 +50,9 @@ import { TYPE_NAMES } from '../../data/constants/types';
  * of them over any ground, at any strength, stopped or running.
  *
  * It draws through the same two painters the board does, and the
- * renderer is a switch rather than a fallback nobody can reach: the
- * WebGL pass and the 2D pass drifted apart once, and the only way to
- * notice is to put them side by side.
+ * renderer is a switch: the board draws its weather through WebGL, and
+ * the 2D pass is kept here only until it is removed
+ * (`docs/roadmaps/overwander/nodes/sky-webgl-only`).
  *
  * The sky is in the address, so a link is a demonstration.
  */
@@ -782,9 +782,8 @@ export default function WeatherDemo(): JSX.Element {
         The same two painters the overworld uses, over the same board. Drag it to walk the camera
         round: the weather stands in the world rather than on the glass, so turning is the only way
         to see what it is doing. Take it off the board for the flat sky every painter falls back to
-        without a camera, and turn WebGL off for the 2D pass the board falls back to when a browser
-        will not give a context, which is the only way to catch the two drifting apart. The sky in
-        the address is what is staged, so a link is a demonstration.
+        without a camera, and turn WebGL off for the old 2D pass, which the board no longer uses.
+        The sky in the address is what is staged, so a link is a demonstration.
       </Meta>
     </main>
   );

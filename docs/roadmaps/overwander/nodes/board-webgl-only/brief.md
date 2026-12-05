@@ -1,7 +1,7 @@
 ---
 id: board-webgl-only
 title: The board is WebGL only, with no 2D canvas fallback
-status: todo
+status: done
 priority: could
 type: refactor
 outline: true
@@ -48,10 +48,10 @@ The overworld and dungeon board draws only through the WebGL scene (`src/canvas/
 
 ## Acceptance
 
-- No board drawing path runs without the WebGL scene.
-- The flat (phone) camera mode still works.
-- A browser without WebGL gets a clear message rather than a blank or broken board.
-- `pnpm typecheck`, lint on touched files and `pnpm exec vitest run test/canvas` pass.
+- [x] No board drawing path runs without the WebGL scene.
+- [x] The flat (phone) camera mode still works.
+- [x] A browser without WebGL gets a clear message rather than a blank or broken board.
+- [x] `pnpm typecheck`, lint on touched files and `pnpm exec vitest run test/canvas` pass (one sprite metadata test times out on main as well).
 
 ## Open questions
 

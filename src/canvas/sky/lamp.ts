@@ -81,27 +81,6 @@ export const CAVERN: Lamplit = {
   glowStrength: 0.38,
 };
 
-/** A dungeon floor's own light: how much reaches everywhere, and the colour its lamp throws */
-export interface CavernLight {
-  ambient: number;
-  lamp: string;
-}
-
-/**
- * The cave's dark with some light let in, for a floor that is dim past its lamp rather than
- * black: the veil is thinner by the share that reaches everywhere, and the lamp is the floor's
- */
-export function lightCavern(light: CavernLight): Lamplit {
-  const dark = 1 - Math.min(1, Math.max(0, light.ambient));
-
-  return {
-    ...CAVERN,
-    depth: CAVERN.depth * dark,
-    fillDepth: CAVERN.fillDepth * dark,
-    glow: light.lamp,
-  };
-}
-
 /**
  * How wide the dark is kept, whatever the window is. A lamp is a soft
  * edge and nothing else, so it survives being drawn small and

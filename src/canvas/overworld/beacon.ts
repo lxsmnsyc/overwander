@@ -479,24 +479,3 @@ export function beaconCorners(
     { x: left, y: top + tall },
   ];
 }
-
-/** The same part painted straight onto the board, where there is no batch */
-export function drawRaidBeacon(
-  context: CanvasRenderingContext2D,
-  spot: { x: number; y: number; scale: number },
-  beacon: RaidBeacon,
-  part: AuraPart,
-  now: number,
-  magnify: number,
-  squash: number,
-): void {
-  const scale = (CELL * spot.scale * magnify) / PAINTED_CELL;
-
-  context.save();
-  context.translate(spot.x, spot.y);
-  context.scale(scale, scale);
-  // The beam's top is the painted picture's, so it stands as tall here as in the batch
-  context.translate(0, -PAINTED_HEIGHT * ORIGIN_Y);
-  paintBeacon(context, 0, PAINTED_HEIGHT * ORIGIN_Y, beacon, part, now, squash);
-  context.restore();
-}

@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { createEffect, onSettled } from 'solid-js';
+import { Show, createEffect, createSignal, onSettled } from 'solid-js';
 import { BOARD_CENTER } from '../../overworld/board';
 import { boardIndexOf } from '../../canvas/overworld/board';
 import createChunkView, {
@@ -19,22 +19,25 @@ export type {
 } from '../../canvas/overworld/chunk-view';
 
 /**
- * The chunk the player is standing in: the three canvases it is drawn
+ * The chunk the player is standing in: the two canvases it is drawn
  * on, with `src/canvas/overworld/chunk-view` drawing it for as long as
- * they are mounted
+ * they are mounted. A browser with no WebGL gets a message in its place,
+ * since the board is drawn only through the scene
  */
 export default function ChunkCanvas(props: ChunkCanvasProps): JSX.Element {
-  let layer: HTMLCanvasElement | undefined;
   let stage: HTMLCanvasElement | undefined;
   let canvas: HTMLCanvasElement | undefined;
   let view: ChunkView | null = null;
+  const [unsupported, setUnsupported] = createSignal(false);
 
   onSettled(() => {
-    if (layer == null || stage == null || canvas == null) {
+    if (stage == null || canvas == null) {
       return undefined;
     }
     // The props themselves, so the board reads them as they change
-    const made = createChunkView({ layer, stage, canvas }, props, settings);
+    const made = createChunkView({ stage, canvas }, props, settings, () => {
+      setUnsupported(true);
+    });
 
     view = made;
     return () => {
@@ -68,19 +71,11 @@ export default function ChunkCanvas(props: ChunkCanvasProps): JSX.Element {
 
   return (
     <>
-      {/* The picture: the country, the ground, the world standing on
-          it, the hour's light, the sky and the compass, all written in
-          one pass. It answers no pointer, since the canvas over it
-          does */}
-      <canvas
-        ref={layer}
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-0 block h-full w-full"
-      />
-      {/* The scene: the ground, the cliffs and everything standing on
-          them, drawn with a depth buffer so a step up hides what is
-          behind it however the camera is walked round. The view swaps
-          it for a fresh element when the scene is rebuilt */}
+      {/* The scene: the ground, the cliffs, everything standing on
+          them, the hour's light, the sky and the compass, drawn with a
+          depth buffer so a step up hides what is behind it however the
+          camera is walked round. The view swaps it for a fresh element
+          when the scene is rebuilt */}
       <canvas
         ref={stage}
         aria-hidden="true"
@@ -111,6 +106,17 @@ export default function ChunkCanvas(props: ChunkCanvasProps): JSX.Element {
         class="absolute inset-0 block h-full w-full focus:outline-2 focus:-outline-offset-2
           focus:outline-tide"
       />
+      <Show when={unsupported()}>
+        <div class="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
+          <p
+            role="alert"
+            class="max-w-sm rounded-lg border-2 border-line bg-paper px-4 py-3 text-center text-sm
+              text-ink shadow-float"
+          >
+            {m.board_no_webgl()}
+          </p>
+        </div>
+      </Show>
     </>
   );
 }

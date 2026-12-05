@@ -357,7 +357,7 @@ const painted = new Map<Phenomenon, { canvas: HTMLCanvasElement; at: number }>()
 /**
  * The picture of one phenomenon at this moment, painted if it has not
  * been painted for this moment already. Null where there is no context
- * to paint with, and a caller that gets one draws it the old way
+ * to paint with, and a caller that gets one leaves it out
  */
 export function paintPhenomenon(phenomenon: Phenomenon, now: number): HTMLCanvasElement | null {
   const held = painted.get(phenomenon);
@@ -633,21 +633,6 @@ export function auraCorners(
     { x: left + span, y: top + span },
     { x: left, y: top + span },
   ];
-}
-
-/** The same aura painted straight onto the board, where there is no batch */
-export function drawCellAura(
-  context: CanvasRenderingContext2D,
-  spot: { x: number; y: number; scale: number },
-  aura: CellAura,
-  part: AuraPart,
-  now: number,
-  magnify: number,
-  squash: number,
-): void {
-  const radius = AURA_REACH * CELL * spot.scale * magnify;
-
-  paintLandmarkAura(context, spot.x, spot.y, radius, squash, now, AURA_INKS[aura], part);
 }
 
 /**

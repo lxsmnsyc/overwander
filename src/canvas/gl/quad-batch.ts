@@ -243,7 +243,7 @@ export default class QuadBatch {
 
   /**
    * Build one, or answer null where the browser will not give a
-   * context: a caller that cannot have this draws the old way
+   * context
    */
   static create(canvas: HTMLCanvasElement): QuadBatch | null {
     const gl = canvas.getContext('webgl2', {

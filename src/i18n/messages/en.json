@@ -178,6 +178,7 @@
   "weather_every_type": "Every type",
   "board_chunk_map": "Chunk map. {caption}. {ahead} ahead of you.",
   "board_empty_ground": "Empty ground",
+  "board_no_webgl": "This browser can't draw the board. Turn on WebGL or hardware acceleration, or open the game in another browser.",
   "board_buddy_found": "Your buddy found",
   "board_egg_title": "An egg",
   "board_egg_yours": "Yours now. Walk it warm and see what hatches.",

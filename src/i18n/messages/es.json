@@ -154,6 +154,7 @@
   "weather_every_type": "Todos los tipos",
   "board_chunk_map": "Mapa del sector. {caption}. Delante de ti: {ahead}.",
   "board_empty_ground": "Terreno vacío",
+  "board_no_webgl": "Este navegador no puede dibujar el mapa. Activa WebGL o la aceleración por hardware, o abre el juego en otro navegador.",
   "board_buddy_found": "Tu compañero ha encontrado",
   "board_egg_title": "Un huevo",
   "board_egg_yours": "Ya es tuyo. Camina con él para calentarlo y mira qué sale.",

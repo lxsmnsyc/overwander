@@ -13,15 +13,7 @@ import {
 import { type SkyCamera, eachDrop, eachWorldDrop, paintFall, zoomFor } from './drops';
 import { FALL_TABLE } from './fall';
 import { FLASHES, flashAt } from './flash';
-import {
-  CAVERN,
-  type CavernLight,
-  LAMPLIT,
-  type Lamp,
-  batchLamplit,
-  lightCavern,
-  paintLamplit,
-} from './lamp';
+import { LAMPLIT, type Lamp, batchLamplit, paintLamplit } from './lamp';
 import { SHEENS, batchSheen, paintSheen } from './sheen';
 import { SHOWERS, meteorAt, paintShower, worldMeteorAt } from './shower';
 import { BLENDS, MODES, WASHES } from './wash';
@@ -251,47 +243,6 @@ export function batchSky(
  * `strength` is how much of it to draw, so a sky can be faded in as a
  * chunk is walked into rather than switched on
  */
-/**
- * The dark of a cave, laid over the board with the lamps cut out of
- * it.
- *
- * Apart from `paintSky` because a cave is not weather: there is no
- * sky down there to have a mood, nothing falls, nothing blows, and
- * the dark does not lift with the hour. What is left of the sky's own
- * job is the one thing that still applies, which is that a player
- * sees as far as they are carrying light
- */
-export function paintCavern(
-  context: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  lamps: Lamp[] = [],
-  light: CavernLight | null = null,
-): void {
-  if (!(width > 0) || !(height > 0)) {
-    return;
-  }
-
-  paintLamplit(context, width, height, light == null ? CAVERN : lightCavern(light), lamps, 1);
-}
-
-/**
- * The cave dark, written into a batch. The batched twin of
- * `paintCavern`, for the board that draws its world through one
- */
-export function batchCavern(
-  batch: Painter,
-  width: number,
-  height: number,
-  lamps: Lamp[] = [],
-): boolean {
-  if (!(width > 0) || !(height > 0)) {
-    return false;
-  }
-
-  return batchLamplit(batch, width, height, CAVERN, lamps, 1);
-}
-
 export default function paintSky(
   context: CanvasRenderingContext2D,
   width: number,

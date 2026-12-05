@@ -68,7 +68,7 @@ export default class Bakery {
    * to be drawing from. Square unless a caller says otherwise, since
    * most of this art is drawn around a point. Answers null when the
    * sheet is full or there is no context to draw with, and a caller
-   * that gets one draws the old way
+   * that gets one leaves the piece out
    */
   take(
     key: string,

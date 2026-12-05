@@ -21,7 +21,7 @@ import { SKY_BANDS } from '../overworld/daylight';
 import parseColour, { type Colour } from '../gl/colour';
 import { VIEW_RADIUS } from '../../overworld/board';
 import { SQUARES } from '../../overworld/grid';
-import { findCornerDiagonal } from '../overworld/tile-quad';
+import findCornerDiagonal from '../overworld/tile-quad';
 import { FLAT_PITCH, PITCH } from '../overworld/tilt';
 import { TERRAIN_TILE, type TerrainTiles } from '../overworld/terrain-tiles';
 import type { BoardSolid } from '../../overworld/board/ground';

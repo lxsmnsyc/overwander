@@ -10,8 +10,8 @@
  * did.
  *
  * Everything here is in **board cells**, the same space a scene spot
- * is written in, so one reading answers for the ground mesh, the
- * sprites standing on it and the tiles the fallback lays by hand.
+ * is written in, so one reading answers for the ground mesh and the
+ * sprites standing on it.
  */
 
 import type { Colour } from '../gl/colour';

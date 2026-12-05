@@ -229,21 +229,11 @@ export function getSkybox(localTime: number, latitude = 0): Skybox {
   };
 }
 
-/** Paint the hour's sky over the whole canvas, before anything stands on it */
-export function paintSkybox(
-  context: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  localTime: number,
-  latitude = 0,
-): void {
+/** The hour's sky as a CSS background, for a board whose scene is still being built */
+export function readSkyFill(localTime: number, latitude = 0): string {
   const { zenith, horizon } = getSkybox(localTime, latitude);
-  const fade = context.createLinearGradient(0, 0, 0, height);
 
-  fade.addColorStop(0, zenith);
-  fade.addColorStop(1, horizon);
-  context.fillStyle = fade;
-  context.fillRect(0, 0, width, height);
+  return `linear-gradient(${zenith}, ${horizon})`;
 }
 
 /** The band colours of the last sky laid, since the hour's sky changes far slower than frames */
@@ -408,56 +398,14 @@ export function getCast(localTime: number, yaw = 0, latitude = 0): Cast {
 }
 
 /**
- * Wash the finished frame in the hour's own light. It goes on after
- * everything that stands in the world and before the player's own
- * instruments — a compass tinted by the evening is a compass that is
- * harder to read at night for no reason
- */
-export function paintAmbient(
-  context: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  localTime: number,
-  latitude = 0,
-): void {
-  const ambient = getAmbient(localTime, latitude);
-
-  if (ambient.depth <= 0 && ambient.blend <= 0 && ambient.warmth <= 0) {
-    return;
-  }
-  context.save();
-  if (ambient.depth > 0) {
-    context.globalCompositeOperation = 'multiply';
-    context.globalAlpha = ambient.depth;
-    context.fillStyle = ambient.shade;
-    context.fillRect(0, 0, width, height);
-  }
-  if (ambient.blend > 0) {
-    // Laid straight over, which is the pass that closes the gap
-    // between a pale country and a dark one
-    context.globalCompositeOperation = 'source-over';
-    context.globalAlpha = ambient.blend;
-    context.fillStyle = ambient.mix;
-    context.fillRect(0, 0, width, height);
-  }
-  if (ambient.warmth > 0) {
-    // Screened rather than multiplied: this one is light being added,
-    // and the low sun is the only thing in the day that adds any
-    context.globalCompositeOperation = 'screen';
-    context.globalAlpha = ambient.warmth;
-    context.fillStyle = ambient.glow;
-    context.fillRect(0, 0, width, height);
-  }
-  context.restore();
-}
-
-/**
- * The same light, written into a batch: one quad for what the hour
- * takes out of the picture and one for what a low sun adds.
+ * Wash the finished frame in the hour's own light, written into a batch:
+ * one quad for what the hour takes out of the picture and one for what a
+ * low sun adds. It goes on after everything that stands in the world and
+ * before the player's own instruments, since a compass tinted by the
+ * evening is harder to read at night for no reason.
  *
- * The batch blends against what it has already drawn, so this lands
- * on the whole picture the way the painted pass lands on the whole
- * canvas. Answers whether it wrote anything
+ * The batch blends against what it has already drawn, so this lands on
+ * the whole picture. Answers whether it wrote anything
  */
 export function batchAmbient(
   batch: Painter,

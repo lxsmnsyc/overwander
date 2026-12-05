@@ -41,8 +41,7 @@ export interface PaintedCell {
   corners: ProjectedPoint[];
   /**
    * How much light reaches the cell this frame, from 0 (unseen) to 1,
-   * the board's own reading: the lamp's falloff over the floor's dim, or
-   * the cave's black past the lamp where the board has no scene. The
+   * the board's own reading: the lamp's falloff over the floor's dim. The
    * overlay already draws the painter through it; a painter reads it only
    * for something that should not dim, such as a glow of its own
    */

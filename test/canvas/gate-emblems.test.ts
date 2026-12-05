@@ -8,16 +8,15 @@ import {
   createIconEmblem,
 } from '../../src/canvas/gate/emblems';
 import { GateState, GateStyle, getGateStyle, getGateStyles } from '../../src/canvas/gate/registry';
-import { type GateView, paintGate } from '../../src/canvas/overworld/gate-sprite';
 import createGateMeshes from '../../src/canvas/three/gate-mesh';
 
 /**
  * The gate emblems as outline icons: their path data, their two forms, and
- * that both boards stroke them from the one module.
+ * that the scene strokes them from the one module.
  *
  * Tests run on Node, which has no `Path2D`. The path data is read here with
  * the grammar an SVG path follows, and `Path2D` is stubbed to keep what it
- * is handed, so what each board strokes can be read back.
+ * is handed, so what the scene strokes can be read back.
  */
 
 registerDemoGateStyles();
@@ -221,7 +220,7 @@ describe('the emblem icons', () => {
   });
 });
 
-describe('both boards', () => {
+describe('the scene', () => {
   /** A canvas whose context takes every call the medallion makes */
   function createCanvas(): unknown {
     const { context } = createRecorder();
@@ -244,7 +243,7 @@ describe('both boards', () => {
     return { width: 0, height: 0, getContext: () => paint };
   }
 
-  /** What one board strokes for each style and state, by the paths handed to `Path2D` */
+  /** What the scene strokes for each style and state, by the paths handed to `Path2D` */
   function expectEveryIcon(): void {
     for (const [, icon] of ICONS) {
       expect(made).toEqual(expect.arrayContaining([...EMBLEM_PATHS[icon]]));
@@ -267,43 +266,5 @@ describe('both boards', () => {
     meshes.place(gates, { yaw: 0, lean: Math.PI / 3 }, 0);
     expectEveryIcon();
     meshes.dispose();
-  });
-
-  it('strokes the icons into the canvas fallback medallions', () => {
-    vi.stubGlobal('document', { createElement: createCanvas });
-
-    // No case before this one paints on the fallback, so none of its medallions are kept yet
-    const { context } = createRecorder();
-    const board = Object.assign(context, {
-      beginPath() {},
-      moveTo() {},
-      lineTo() {},
-      closePath() {},
-      clip() {},
-      fill() {},
-      fillRect() {},
-      clearRect() {},
-      setTransform() {},
-      drawImage() {},
-      createPattern: () => ({ setTransform() {} }),
-      createLinearGradient: () => ({ addColorStop() {} }),
-      createRadialGradient: () => ({ addColorStop() {} }),
-      globalAlpha: 1,
-      globalCompositeOperation: 'source-over',
-    });
-    const view: GateView = {
-      project: (x, z, y) => ({ x: 200 + x * 40, y: 200 + z * 20 - y * 20 }),
-      cell: 40,
-      yaw: 0,
-      flat: false,
-      clock: 0,
-    };
-
-    for (const [style] of ICONS) {
-      for (const state of [GateState.Open, GateState.Cleared, GateState.Locked]) {
-        paintGate(board, { style, state }, view);
-      }
-    }
-    expectEveryIcon();
   });
 });

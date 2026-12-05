@@ -153,6 +153,7 @@
   "weather_every_type": "すべての タイプ",
   "board_chunk_map": "チャンクの ちず。 {caption}。 まえには {ahead}。",
   "board_empty_ground": "なにも ない じめん",
+  "board_no_webgl": "この ブラウザでは マップを えがけません。 WebGL か ハードウェア アクセラレーションを オンにするか、 べつの ブラウザで ひらいてください。",
   "board_buddy_found": "あいぼうが みつけた",
   "board_egg_title": "タマゴ",
   "board_egg_yours": "きみの ものに なった。 あたためながら あるいて なにが うまれるか みてみよう。",

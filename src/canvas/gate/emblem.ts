@@ -5,9 +5,8 @@ import type { GateEmblem } from './registry';
 /**
  * The emblem's medallion round the style's icon, or round the padlock.
  *
- * Both renderers paint the emblem into a small canvas and show that: the
- * scene as a texture on a quad that faces the camera, the fallback as a
- * picture. The disc and rim are drawn a pixel at a time with no smoothing,
+ * The emblem is painted into a small canvas, which the scene shows as a
+ * texture on a quad that faces the camera. The disc and rim are drawn a pixel at a time with no smoothing,
  * like the sprites around them; the icon in the middle is stroked from
  * `emblems.ts`, as the interface's icons are.
  */

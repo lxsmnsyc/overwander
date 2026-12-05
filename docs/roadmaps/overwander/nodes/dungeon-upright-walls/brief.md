@@ -1,7 +1,7 @@
 ---
 id: dungeon-upright-walls
 title: Built dungeons stand their walls upright, with square corners
-status: active
+status: done
 priority: must
 type: feature
 outline: false
@@ -46,9 +46,9 @@ The built dungeon looks draw their walls as upright blocks that meet at 90 degre
 
 ## Acceptance
 
-- [ ] On every built look, walls stand upright and meet at square corners, inside and outside, in both renderers.
-- [ ] Natural looks and the overworld render exactly as before.
-- [ ] Stairs, doors, sprites standing by a wall, and the camera's tilt and turns all read right against an upright face.
-- [ ] Before and after shots in the real game with its UI (`pnpm dungeon:open`) at 1440x900, inside and outside corners for each built kind plus one natural kind, WebGL and 2D, zoomed in and in context. Every shot is viewed.
-- [ ] Tests: an upright look keeps a wall cell's corners at the wall's height and lays a face on each low edge, and a natural look is unchanged.
-- [ ] No floor digest changes.
+- [x] On every built look, walls stand upright and meet at square corners, inside and outside, in the WebGL scene. The 2D fallback half moved to `board-webgl-only`, which removes that renderer (maintainer, 2026-12-04).
+- [x] Natural looks and the overworld render exactly as before.
+- [x] Stairs, doors, sprites standing by a wall, and the camera's tilt and turns all read right against an upright face.
+- [x] Before and after shots in the real game with its UI (`pnpm dungeon:open`) at 1440x900, inside and outside corners for each built kind plus one natural kind, WebGL and 2D, zoomed in and in context. Every shot is viewed.
+- [x] Tests: an upright look keeps a wall cell's corners at the wall's height and lays a face on each low edge, and a natural look is unchanged.
+- [x] No floor digest changes.

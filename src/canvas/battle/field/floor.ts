@@ -7,6 +7,7 @@ import projectField, {
 import type { Painter, QuadPoint } from '../../../canvas/gl/quad-batch';
 import { SKY_BANDS, getSkybox, mixHex } from '../../../canvas/overworld/daylight';
 import { localNow } from '../../../auth/clock';
+import { ditherAt } from '../../pixel-look';
 
 /**
  * The ground a fight is standing on, drawn from the biome's own
@@ -569,6 +570,8 @@ export function drawGroundShade(
   region: FloorRegion,
   arenas: Arena[],
   clock: number,
+  /** Drawing units per sheet pixel at the front slot: the size of the haze's squares */
+  pixel: number,
   onto?: Painter,
 ): void {
   // A ring under each side, drawn first so the fog lies over the far ones
@@ -600,7 +603,7 @@ export function drawGroundShade(
     arenaBand(context, view, arena, arena.radius, inner, arena.tint, 0.55 * breath, onto);
   }
 
-  drawHaze(context, view, region, arenas, onto);
+  drawHaze(context, view, region, arenas, pixel, onto);
 }
 
 /**
@@ -611,16 +614,19 @@ export function drawGroundShade(
 const HAZE_GAP = 4;
 const HAZE_SPAN = 14;
 
-/** How big a square of the picture is sky or ground, in drawing units */
+/**
+ * How big a square of the picture is sky or ground, in drawing units,
+ * while nobody stands on the field to measure a sprite pixel by
+ */
 const HAZE_CELL = 3;
-
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 /** A run of one row that has gone to sky, and how far down the picture the row is */
 interface HazeRun {
   top: number;
   left: number;
   right: number;
+  /** How tall the run is, one square */
+  size: number;
   /** Where the row sits between the top of the picture and the bottom, from 0 to 1 */
   down: number;
 }
@@ -632,8 +638,23 @@ interface HazeRun {
  */
 let hazed: { key: string; runs: HazeRun[] } | null = null;
 
-function hazeRuns(view: FieldView, region: FloorRegion, reach: number): HazeRun[] {
-  const key = `${view.yaw}:${view.unit}:${view.width}:${view.height}:${region.left}:${region.top}:${region.right}:${region.bottom}:${reach}`;
+/**
+ * Whether one square has gone to sky, from the squared distance of its
+ * ground point and the squared distance its dither threshold falls at
+ */
+function isSky(
+  point: FieldPoint | null,
+  limits: readonly number[],
+  column: number,
+  row: number,
+): boolean {
+  return (
+    point == null || point.x * point.x + point.z * point.z > limits[(row & 3) * 4 + (column & 3)]
+  );
+}
+
+function hazeRuns(view: FieldView, region: FloorRegion, reach: number, pixel: number): HazeRun[] {
+  const key = `${view.yaw}:${view.unit}:${view.width}:${view.height}:${region.left}:${region.top}:${region.right}:${region.bottom}:${reach}:${pixel}`;
 
   if (hazed?.key === key) {
     return hazed.runs;
@@ -642,38 +663,59 @@ function hazeRuns(view: FieldView, region: FloorRegion, reach: number): HazeRun[
   const runs: HazeRun[] = [];
   const start = reach + HAZE_GAP;
   const height = region.bottom - region.top;
-  const rows = Math.ceil(height / HAZE_CELL);
-  const columns = Math.ceil((region.right - region.left) / HAZE_CELL);
+  // Squares of the effects' pixel grid, counted from the drawing's own
+  // origin, so a square of haze is a texel of the moves drawn over it
+  const cell = pixel > 0 ? pixel : HAZE_CELL;
+  const firstRow = Math.floor(region.top / cell);
+  const lastRow = Math.ceil(region.bottom / cell);
+  const firstColumn = Math.floor(region.left / cell);
+  const lastColumn = Math.ceil(region.right / cell);
 
-  for (let row = 0; row < rows; row += 1) {
-    const top = region.top + row * HAZE_CELL;
-    const down = (Math.floor(((top - region.top) / height) * SKY_BANDS) + 0.5) / SKY_BANDS;
+  // Each square is wholly sky or wholly ground, as each pixel of the
+  // overworld's art is: an ordered dither decides which. A square is sky
+  // once its share of the haze passes its threshold, which is a distance
+  // from the fight, compared squared so no square takes a root
+  const limits: number[] = [];
+
+  for (let at = 0; at < 16; at++) {
+    const distance = start + ditherAt(at % 4, Math.floor(at / 4)) * HAZE_SPAN;
+
+    limits.push(distance * distance);
+  }
+
+  // The camera never rolls, so along one row of the picture the ground
+  // point moves in a straight line, and two ends of the row give every
+  // square between them. A row crossing the horizon is asked square by square
+  const span = Math.max(1, lastColumn - 1 - firstColumn);
+  const point = { x: 0, z: 0 };
+
+  for (let row = firstRow; row < lastRow; row += 1) {
+    const top = row * cell;
+    const middle = top + cell / 2;
+    const down = (Math.floor(((middle - region.top) / height) * SKY_BANDS) + 0.5) / SKY_BANDS;
+    const first = unprojectField((firstColumn + 0.5) * cell, middle, view);
+    const last = unprojectField((lastColumn - 0.5) * cell, middle, view);
+    const straight = first != null && last != null;
     let from: number | null = null;
 
-    for (let column = 0; column <= columns; column += 1) {
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
       let sky = false;
 
-      if (column < columns) {
-        const left = region.left + column * HAZE_CELL;
-        const point = unprojectField(left + HAZE_CELL / 2, top + HAZE_CELL / 2, view);
-        const share =
-          point == null
-            ? 1
-            : Math.min(1, Math.max(0, (Math.hypot(point.x, point.z) - start) / HAZE_SPAN));
+      if (column < lastColumn) {
+        if (straight) {
+          const along = (column - firstColumn) / span;
 
-        // Each square is wholly sky or wholly ground, as each pixel of
-        // the overworld's art is: an ordered dither decides which
-        sky = share > (BAYER[(row % 4) * 4 + (column % 4)] + 0.5) / 16;
+          point.x = first.x + (last.x - first.x) * along;
+          point.z = first.z + (last.z - first.z) * along;
+          sky = isSky(point, limits, column, row);
+        } else {
+          sky = isSky(unprojectField((column + 0.5) * cell, middle, view), limits, column, row);
+        }
       }
       if (sky && from == null) {
         from = column;
       } else if (!sky && from != null) {
-        runs.push({
-          top,
-          left: region.left + from * HAZE_CELL,
-          right: region.left + column * HAZE_CELL,
-          down,
-        });
+        runs.push({ top, left: from * cell, right: column * cell, size: cell, down });
         from = null;
       }
     }
@@ -692,6 +734,7 @@ function drawHaze(
   view: FieldView,
   region: FloorRegion,
   arenas: Arena[],
+  pixel: number,
   onto?: Painter,
 ): void {
   let reach = 0;
@@ -702,14 +745,14 @@ function drawHaze(
 
   const { zenith, horizon } = getSkybox(localNow());
 
-  for (const run of hazeRuns(view, region, reach)) {
+  for (const run of hazeRuns(view, region, reach, pixel)) {
     fillQuad(
       context,
       [
         { x: run.left, y: run.top },
         { x: run.right, y: run.top },
-        { x: run.right, y: run.top + HAZE_CELL },
-        { x: run.left, y: run.top + HAZE_CELL },
+        { x: run.right, y: run.top + run.size },
+        { x: run.left, y: run.top + run.size },
       ],
       mixHex(zenith, horizon, run.down),
       1,

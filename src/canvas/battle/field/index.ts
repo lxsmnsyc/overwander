@@ -745,12 +745,16 @@ export default function createBattleField(
 
     const standings = ringStandings(field, spriteFor, standFor);
     const arenas = arenasOf(standings, field, props.battle);
+    // Placed before the ground, since the haze is cut to the front
+    // slot's sprite pixels as the effects are
+    const slots = project(standings, view, striking);
+    const frontPixel = getFrontPixel(slots);
 
     if (scene == null || batch == null) {
       if (floor != null) {
         drawFloor(context, floor, view, region);
       }
-      drawGroundShade(context, view, region, arenas, clock);
+      drawGroundShade(context, view, region, arenas, clock, frontPixel);
     } else {
       // Opened here and drawn once the fight is written into it.
       // Cleared every frame whether or not there is ground to lay,
@@ -770,10 +774,9 @@ export default function createBattleField(
       if (floor != null) {
         drawFloor(context, floor, view, region, batch);
       }
-      drawGroundShade(context, view, region, arenas, clock, batch);
+      drawGroundShade(context, view, region, arenas, clock, frontPixel, batch);
     }
 
-    const slots = project(standings, view, striking);
     const at = new Map<Unit, Slot>();
 
     for (const slot of slots) {
@@ -922,7 +925,7 @@ export default function createBattleField(
       // the sprite clock like the sprites beside them
       const stepped = stepEffectTime(clock);
 
-      scene.snap(getFrontPixel(slots));
+      scene.snap(frontPixel);
       for (const slot of slots) {
         drawLitDecor(scene.decor, slot, view, stepped, gone.has(slot.unit));
       }

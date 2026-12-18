@@ -32,3 +32,8 @@ Built and measured. The maintainer approved the look on 2026-12-19, with `ALPHA_
 ## Review
 
 - Approved on a bright and a dark ground (`renders/bright-flamethrower.png`, `renders/dark-flamethrower.png`). The maintainer noted the terrain's fog as the one look left off the grid.
+
+## Follow-up: the battle haze on the grid
+
+- The fog that dissolves the battle ground into the sky drew 3-unit squares with its own Bayer copy. Its squares are now the front slot's sprite pixel, counted from the drawing's origin, so they land on the effect texels, and it reads `ditherAt` from `pixel-look.ts` (`renders/haze-on-grid.png`). The slots are placed before the ground so both share one `frontPixel`.
+- About 7x more squares made turning the camera drop to 30 fps (median 33 ms). Each row's ground points are now interpolated from its two ends (the camera never rolls), and a square compares its squared distance against 16 precomputed thresholds. Turning measured median 16.7 ms, p95 17.6 ms (`main`: 16.7, 17.1).

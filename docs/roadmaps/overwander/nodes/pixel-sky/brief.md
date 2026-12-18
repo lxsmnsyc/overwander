@@ -36,7 +36,7 @@ Rain drops, snow flakes and meteors on the board are drawn as whole texels of th
 - Drops: `put` in `batchFall` stamps a baked round drop with `'smooth'` or draws a `batch.line` ([drops.ts](../../../../../src/canvas/sky/drops.ts) holds the world-drop projection and the minimum width `Math.max(0.4, ...)`). Curtains, sheens and showers are baked fields stretched over the screen with `'smooth'` ([curtain.ts](../../../../../src/canvas/sky/curtain.ts), [sheen.ts](../../../../../src/canvas/sky/sheen.ts), [shower.ts](../../../../../src/canvas/sky/shower.ts)).
 - Kept as gradients (plan, "Decided"): the wash, lightning flash and the cave's lamplit dark ([wash.ts](../../../../../src/canvas/sky/wash.ts), [flash.ts](../../../../../src/canvas/sky/flash.ts), [lamp.ts](../../../../../src/canvas/sky/lamp.ts)).
 - Timing (decided 2026-11-23): the sky has no battle engine, so its animation steps on the sprite clock too, at no fewer than 12 steps a second (every second tick of the 24fps `SPRITE_TICK`; see the `sprite-fps` skill). Drops, flakes and meteors move by the steps, not every display frame, with the fall's direction and overall speed kept.
-- Grid input: `boardGrid(ratio, origin)`; read the mode from `boardView()` (the `board-modes` skill). The flat board draws weather against the glass, the laid-back board in the world.
+- Grid input: `getBoardGrid(ratio, origin)`; read the mode from `boardView()` (the `board-modes` skill). The flat board draws weather against the glass, the laid-back board in the world.
 
 ## Acceptance
 

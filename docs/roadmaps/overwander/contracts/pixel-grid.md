@@ -1,7 +1,7 @@
 ---
 name: pixel-grid
-version: 1
-status: draft
+version: 2
+status: frozen
 defined_by: pixel-grid
 ---
 
@@ -28,18 +28,22 @@ export interface PixelGrid {
 /** One texel per device pixel: the look every surface has today. The stub consumers build against. */
 export const IDENTITY_GRID: PixelGrid;
 
-/** A grid from the drawn size of one sprite pixel, the drawing's origin and the canvas's pixel ratio. */
-export function pixelGrid(pixel: number, origin: { x: number; y: number }, ratio: number): PixelGrid;
+/** A grid from the drawn size of one sprite pixel and the drawing's origin, both in CSS pixels, and the canvas's pixel ratio. */
+export function createPixelGrid(pixel: number, origin: { x: number; y: number }, ratio: number): PixelGrid;
 
 /** The battle's grid: `frontPixel` is drawing units per sheet pixel of a size-1 species at the front slot, `stage` is the field's transform. */
-export function battleGrid(
+export function getBattleGrid(
   frontPixel: number,
   stage: { scale: number; offsetX: number; offsetY: number },
   ratio: number,
 ): PixelGrid;
 
-/** The board's grid for the view in hand: reads `boardView()`, so it answers for the laid-back and the flat board alike. */
-export function boardGrid(ratio: number, origin: { x: number; y: number }): PixelGrid;
+/**
+ * The board's grid for the view in hand. `width` is the fitted picture's width (`fitPicture(...).width`) and
+ * `origin` the board's centre, both in CSS pixels. Reads `boardView()` through `pictureWidth()`, so it answers
+ * for the laid-back and the flat board alike.
+ */
+export function getBoardGrid(width: number, origin: { x: number; y: number }, ratio: number): PixelGrid;
 
 /** The centre of the texel holding a device-pixel point. */
 export function snapToGrid(grid: PixelGrid, x: number, y: number): [number, number];
@@ -59,7 +63,7 @@ export function ditherAt(x: number, y: number): number;
 /** Alpha cut to its step, rounding up where the dither says so. Returns one of the step levels. */
 export function stepAlpha(alpha: number, x: number, y: number): number;
 /** An effect's colour with one lighter and one darker, for a shader or a bake to cut to. */
-export function rampOf(rgb: readonly [number, number, number]): { dark: [number, number, number]; base: [number, number, number]; light: [number, number, number] };
+export function createRamp(rgb: readonly [number, number, number]): { dark: [number, number, number]; base: [number, number, number]; light: [number, number, number] };
 /** Cut a painted buffer to the look, in place. `image` is already at grid size, so pixel (x, y) is texel (x, y). */
 export function quantizeImage(image: ImageData): void;
 ```
@@ -75,7 +79,7 @@ export function quantizeImage(image: ImageData): void;
 
 ## Stub
 
-`IDENTITY_GRID` above, and `quantizeImage` as a no-op until the node lands. A consumer reads the grid through `battleGrid` or `boardGrid`, so swapping the stub for the real one changes no call site.
+`IDENTITY_GRID` above, and `quantizeImage` as a no-op until the node lands. A consumer reads the grid through `getBattleGrid` or `getBoardGrid`, so swapping the stub for the real one changes no call site.
 
 ## Contract tests
 
@@ -84,3 +88,4 @@ export function quantizeImage(image: ImageData): void;
 ## Changes
 
 - v1: initial.
+- v2: functions named with a verb (`createPixelGrid`, `getBattleGrid`, `getBoardGrid`, `createRamp`), as ts-style asks. `getBoardGrid` takes the fitted picture's width, since the board's sprite pixel depends on the screen and `boardView()` does not hold it.

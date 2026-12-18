@@ -83,6 +83,16 @@ export function getBoardGrid(
   return createPixelGrid((CELL * magnify) / SPRITE_STANDS, origin, ratio);
 }
 
+/** The middle of a fitted picture, in CSS pixels: the origin `getBoardGrid` takes */
+export function getPictureMiddle(picture: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}): { x: number; y: number } {
+  return { x: picture.x + picture.width / 2, y: picture.y + picture.height / 2 };
+}
+
 /** The centre of the texel holding a device-pixel point */
 export function snapToGrid(grid: PixelGrid, x: number, y: number): [number, number] {
   const column = Math.floor((x - grid.originX) / grid.size);

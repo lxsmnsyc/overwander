@@ -3,6 +3,7 @@ import type { QuadPoint } from '../gl/quad-batch';
 import { projectAir } from '../overworld/board';
 import type { SkyCamera } from './drops';
 import { sheetOf, tintOf } from './field';
+import { quantizeImage } from '../pixel-look';
 
 /** The curtains a heavy sky is drawn as, flat and turned into the world, and the strips they are cached as */
 /**
@@ -168,6 +169,8 @@ const CURTAIN_FADE = 0.45;
 
 let curtainSheet: HTMLCanvasElement | null = null;
 let curtainPixels: ImageData | null = null;
+let curtainKey = '';
+let curtainHeld: Curtain | null = null;
 /** The light down one band, sampled into steps rather than interpolated per pixel */
 const ramps: Float32Array[] = [];
 
@@ -237,8 +240,18 @@ export function curtainField(
   curtain: Curtain,
   clock: number,
   yaw: number,
+  /** The field's size: the fixed one, or the board's grid with the look cut on */
+  wide = CURTAIN_WIDE,
+  tall = CURTAIN_TALL,
+  cut = false,
 ): HTMLCanvasElement | null {
-  const made = sheetOf(curtainSheet, CURTAIN_WIDE, CURTAIN_TALL);
+  // On the grid the clock steps, so a field already worked out for this step is the one on the sheet
+  const key = `${clock}:${yaw}:${wide}:${tall}:${cut}`;
+
+  if (cut && curtainSheet != null && curtainHeld === curtain && curtainKey === key) {
+    return curtainSheet;
+  }
+  const made = sheetOf(curtainSheet, wide, tall);
 
   curtainSheet = made;
 
@@ -248,7 +261,10 @@ export function curtainField(
     return null;
   }
 
-  const image = curtainPixels ?? into.createImageData(CURTAIN_WIDE, CURTAIN_TALL);
+  const image =
+    curtainPixels?.width === wide && curtainPixels.height === tall
+      ? curtainPixels
+      : into.createImageData(wide, tall);
 
   curtainPixels = image;
   image.data.fill(0);
@@ -260,8 +276,8 @@ export function curtainField(
     const ramp = curtainRamp(curtain, band, Math.sin(seconds * 0.12 + band) * 0.5 + 0.5);
     const top = curtain.top + band * curtain.gap;
 
-    for (let x = 0; x < CURTAIN_WIDE; x++) {
-      const across = x / CURTAIN_WIDE;
+    for (let x = 0; x < wide; x++) {
+      const across = x / wide;
       // Where this column falls between the folds. Read as a real
       // number rather than a fold's index, which is what turns a row
       // of strips into one wave
@@ -295,15 +311,15 @@ export function curtainField(
       // And it hangs from higher up the further off it is, which is
       // what the ring's far half did by running off the top
       const head = top * (CURTAIN_LIFT + (1 - CURTAIN_LIFT) * near);
-      const from = Math.max(0, Math.ceil(head * (CURTAIN_TALL - 1)));
-      const to = Math.min(CURTAIN_TALL - 1, Math.floor((head + deep) * (CURTAIN_TALL - 1)));
+      const from = Math.max(0, Math.ceil(head * (tall - 1)));
+      const to = Math.min(tall - 1, Math.floor((head + deep) * (tall - 1)));
 
       for (let y = from; y <= to; y++) {
-        const down = (y / (CURTAIN_TALL - 1) - head) / deep;
+        const down = (y / (tall - 1) - head) / deep;
         const rung =
           Math.min(CURTAIN_STEPS - 1, Math.max(0, Math.round(down * (CURTAIN_STEPS - 1)))) * 4;
         const lit = ramp[rung + 3] * light * facing * CURTAIN_GAIN;
-        const at = (y * CURTAIN_WIDE + x) * 4;
+        const at = (y * wide + x) * 4;
 
         // Added rather than laid over, the way the ribs screened over
         // each other: two folds meeting is more light, not the nearer
@@ -315,6 +331,11 @@ export function curtainField(
       }
     }
   }
+  if (cut) {
+    quantizeImage(image);
+  }
+  curtainKey = key;
+  curtainHeld = curtain;
   into.putImageData(image, 0, 0);
   return made;
 }

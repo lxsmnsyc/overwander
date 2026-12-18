@@ -17,6 +17,17 @@ import { LAMPLIT, type Lamp, batchLamplit, paintLamplit } from './lamp';
 import { SHEENS, batchSheen, paintSheen } from './sheen';
 import { SHOWERS, meteorAt, paintShower, worldMeteorAt } from './shower';
 import { BLENDS, MODES, WASHES } from './wash';
+import { stepEffectTime } from '../effect-clock';
+import {
+  type SkyPixels,
+  type SkyTexel,
+  batchTexelLine,
+  countTexels,
+  getSkyField,
+  getSkyTexel,
+  getTexelFlake,
+  getTexelSquare,
+} from './texel';
 
 /**
  * What a frame of sky is: the lights in it, the wash over it, and the
@@ -35,27 +46,42 @@ function batchLights(
   clock: number,
   strength: number,
   camera?: SkyCamera,
+  texel?: SkyTexel,
 ): void {
   const curtain = CURTAINS[weather];
   const sheen = SHEENS[weather];
 
   if (curtain != null) {
-    const field = curtainField(curtain, clock, camera?.yaw ?? 0);
+    // On the grid the field is one pixel per texel, laid on the texels; otherwise it is stretched smooth
+    const laid = texel == null ? null : getSkyField(texel, width, height);
+    const field = curtainField(
+      curtain,
+      clock,
+      camera?.yaw ?? 0,
+      laid?.wide ?? CURTAIN_WIDE,
+      laid?.tall ?? CURTAIN_TALL,
+      laid != null,
+    );
 
     if (field != null) {
+      const left = laid?.left ?? 0;
+      const top = laid?.top ?? 0;
+      const right = laid == null ? width : left + laid.wide * laid.size;
+      const bottom = laid == null ? height : top + laid.tall * laid.size;
+
       batch.invalidate(field);
       batch.quad(
         field,
-        { x: 0, y: 0, width: CURTAIN_WIDE, height: CURTAIN_TALL },
+        { x: 0, y: 0, width: field.width, height: field.height },
         [
-          { x: 0, y: 0 },
-          { x: width, y: 0 },
-          { x: width, y: height },
-          { x: 0, y: height },
+          { x: left, y: top },
+          { x: right, y: top },
+          { x: right, y: bottom },
+          { x: left, y: bottom },
         ],
         strength,
         undefined,
-        'smooth',
+        laid == null ? 'smooth' : 'pixels',
         'screen',
       );
     }
@@ -83,19 +109,28 @@ function batchLights(
           y: flying.head.y + (flying.back.y - flying.head.y) * share,
         });
 
-        batch.line(
-          shower.colour,
-          along(near),
-          along(far),
-          shower.thickness * zoom * (0.35 + 0.65 * (1 - near)),
-          strength * flying.light * (1 - near) ** 1.6,
-          'screen',
-        );
+        const wide = shower.thickness * zoom * (0.35 + 0.65 * (1 - near));
+        const alpha = strength * flying.light * (1 - near) ** 1.6;
+
+        if (texel == null) {
+          batch.line(shower.colour, along(near), along(far), wide, alpha, 'screen');
+        } else {
+          batchTexelLine(
+            batch,
+            texel,
+            shower.colour,
+            along(near),
+            along(far),
+            wide,
+            alpha,
+            'screen',
+          );
+        }
       }
     }
   }
   if (sheen != null) {
-    batchSheen(batch, width, height, sheen, clock, camera?.yaw ?? 0, strength);
+    batchSheen(batch, width, height, sheen, clock, camera?.yaw ?? 0, strength, texel);
   }
 }
 
@@ -113,10 +148,15 @@ export function batchWash(
   /** Nothing, for a board that lights what it draws rather than veiling it */
   lamps: Lamp[] | null = [],
   camera?: SkyCamera,
+  /** The board's grid: the lights are worked out on it and move on the sprite clock */
+  pixels?: SkyPixels,
 ): boolean {
   if (weather === Weather.Clear || strength <= 0 || !(width > 0) || !(height > 0)) {
     return false;
   }
+  const texel = pixels == null ? undefined : getSkyTexel(pixels);
+  const time = pixels == null ? clock : stepEffectTime(clock);
+
   const wash = WASHES[weather];
   const dark = LAMPLIT[weather];
 
@@ -137,7 +177,7 @@ export function batchWash(
     );
   }
   const flash = FLASHES[weather];
-  const lit = flashAt(weather, clock / 1000);
+  const lit = flashAt(weather, time / 1000);
 
   if (flash != null && lit > 0) {
     batch.solid(
@@ -152,7 +192,7 @@ export function batchWash(
       'screen',
     );
   }
-  batchLights(batch, width, height, weather, clock, strength, camera);
+  batchLights(batch, width, height, weather, time, strength, camera, texel);
   return true;
 }
 
@@ -173,12 +213,16 @@ export function batchSky(
   clock: number,
   strength = 1,
   camera?: SkyCamera,
+  /** The board's grid: every drop is whole texels and the fall moves on the sprite clock */
+  pixels?: SkyPixels,
 ): boolean {
   const fall = FALL_TABLE[weather];
 
   if (fall == null || strength <= 0 || !(width > 0) || !(height > 0)) {
     return false;
   }
+  const texel = pixels == null ? undefined : getSkyTexel(pixels);
+  const time = pixels == null ? clock : stepEffectTime(clock);
   const zoom = zoomFor(width, height);
   const dots = fall.length <= 0;
   const thickness = fall.thickness * zoom;
@@ -203,11 +247,33 @@ export function batchSky(
     alpha: number,
   ): void => {
     if (stamp == null) {
-      batch.line(fall.colour, { x, y }, { x: tipX, y: tipY }, wide, alpha);
+      if (texel == null) {
+        batch.line(fall.colour, { x, y }, { x: tipX, y: tipY }, wide, alpha);
+      } else {
+        batchTexelLine(batch, texel, fall.colour, { x, y }, { x: tipX, y: tipY }, wide, alpha);
+      }
       return;
     }
 
     const across = wide * spread;
+
+    // On the grid a flake is a disc of whole texels, at least one, baked at a pixel per texel
+    if (texel != null) {
+      const count = countTexels(texel, across * 2);
+      const flake = getTexelFlake(count);
+
+      if (flake != null) {
+        batch.quad(
+          flake,
+          { x: 0, y: 0, width: flake.width, height: flake.height },
+          getTexelSquare(texel, x, y, across * 2),
+          alpha,
+          fall.colour,
+          'pixels',
+        );
+      }
+      return;
+    }
 
     batch.quad(
       stamp,
@@ -225,13 +291,13 @@ export function batchSky(
   };
 
   if (camera == null) {
-    eachDrop(width, height, fall, clock, zoom, (x, y, tipX, tipY) => {
+    eachDrop(width, height, fall, time, zoom, (x, y, tipX, tipY) => {
       put(x, y, tipX, tipY, thickness, strength);
     });
     return true;
   }
 
-  eachWorldDrop(width, height, camera, fall, clock, zoom, (x, y, tipX, tipY, scale, weight) => {
+  eachWorldDrop(width, height, camera, fall, time, zoom, (x, y, tipX, tipY, scale, weight) => {
     put(x, y, tipX, tipY, Math.max(0.4, thickness * scale), strength * weight);
   });
   return true;
@@ -313,6 +379,7 @@ export default function paintSky(
 }
 
 export type { Lamp } from './lamp';
+export type { SkyPixels } from './texel';
 export { CAVERN } from './lamp';
 export { FALL_TABLE } from './fall';
 export type { SkyCamera, WorldDrop } from './drops';

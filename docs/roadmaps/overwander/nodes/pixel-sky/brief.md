@@ -1,7 +1,7 @@
 ---
 id: pixel-sky
 title: Overworld sky and weather on the grid
-status: todo
+status: done
 priority: should
 type: feature
 outline: false

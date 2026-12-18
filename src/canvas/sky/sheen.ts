@@ -2,6 +2,8 @@ import Weather from '../../data/overworld/weather';
 import type { Painter } from '../gl/quad-batch';
 import { BLENDS, MODES, type WashMode } from './wash';
 import { sheetOf, tintOf } from './field';
+import { quantizeImage } from '../pixel-look';
+import { type SkyTexel, getSkyField } from './texel';
 
 /** The sheen laid over a wet or a frozen ground */
 /**
@@ -117,14 +119,30 @@ const SHEEN_TURN = 0.5;
 
 let sheenSheet: HTMLCanvasElement | null = null;
 let sheenPixels: ImageData | null = null;
+let sheenKey = '';
+let sheenHeld: Sheen | null = null;
 
 /**
  * The field, written a pixel at a time. Colour goes in the pixel and
  * the light goes in its alpha, so the sheet is stretched and blended
  * rather than read back
  */
-function sheenField(sheen: Sheen, clock: number, yaw: number): HTMLCanvasElement | null {
-  const made = sheetOf(sheenSheet, SHEEN_WIDE, SHEEN_TALL);
+export function sheenField(
+  sheen: Sheen,
+  clock: number,
+  yaw: number,
+  /** The field's size: the fixed one, or the board's grid with the look cut on */
+  wide = SHEEN_WIDE,
+  tall = SHEEN_TALL,
+  cut = false,
+): HTMLCanvasElement | null {
+  // On the grid the clock steps, so a field already worked out for this step is the one on the sheet
+  const key = `${clock}:${yaw}:${wide}:${tall}:${cut}`;
+
+  if (cut && sheenSheet != null && sheenHeld === sheen && sheenKey === key) {
+    return sheenSheet;
+  }
+  const made = sheetOf(sheenSheet, wide, tall);
 
   sheenSheet = made;
 
@@ -135,7 +153,10 @@ function sheenField(sheen: Sheen, clock: number, yaw: number): HTMLCanvasElement
   }
   // Kept rather than made each frame: every pixel of it is written
   // below, so what it arrives holding does not matter
-  const image = sheenPixels ?? into.createImageData(SHEEN_WIDE, SHEEN_TALL);
+  const image =
+    sheenPixels?.width === wide && sheenPixels.height === tall
+      ? sheenPixels
+      : into.createImageData(wide, tall);
 
   sheenPixels = image;
   const seconds = clock / 1000;
@@ -144,15 +165,15 @@ function sheenField(sheen: Sheen, clock: number, yaw: number): HTMLCanvasElement
   const turn = Math.PI * 2;
   let at = 0;
 
-  for (let y = 0; y < SHEEN_TALL; y++) {
-    const down = y / (SHEEN_TALL - 1);
+  for (let y = 0; y < tall; y++) {
+    const down = y / (tall - 1);
     const crown = (1 - down) ** sheen.crown;
     // The bend is the row's, not the pixel's: a band curves because
     // its own line moves as it goes down, not because the colour does
     const bend = Math.sin(down * 5.3 + seconds * sheen.pace * 2.1) * sheen.wobble;
 
-    for (let x = 0; x < SHEEN_WIDE; x++) {
-      const phase = (x / (SHEEN_WIDE - 1)) * sheen.across + down * sheen.down + slide + bend;
+    for (let x = 0; x < wide; x++) {
+      const phase = (x / (wide - 1)) * sheen.across + down * sheen.down + slide + bend;
       const light = (0.5 + 0.5 * Math.sin(phase * sheen.swell * turn)) ** sheen.edge * crown;
       // The spectrum as three offset waves, which is a hue wheel with
       // none of the arithmetic of one
@@ -167,6 +188,11 @@ function sheenField(sheen: Sheen, clock: number, yaw: number): HTMLCanvasElement
       at += 4;
     }
   }
+  if (cut) {
+    quantizeImage(image);
+  }
+  sheenKey = key;
+  sheenHeld = sheen;
   into.putImageData(image, 0, 0);
   return made;
 }
@@ -200,25 +226,41 @@ export function batchSheen(
   clock: number,
   yaw: number,
   strength: number,
+  /** The board's grid, to work the field out one pixel per texel and stamp it nearest */
+  texel?: SkyTexel,
 ): void {
-  const field = sheenField(sheen, clock, yaw);
+  // On the grid the field is one pixel per texel, laid on the texels; otherwise it is stretched smooth
+  const laid = texel == null ? null : getSkyField(texel, width, height);
+  const field = sheenField(
+    sheen,
+    clock,
+    yaw,
+    laid?.wide ?? SHEEN_WIDE,
+    laid?.tall ?? SHEEN_TALL,
+    laid != null,
+  );
 
   if (field == null) {
     return;
   }
+  const left = laid?.left ?? 0;
+  const top = laid?.top ?? 0;
+  const right = laid == null ? width : left + laid.wide * laid.size;
+  const bottom = laid == null ? height : top + laid.tall * laid.size;
+
   batch.invalidate(field);
   batch.quad(
     field,
-    { x: 0, y: 0, width: SHEEN_WIDE, height: SHEEN_TALL },
+    { x: 0, y: 0, width: field.width, height: field.height },
     [
-      { x: 0, y: 0 },
-      { x: width, y: 0 },
-      { x: width, y: height },
-      { x: 0, y: height },
+      { x: left, y: top },
+      { x: right, y: top },
+      { x: right, y: bottom },
+      { x: left, y: bottom },
     ],
     sheen.depth * strength,
     undefined,
-    'smooth',
+    laid == null ? 'smooth' : 'pixels',
     BLENDS[sheen.mode],
   );
 }

@@ -27,6 +27,7 @@ import { findIdName, idOf } from '../../data/yaml';
 import QuadBatch from '../../canvas/gl/quad-batch';
 import type { QuadPoint } from '../../canvas/gl/quad-batch';
 import paintSky, { type Lamp, type SkyCamera, batchSky, batchWash } from '../../canvas/sky';
+import { getBoardGrid, getPictureMiddle } from '../../canvas/pixel-grid';
 import {
   TURN_DEAD_ZONE,
   angleOf,
@@ -385,8 +386,24 @@ function SkyStage(props: SkyStageProps): JSX.Element {
               { x: mark.x - mark.wide, y: mark.y + mark.wide },
             ]);
           }
-          batchWash(batch, width, height, props.weather, clock, props.strength, lamps, camera);
-          batchSky(batch, width, height, props.weather, clock, props.strength, camera);
+          // The weather on the board's sprite grid, as the game draws it
+          const pixels = {
+            grid: getBoardGrid(placed.width, getPictureMiddle(placed), ratio),
+            ratio,
+          };
+
+          batchWash(
+            batch,
+            width,
+            height,
+            props.weather,
+            clock,
+            props.strength,
+            lamps,
+            camera,
+            pixels,
+          );
+          batchSky(batch, width, height, props.weather, clock, props.strength, camera, pixels);
           batch.end();
           return;
         }

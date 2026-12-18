@@ -45,6 +45,9 @@ export function getBattleGrid(
  */
 export function getBoardGrid(width: number, origin: { x: number; y: number }, ratio: number): PixelGrid;
 
+/** The middle of a fitted picture, in CSS pixels: the origin `getBoardGrid` takes. */
+export function getPictureMiddle(picture: { x: number; y: number; width: number; height: number }): { x: number; y: number };
+
 /** The centre of the texel holding a device-pixel point. */
 export function snapToGrid(grid: PixelGrid, x: number, y: number): [number, number];
 
@@ -91,5 +94,6 @@ export function quantizeImage(image: ImageData): void;
 ## Changes
 
 - v1: initial.
+- v2.2 (pixel-sky, additive): `getPictureMiddle`, so the board and the weather demo give `getBoardGrid` the same origin.
 - v2.1 (pixel-lit-scene, additive): `RAMP_LIGHT` and `RAMP_DARK` are exported, so the effect shader writes the ramp in from the same values.
 - v2: functions named with a verb (`createPixelGrid`, `getBattleGrid`, `getBoardGrid`, `createRamp`), as ts-style asks. `getBoardGrid` takes the fitted picture's width, since the board's sprite pixel depends on the screen and `boardView()` does not hold it.

@@ -184,6 +184,7 @@ import {
 } from '../../../canvas/overworld/scenery';
 import { RaidBeacon, beaconCorners, paintRaidBeacon } from '../../../canvas/overworld/beacon';
 import { stepEffectTime } from '../../effect-clock';
+import { getBoardGrid, getPictureMiddle } from '../../pixel-grid';
 
 /**
  * How near the viewer the backdrop is drawn, in the scene's own clip
@@ -4014,10 +4015,13 @@ export default function createChunkView(
 
       batchAmbient(batch, width, height, worldTime(), props.latitude);
 
-      batchWash(batch, width, height, skies.from, clock, 1 - risen, null, sky);
-      batchWash(batch, width, height, skies.to, clock, risen, null, sky);
-      batchSky(batch, width, height, skies.from, clock, 1 - risen, sky);
-      batchSky(batch, width, height, skies.to, clock, risen, sky);
+      // The weather on the sprites' grid, so a drop is as blocky as the pokemon it falls past
+      const pixels = { grid: getBoardGrid(placed.width, getPictureMiddle(placed), ratio), ratio };
+
+      batchWash(batch, width, height, skies.from, clock, 1 - risen, null, sky, pixels);
+      batchWash(batch, width, height, skies.to, clock, risen, null, sky, pixels);
+      batchSky(batch, width, height, skies.from, clock, 1 - risen, sky, pixels);
+      batchSky(batch, width, height, skies.to, clock, risen, sky, pixels);
     }
 
     // A raid site's light is its own, so the night is lifted off it

@@ -1,7 +1,7 @@
 ---
 id: pixel-auras
 title: Aura and sparkle canvases on the sprite's pixels
-status: todo
+status: done
 priority: could
 type: feature
 outline: false
@@ -9,11 +9,12 @@ milestone: later
 size: S
 spike: false
 gate: false
-verify: pnpm exec vitest run test/components/animated-sprite-aura.test.tsx
+verify: pnpm exec vitest run test/components/animated-sprite-aura.test.ts
 owns:
   - src/components/sprites/AnimatedSprite.tsx
   - src/canvas/effects/auras.ts
-  - test/components/animated-sprite-aura.test.tsx
+  - src/components/sprites/aura-frame.ts
+  - test/components/animated-sprite-aura.test.ts
 shared: []
 depends_on:
   - on: pixel-grid

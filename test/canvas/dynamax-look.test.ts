@@ -21,7 +21,7 @@ import {
   paintPuffPixels,
 } from '../../src/canvas/battle/field/dynamax';
 import { ALPHA_STEPS, quantizeImage } from '../../src/canvas/pixel-look';
-import { EFFECT_STEP } from '../../src/canvas/battle/effect-clock';
+import { EFFECT_STEP } from '../../src/canvas/effect-clock';
 
 /**
  * A Dynamaxed pokemon is drawn washed in red, ringed by a glow and

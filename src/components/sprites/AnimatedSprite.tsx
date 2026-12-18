@@ -5,6 +5,7 @@ import settings from '../app/settings';
 import type SpeciesSpriteAnimation from '../../canvas/sprites/species-sprite-animation';
 import speciesSize from '../../canvas/sprites/species-size';
 import loadSpeciesSprite from '../../canvas/sprites/species-sprites';
+import { createAuraFrame, cutToLook, getAuraCanvasSize, takeAuraStep } from './aura-frame';
 import drawSparkle, {
   SPARKLE_FRAME,
   SPARKLE_LIFE,
@@ -181,13 +182,6 @@ function groundOf(drawn: Drawn): JSX.CSSProperties | null {
   };
 }
 
-/**
- * How much sharper the aura canvas is than the box it covers: the
- * wisps are soft shapes, and a one-to-one buffer under a sprite drawn
- * at four times its sheet reads as mush
- */
-const AURA_RESOLUTION = 3;
-
 /** How far an aura reaches past its ground shadow, in the shadow's radii: across, up and down */
 const AURA_ACROSS = 2.4;
 const AURA_UP = 3.5;
@@ -210,6 +204,7 @@ function AuraCanvas(props: {
 }): JSX.Element {
   let canvas: HTMLCanvasElement | undefined;
   let played = 0;
+  const frame = createAuraFrame();
 
   /**
    * The box the aura is painted in, in box pixels: the sprite's own
@@ -240,30 +235,36 @@ function AuraCanvas(props: {
 
       const drawn = props.drawn();
       const area = reach();
-      const context = canvas?.getContext('2d');
+      const context = canvas?.getContext('2d', { willReadFrequently: true });
 
       if (canvas == null || context == null || drawn == null || area == null) {
         return;
       }
 
-      const width = Math.max(1, Math.round(area.width * AURA_RESOLUTION));
-      const height = Math.max(1, Math.round(area.height * AURA_RESOLUTION));
+      // One canvas pixel per sheet pixel, repainted on the sprite clock only
+      const size = getAuraCanvasSize(area);
+      const step = takeAuraStep(frame, played, size);
 
-      if (canvas.width !== width) {
-        canvas.width = width;
+      if (step == null) {
+        return;
       }
-      if (canvas.height !== height) {
-        canvas.height = height;
+      if (canvas.width !== size.width) {
+        canvas.width = size.width;
       }
-      context.clearRect(0, 0, width, height);
+      if (canvas.height !== size.height) {
+        canvas.height = size.height;
+      }
+      context.clearRect(0, 0, size.width, size.height);
       props.paint(
         context,
-        (area.feet[0] - area.x) * AURA_RESOLUTION,
-        (area.feet[1] - area.y) * AURA_RESOLUTION,
-        drawn.shadow.x * AURA_RESOLUTION,
-        drawn.shadow.y * AURA_RESOLUTION,
-        played,
+        area.feet[0] - area.x,
+        area.feet[1] - area.y,
+        drawn.shadow.x,
+        drawn.shadow.y,
+        step,
       );
+      // Cut to the look the battle's effects have, so its pixels are the sprite's
+      cutToLook(context, size.width, size.height);
     }),
   );
 
@@ -286,7 +287,12 @@ function AuraCanvas(props: {
   };
 
   return (
-    <canvas ref={canvas} aria-hidden="true" class="pointer-events-none absolute" style={placed()} />
+    <canvas
+      ref={canvas}
+      aria-hidden="true"
+      class="pointer-events-none absolute"
+      style={{ ...placed(), 'image-rendering': 'pixelated' }}
+    />
   );
 }
 
@@ -313,6 +319,7 @@ const SPARKLE_DOWN = 0.3;
 function SparkleCanvas(props: { drawn: Accessor<Drawn | null>; seed: number }): JSX.Element {
   let canvas: HTMLCanvasElement | undefined;
   let age = 0;
+  const frame = createAuraFrame();
 
   /** The box it is painted in, in box pixels, standing on the pokemon's feet */
   const reach = createMemo(() => {
@@ -343,34 +350,35 @@ function SparkleCanvas(props: { drawn: Accessor<Drawn | null>; seed: number }): 
       age += elapsed;
 
       const area = reach();
-      const context = canvas?.getContext('2d');
+      const context = canvas?.getContext('2d', { willReadFrequently: true });
 
       if (canvas == null || context == null || area == null) {
         return;
       }
 
-      const width = Math.max(1, Math.round(area.width * AURA_RESOLUTION));
-      const height = Math.max(1, Math.round(area.height * AURA_RESOLUTION));
+      const size = getAuraCanvasSize(area);
 
-      if (canvas.width !== width) {
-        canvas.width = width;
-      }
-      if (canvas.height !== height) {
-        canvas.height = height;
-      }
-      context.clearRect(0, 0, width, height);
       if (age > SPARKLE_LIFE) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
         stop();
         return;
       }
-      drawSparkle(
-        context,
-        props.seed,
-        age,
-        (area.feet[0] - area.x) * AURA_RESOLUTION,
-        (area.feet[1] - area.y) * AURA_RESOLUTION,
-        AURA_RESOLUTION,
-      );
+
+      // One canvas pixel per sheet pixel, repainted on the sprite clock only
+      const step = takeAuraStep(frame, age, size);
+
+      if (step == null) {
+        return;
+      }
+      if (canvas.width !== size.width) {
+        canvas.width = size.width;
+      }
+      if (canvas.height !== size.height) {
+        canvas.height = size.height;
+      }
+      context.clearRect(0, 0, size.width, size.height);
+      drawSparkle(context, props.seed, step, area.feet[0] - area.x, area.feet[1] - area.y, 1);
+      cutToLook(context, size.width, size.height);
     });
 
     return stop;
@@ -395,7 +403,12 @@ function SparkleCanvas(props: { drawn: Accessor<Drawn | null>; seed: number }): 
   };
 
   return (
-    <canvas ref={canvas} aria-hidden="true" class="pointer-events-none absolute" style={placed()} />
+    <canvas
+      ref={canvas}
+      aria-hidden="true"
+      class="pointer-events-none absolute"
+      style={{ ...placed(), 'image-rendering': 'pixelated' }}
+    />
   );
 }
 

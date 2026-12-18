@@ -4,7 +4,7 @@ import { type CastLabels, drawCastLabel } from './cast-label';
 import drawFormMark, { wearsFormMark } from './form-mark';
 import { drawTeraBehind, drawTeraJewel, drawTeraOver, teraLookOf } from './terastal';
 import { type GiantBody, drawGiantBehind, drawGiantOver, giantLookOf } from './dynamax';
-import { stepEffectTime } from '../effect-clock';
+import { stepEffectTime } from '../../effect-clock';
 import { COLORS, DYNAMAX_DRAW_SCALE, HIT_REACH, NAMED_RADIUS, TOTEM_DRAW_SCALE } from './metrics';
 import speciesSize from '../../../canvas/sprites/species-size';
 import { type Striking, animationFor } from './motion';

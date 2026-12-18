@@ -9,7 +9,7 @@ milestone: later
 size: L
 spike: false
 gate: true
-verify: pnpm exec vitest run test/canvas/effect-batch-grid.test.ts test/canvas/battle/effect-clock.test.ts test/canvas/battle-visual.test.ts
+verify: pnpm exec vitest run test/canvas/effect-batch-grid.test.ts test/canvas/effect-clock.test.ts test/canvas/battle-visual.test.ts
 owns:
   - src/canvas/three/effect-batch.ts
   - src/canvas/three/battle-scene.ts

@@ -1,4 +1,4 @@
-import { SPRITE_TICK } from '../sprites/sheet';
+import { SPRITE_TICK } from './sprites/sheet';
 
 /**
  * Lit move effects step on the sprite clock: every second sprite tick,

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_FRAME } from '../../../src/battle/mechanics/battle';
+import { MAX_FRAME } from '../../src/battle/mechanics/battle';
 import {
   EFFECT_STEP,
   advanceEffectClock,
   createEffectClock,
   stepEffectTime,
-} from '../../../src/canvas/battle/effect-clock';
-import { SPRITE_TICK } from '../../../src/canvas/sprites/sheet';
+} from '../../src/canvas/effect-clock';
+import { SPRITE_TICK } from '../../src/canvas/sprites/sheet';
 
 /** One battle tick, as the engine runs them */
 const TICK = 1000 / 60;

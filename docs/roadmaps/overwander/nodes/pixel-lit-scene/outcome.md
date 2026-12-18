@@ -7,7 +7,7 @@ Built and measured. The maintainer approved the look on 2026-12-19, with `ALPHA_
 - `effect-batch.ts`: the shader is GLSL 3 now (`glslVersion: GLSL3`, `in`/`out`, `fragColour`), which makes `dFdx` and `dFdy` core rather than an extension. Each fragment works out its texel from `gl_FragCoord` and the `grid` uniform, and shades the quad's uv at the texel's centre, found from the uv's screen derivatives, so the snap holds through the perspective camera. Alpha and the white-hot share are cut with `stepShare` (the steps and the dither written in from `pixel-look.ts`). Colour is cut to the tint's ramp: near black, dark, base or light, by its shade against the tint. `snap(grid, bufferHeight)` sets the grid and keeps it until set again.
 - `battle-scene.ts`: `snap(frontPixel)` builds `getBattleGrid` from the stage and ratio `look` was given, and snaps both `effects` and `decor`, so auras, the shiny sparkle and the battle weather are cut too. It is a call of its own after `look`, not an argument to `begin`, because the front slot's pixel is known only once the slots are placed.
 - `field/draw.ts`: `getFrontPixel(slots)`, the largest base scale on the field (`slot.radius / SPRITE_SCALE_DIVISOR`).
-- `effect-clock.ts` (new): `EFFECT_STEP` is two sprite ticks (12 steps a second). `advanceEffectClock` turns each battle tick's duration into whole steps and carries the rest. `stepEffectTime` holds a running time to its step.
+- `effect-clock.ts` (new, since moved to `src/canvas/` by pixel-auras): `EFFECT_STEP` is two sprite ticks (12 steps a second). `advanceEffectClock` turns each battle tick's duration into whole steps and carries the rest. `stepEffectTime` holds a running time to its step.
 - `field/index.ts`: with a scene, casts advance by the effect clock and decor and weather read the stepped clock. The painted fallback still advances every tick.
 - `pixel-look.ts` exports `RAMP_LIGHT` and `RAMP_DARK` (contract v2.1, additive). `battle.ts` exports `MAX_FRAME` for the timing test.
 
@@ -26,7 +26,7 @@ Built and measured. The maintainer approved the look on 2026-12-19, with `ALPHA_
 
 ## Checks
 
-- `pnpm exec vitest run test/canvas`: 440 pass, including `effect-batch-grid.test.ts` (3) and `battle/effect-clock.test.ts` (4).
+- `pnpm exec vitest run test/canvas`: 440 pass, including `effect-batch-grid.test.ts` (3) and `effect-clock.test.ts` (4).
 - `pnpm typecheck` passes. `oxlint` on the touched files: no errors. One max-depth warning in `draw.ts` line 760 was already there.
 
 ## Review

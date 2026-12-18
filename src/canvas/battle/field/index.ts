@@ -63,7 +63,7 @@ import {
   scaleOf,
   withinSlot,
 } from './draw';
-import { advanceEffectClock, createEffectClock, stepEffectTime } from '../effect-clock';
+import { advanceEffectClock, createEffectClock, stepEffectTime } from '../../effect-clock';
 import type { Spot } from '../../../canvas/three/effect-batch';
 import { spread } from '../../../canvas/battle/moves/__paint';
 import {

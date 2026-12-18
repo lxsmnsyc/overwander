@@ -1,7 +1,7 @@
 ---
 id: pixel-lit-scene
 title: Lit scene on the grid
-status: active
+status: done
 priority: should
 type: feature
 outline: false

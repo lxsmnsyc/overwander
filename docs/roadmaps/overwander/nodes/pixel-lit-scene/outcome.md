@@ -1,6 +1,6 @@
 # Outcome: pixel-lit-scene
 
-Built and measured. Waiting on the maintainer's look review (`gate: true`).
+Built and measured. The maintainer approved the look on 2026-12-19, with `ALPHA_STEPS` kept at 3.
 
 ## Built
 
@@ -29,6 +29,6 @@ Built and measured. Waiting on the maintainer's look review (`gate: true`).
 - `pnpm exec vitest run test/canvas`: 440 pass, including `effect-batch-grid.test.ts` (3) and `battle/effect-clock.test.ts` (4).
 - `pnpm typecheck` passes. `oxlint` on the touched files: no errors. One max-depth warning in `draw.ts` line 760 was already there.
 
-## Open
+## Review
 
-- The maintainer approves the look on a bright and a dark ground (`renders/bright-flamethrower.png`, `renders/dark-flamethrower.png`) and settles the alpha step count (`ALPHA_STEPS`, 3 now).
+- Approved on a bright and a dark ground (`renders/bright-flamethrower.png`, `renders/dark-flamethrower.png`). The maintainer noted the terrain's fog as the one look left off the grid.

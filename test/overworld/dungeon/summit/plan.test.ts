@@ -109,7 +109,7 @@ describe('the Summit plan', () => {
 
     // Plain and Victory Road's three today, each one registered, lowest first
     expect(listed).toContain(PuzzleTheme.Plain);
-    for (const theme of [PuzzleTheme.Boulders, PuzzleTheme.Ledges, PuzzleTheme.Gates]) {
+    for (const theme of [PuzzleTheme.Boulders, PuzzleTheme.Ledges, PuzzleTheme.Ice]) {
       expect(listed).toContain(theme);
     }
     for (const theme of listed) {
@@ -130,7 +130,6 @@ describe('the Summit plan', () => {
     const every = [
       PuzzleTheme.Ice,
       PuzzleTheme.Boulders,
-      PuzzleTheme.Gates,
       PuzzleTheme.Pads,
       PuzzleTheme.Conveyors,
       PuzzleTheme.Barriers,

@@ -25,11 +25,9 @@ const STATE_CAP = 40_000;
 
 /**
  * Themes whose rooms cannot be walked back without moving a piece, built or kept: belts and
- * currents carry the walker on, thin ice breaks, a ledge drops one way, a gate turns when
- * touched. Their back walk is not asked for; the room is still kept, which is asserted
+ * currents carry the walker on, thin ice breaks, a ledge drops one way. Their back walk is not asked for; the room is still kept, which is asserted
  */
 const ONE_WAY = new Set<PuzzleTheme>([
-  PuzzleTheme.Gates,
   PuzzleTheme.Conveyors,
   PuzzleTheme.Cracked,
   PuzzleTheme.Ledges,

@@ -12,7 +12,7 @@ export const enum PuzzleTheme {
   Plain = 0,
   Ice = 1,
   Boulders = 2,
-  Gates = 3,
+  // 3 was Gates, rotating gates, dropped
   Pads = 4,
   Conveyors = 5,
   Barriers = 6,

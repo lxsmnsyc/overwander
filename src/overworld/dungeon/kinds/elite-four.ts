@@ -33,7 +33,7 @@ import type { RunFloorSpec } from '../run-floor';
 
 /**
  * The League tower's floors and its door. Victory Road (floors 0 to 2)
- * is three generated floors, boulders, ledges and gates in that order,
+ * is three generated floors, boulders, ledges and ice in that order,
  * each with two ace trainers in its rooms and an ace on its stairs.
  * Floor 3 is the League itself, one floor of five halls: the four Elite
  * Four members' in order, each joined to the next by a wide staircase

@@ -79,3 +79,4 @@ Done nodes whose folders were removed. Their full text is in git history.
 - dungeon-questions: Answer the open dungeon questions (done, 90438d980, milestone later)
 - pixel-battle-cues: Battle cues on the grid (dropped, milestone later)
 - pixel-canvas-moves: Canvas 2D moves and cues on the grid (dropped, milestone later)
+- puzzle-gates: Rotating gates on the Fortree layout (dropped, milestone later)

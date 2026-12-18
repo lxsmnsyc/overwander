@@ -20,7 +20,6 @@ import { dungeonAt } from '../../../overworld/dungeon/entrances';
 import { findKeyPartner } from '../../../overworld/npcs/partners';
 import { PuzzleTheme, getPuzzle } from '../../../overworld/dungeon/puzzles';
 import { readBoulderRoom, readBoulderState } from '../../../overworld/dungeon/puzzles/boulders';
-import { readGateRoom } from '../../../overworld/dungeon/puzzles/gates';
 import { readLedgeRoom } from '../../../overworld/dungeon/puzzles/ledges';
 import DungeonLayer from './Layer';
 import type { PartyMember } from './hud-text';
@@ -41,7 +40,7 @@ export const enum DemoFloor {
   Lair = 4,
   Hideout = 5,
   Ledges = 6,
-  Gates = 7,
+  // 7 was Gate rooms, dropped with the rotating gates
   Trail = 8,
   Ice = 9,
   Cracked = 10,
@@ -70,7 +69,6 @@ export const DEMO_FLOOR_OPTIONS: { value: DemoFloor; label: string }[] = [
   { value: DemoFloor.Corridor, label: 'Corridor floor' },
   { value: DemoFloor.Puzzle, label: 'Boulder rooms' },
   { value: DemoFloor.Ledges, label: 'Ledge rooms' },
-  { value: DemoFloor.Gates, label: 'Gate rooms' },
   { value: DemoFloor.Ice, label: 'Ice rooms' },
   { value: DemoFloor.Cracked, label: 'Thin ice rooms' },
   { value: DemoFloor.Pads, label: 'Warp pad rooms' },
@@ -233,7 +231,6 @@ function createDemoRun(kind: DungeonKind, floor: number, key?: string): DungeonR
 const PUZZLE_FLOORS = new Map<DemoFloor, { theme: PuzzleTheme; floor: number }>([
   [DemoFloor.Puzzle, { theme: PuzzleTheme.Boulders, floor: 0 }],
   [DemoFloor.Ledges, { theme: PuzzleTheme.Ledges, floor: 1 }],
-  [DemoFloor.Gates, { theme: PuzzleTheme.Gates, floor: 2 }],
   // The themes that move the walker or a piece, shown for their motion
   [DemoFloor.Ice, { theme: PuzzleTheme.Ice, floor: 2 }],
   [DemoFloor.Cracked, { theme: PuzzleTheme.Cracked, floor: 2 }],
@@ -248,13 +245,12 @@ const PUZZLE_FLOORS = new Map<DemoFloor, { theme: PuzzleTheme; floor: number }>(
 const FULL_SHOW: Partial<Record<number, number>> = {
   [PuzzleTheme.Boulders]: 3,
   [PuzzleTheme.Ledges]: 3,
-  [PuzzleTheme.Gates]: 2,
 };
 
 /**
  * How well a puzzle room shows its theme, 0 for not at all: a boulder
  * room with two boulders and its holes or barriers, a ledge room with
- * the most lips, a gate room with the most gates
+ * the most lips
  */
 function scoreShowRoom(puzzle: FloorPuzzle): number {
   const { built } = puzzle;
@@ -271,9 +267,6 @@ function scoreShowRoom(puzzle: FloorPuzzle): number {
 
     // More lips make the room read as a maze of edges
     return count === 0 ? 0 : 1 + Math.min(count, 12);
-  }
-  if (puzzle.theme === PuzzleTheme.Gates) {
-    return readGateRoom(built).gates.length;
   }
   // The other themes show well in any room of theirs
   return 1;
@@ -475,7 +468,7 @@ function drawDemoFloor(pick: DemoFloor): {
       }),
     };
   }
-  // Victory Road's three puzzle floors: boulders, ledges and rotating gates
+  // Victory Road's puzzle floors, and the moving themes shown on its third
   const theme = PUZZLE_FLOORS.get(pick);
 
   if (theme != null) {

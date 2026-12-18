@@ -215,12 +215,12 @@ describe('behind', () => {
 
     expect(closed.behind).toBe(closed.cell);
 
-    // A foe, a stash, the stairs or a gate on that cell stands in the partner's way too
+    // A foe, a stash, the stairs or a door on that cell stands in the partner's way too
     const spot = cellAt(2, 5);
-    const gated = floor.tiles.slice();
+    const doored = floor.tiles.slice();
 
-    gated[spot] = FloorTile.Gate;
-    expect(createFloorWalk({ ...floor, tiles: gated }).behind).toBe(floor.entry);
+    doored[spot] = FloorTile.Door;
+    expect(createFloorWalk({ ...floor, tiles: doored }).behind).toBe(floor.entry);
     expect(createFloorWalk({ ...floor, foes: [{ ...floor.foes[0], cell: spot }] }).behind).toBe(
       floor.entry,
     );

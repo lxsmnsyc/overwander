@@ -11,7 +11,7 @@ import {
   generateFloor,
   isTile,
 } from '../../../../src/overworld/dungeon/floor';
-import { hasKeys, turnDirection } from '../../../../src/overworld/dungeon/grid-search';
+import { hasKeys } from '../../../../src/overworld/dungeon/grid-search';
 import {
   readBoulderRoom,
   readBoulderState,
@@ -22,7 +22,6 @@ import {
   readSpinnerFacing,
   readSpinnerTurns,
 } from '../../../../src/overworld/dungeon/puzzles/conveyors';
-import { readGateRoom } from '../../../../src/overworld/dungeon/puzzles/gates';
 import {
   type BuiltRoom,
   type PuzzleRoomSpec,
@@ -64,7 +63,6 @@ const NAMES: Partial<Record<number, string>> = {
   [PuzzleTheme.Plain]: 'plain',
   [PuzzleTheme.Ice]: 'ice',
   [PuzzleTheme.Boulders]: 'boulders',
-  [PuzzleTheme.Gates]: 'gates',
   [PuzzleTheme.Pads]: 'pads',
   [PuzzleTheme.Conveyors]: 'conveyors',
   [PuzzleTheme.Barriers]: 'barriers',
@@ -91,7 +89,6 @@ const COLOURS: Partial<Record<FloorTile, string>> = {
   [FloorTile.Boulder]: '#e9dcc0',
   [FloorTile.Switch]: '#e9dcc0',
   [FloorTile.Barrier]: '#f2a65a',
-  [FloorTile.Gate]: '#e9dcc0',
   [FloorTile.Door]: '#a0522d',
   [FloorTile.Block]: '#7a6a55',
   [FloorTile.BarrierA]: '#f28b82',
@@ -107,10 +104,6 @@ const COLOURS: Partial<Record<FloorTile, string>> = {
   [FloorTile.Void]: '#2a2630',
   [FloorTile.Plank]: '#d8b878',
 };
-
-/** Each way's step across and down: north, east, south, west */
-const STEP_X = [0, 1, 0, -1];
-const STEP_Y = [-1, 0, 1, 0];
 
 const FIGHTS: FoeSpec[] = [
   { tier: 'room', label: 'one' },
@@ -392,21 +385,6 @@ function drawSample(
     parts.push(
       `<circle cx="${cx}" cy="${cy}" r="${half * 0.8}" fill="#8d6e63" stroke="#4e342e" stroke-width="2"/>`,
     );
-  }
-
-  // Gates: the post and each arm as placed
-  const gates = tryRead(() => readGateRoom(built));
-  for (const gate of gates?.gates ?? []) {
-    const [px, py] = getCentre(gate.pivot);
-    for (const arm of gate.arms) {
-      const way = turnDirection(arm, 0);
-      const dx = STEP_X[way] * size;
-      const dy = STEP_Y[way] * size;
-      parts.push(
-        `<line x1="${px}" y1="${py}" x2="${px + dx}" y2="${py + dy}" stroke="#2f6fd6" stroke-width="${size * 0.3}" stroke-linecap="round"/>`,
-      );
-    }
-    parts.push(`<circle cx="${px}" cy="${py}" r="${half * 0.5}" fill="#1c3f7a"/>`);
   }
 
   // A wing's foes and stashes

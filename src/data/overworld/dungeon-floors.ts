@@ -23,7 +23,7 @@ export const enum FloorTile {
   Boulder = 9,
   Switch = 10,
   Barrier = 11,
-  Gate = 12,
+  // 12 was Gate, the rotating gates' turnstile, dropped
   Door = 13,
   Block = 14,
   BarrierA = 15,

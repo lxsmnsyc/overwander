@@ -37,7 +37,7 @@ case, and shows locked to anybody else.
   each, in the league's order, with two of their trainers on the floor. Floor 8
   is the Champion alone.
 - **Victory Road.** Each road floor has one puzzle theme: boulders on floor 1,
-  ledges on floor 2 and rotating gates on floor 3. Two ace trainers stand in
+  ledges on floor 2 and ice on floor 3. Two ace trainers stand in
   its rooms and one on its stairs. It holds no stash, and each side branch
   ends in one of those two trainers.
 - **Where a climb starts.** A player's first climb of a region's tower starts

@@ -89,16 +89,11 @@ const SOLID = new Set<number>([
   FloorTile.Pillar,
 ]);
 
-/** Tiles a following partner is not stood on: the solid ones, and gates, doors and blocks */
-const NO_STANDING = new Set<number>([...SOLID, FloorTile.Gate, FloorTile.Door, FloorTile.Block]);
+/** Tiles a following partner is not stood on: the solid ones, and doors and blocks */
+const NO_STANDING = new Set<number>([...SOLID, FloorTile.Door, FloorTile.Block]);
 
 /** Tiles a foe cannot see through; a door or block is opaque only while shut */
-const OPAQUE = new Set<number>([
-  FloorTile.Wall,
-  FloorTile.Boulder,
-  FloorTile.Barrier,
-  FloorTile.Gate,
-]);
+const OPAQUE = new Set<number>([FloorTile.Wall, FloorTile.Boulder, FloorTile.Barrier]);
 
 const NOTHING_OPEN: FloorOpenings = { beaten: new Set(), fieldMoves: new Set() };
 

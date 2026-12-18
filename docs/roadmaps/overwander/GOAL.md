@@ -85,6 +85,7 @@ Every eligible pokemon has its Zenith, and the whole UI is redesigned on one des
 - Added 2026-10-27, the e2e specs gone stale while they could not load (found by deps-update) -> e2e-specs.
 - Added 2026-10-31, bringing the code written before ts-style was followed in line with it -> ts-style-sweep.
 - Added 2026-11-04, property, oracle and model-based tests from a review of the fix history -> fuzz-battle, fuzz-world, fuzz-server-model (outline).
+- Decided 2026-12-19, rotating gates -> dropped (puzzle-gates). Neither layout tried forced Fortree's order of turns and no generator was proven, so the theme, its painter and its tests were removed. Victory Road's third floor keeps Ice, and the Summit draws from one theme fewer.
 
 ## Open questions
 

@@ -1,6 +1,21 @@
 # Outcome: pixel-raid-sites
 
-Built and left for look approval (`gate: true`). The status stays `todo` until the maintainer approves the four kinds.
+Built and left for look approval (`gate: true`). The status stays `todo` until the maintainer approves the kinds.
+
+## Second pass: every raid site, at landmark size
+
+After the first review the Alpha, Noble and Tera sites were moved off the sheet onto models too, and every model was drawn larger than its tile.
+
+- New kinds in `RaidBeacon`, each with a lit form (somebody home) and a quiet one:
+  - **Alpha** (`Alpha`, `AlphaQuiet`): trampled earth round a big boulder, loose rocks along the front, and two red eyes over the boulder that blink every few seconds.
+  - **Noble** (`Noble`, `NobleQuiet`): a raised stone ring with a gold ring on it, a red shrine gate across the back, and two braziers in front whose flames run out of step with each other.
+  - **Tera** (`Tera`, `TeraQuiet`): a cluster of crystal (a tall shard and five leaning ones, facets in alternating colours) on a bed of rock, with many-coloured glints flaring round it.
+- `chunk-view` picks the lit or quiet form from the cell's aura (a fight waiting, or a Noble in residence) and no longer draws those three off the sheet or lays the red fight ring under them: the model's own light says it. The won ring still shows.
+- Parts gained a `base` and a `lean` for stones, `facets` colours, boxes (`RaidBlock`) for the gate, and any number of lights, each at its own spot and phase.
+- **Scale.** Each kind's parts are given for one tile and the model is drawn `scale` times larger: 1.6 for dens, 2 for Totem, Alpha and Noble, 1.8 for Tera. The lights and the pool grow with it, except the pillar's and the aura's height.
+- The sheet pictures for Alpha, Noble and Tera stay in `landmarks.yaml` for anything that is not the board.
+
+Renders: `max-scaled.png`, `totem-scaled.png`, `alpha-scaled.png`, `noble-scaled.png`, `tera-scaled.png`.
 
 ## Built
 
@@ -48,13 +63,13 @@ Renders:
 
 ## Checks
 
-- `pnpm exec vitest run test/canvas/overworld/raid-sites-art.test.ts`: 13 pass. The test checks:
+- `pnpm exec vitest run test/canvas/overworld/raid-sites-art.test.ts`: 45 pass after the second pass (13 in the first). The test checks:
   - every kind builds its parts on its own cell;
   - lights stand only over lit kinds;
   - every light and the pool hold only step alphas;
   - texels are square laid back;
   - the light holds still within a step and moves across one.
-- `pnpm exec vitest run test/canvas`: 466 pass.
+- `pnpm exec vitest run test/canvas`: 498 pass after the second pass.
 - `pnpm typecheck` passes; `oxlint` on the touched files is clean (the `max-depth` warnings in `chunk-view` were there before).
 
 ## For review

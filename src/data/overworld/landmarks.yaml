@@ -65,25 +65,27 @@ CaveMouth:
 HoneyTree:
   weight: 15
   picture: honey-tree
-# Both raid sites are drawn in code rather than off the sheet, and take
-# their share of another landmark's rolls (`chunk.ts`) rather than a
-# weight of their own
+# Every raid site is a model in the board's scene
+# (`src/canvas/overworld/beacon.ts`), and takes its share of another
+# landmark's rolls (`chunk.ts`) rather than a weight of their own. The
+# sheet pictures the Alpha, Noble and Tera sites keep are for anything
+# that is not the board
 MaxRaid:
   weight: 0
 Totem:
   weight: 0
-# Carved from the cache rolls like the Max Raid, but drawn off the sheet:
-# a trampled clearing with a red-eyed mark scratched into its rock
+# Carved from the cache rolls like the Max Raid: a trampled clearing
+# round a boulder, with the Alpha's red eyes over it while it is home
 AlphaRaid:
   weight: 0
   picture: alpha
-# Carved from the trainer rolls like the Totem, and drawn off the sheet: a
-# raised stone ring with braziers and a shrine gate
+# Carved from the trainer rolls like the Totem: a raised stone ring with
+# braziers and a shrine gate
 NobleArena:
   weight: 0
   picture: noble
-# Carved from the cache rolls after the Alpha, and drawn off the sheet: a
-# faceted crystal grown out of a bed of rock
+# Carved from the cache rolls after the Alpha: a cluster of faceted
+# crystal grown out of a bed of rock
 TeraRaid:
   weight: 0
   picture: tera

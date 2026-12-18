@@ -193,6 +193,13 @@ import { getBoardGrid, getPictureMiddle } from '../../pixel-grid';
  */
 const BEHIND = 0.99;
 
+/** The sheet's raid landmarks the board draws as models instead */
+const MODELLED_RAIDS: ReadonlySet<Landmark> = new Set([
+  Landmark.AlphaRaid,
+  Landmark.NobleArena,
+  Landmark.TeraRaid,
+]);
+
 /** How much of the night a raid site's light lifts, against how deep the night is */
 const BEACON_NIGHT_LIFT = 1.6;
 
@@ -1177,7 +1184,8 @@ export default function createChunkView(
   const landmarkOn = (index: number): { sheet: BasicSprite; name: string } | null => {
     const kind = props.landmarks.get(index);
 
-    if (kind == null || drawnAsPerson(index)) {
+    // The raid sites are models in the board's scene, not pictures off the sheet
+    if (kind == null || drawnAsPerson(index) || MODELLED_RAIDS.has(kind)) {
       return null;
     }
 
@@ -2862,6 +2870,12 @@ export default function createChunkView(
       if (aura == null) {
         return;
       }
+      // A raid model shows a fight waiting with its own light; only the won ring is laid under it
+      const landmark = props.landmarks.get(index);
+
+      if (aura !== CellAura.Cleared && landmark != null && MODELLED_RAIDS.has(landmark)) {
+        return;
+      }
       animating = true;
       const squash = shadowSquash();
       const picture = paintCellAura(aura, part, clock, squash);
@@ -2888,14 +2902,26 @@ export default function createChunkView(
     const beaconOn = (index: number): RaidBeacon | null => {
       const landmark = props.landmarks.get(index);
 
-      if (landmark === Landmark.Totem) {
-        return RaidBeacon.Totem;
+      const aura = props.auras.get(index);
+
+      // An Alpha, a Noble or a Tera raid lights up only while somebody is home to fight
+      switch (landmark) {
+        case Landmark.Totem:
+          return RaidBeacon.Totem;
+        case Landmark.AlphaRaid:
+          return aura === CellAura.Fight ? RaidBeacon.Alpha : RaidBeacon.AlphaQuiet;
+        case Landmark.NobleArena:
+          return aura === CellAura.Legend ? RaidBeacon.Noble : RaidBeacon.NobleQuiet;
+        case Landmark.TeraRaid:
+          return aura === CellAura.Fight ? RaidBeacon.Tera : RaidBeacon.TeraQuiet;
+        default:
+          break;
       }
       if (landmark !== Landmark.MaxRaid) {
         return null;
       }
       // Won this window: the light goes out until the next boss
-      if (props.auras.get(index) === CellAura.Cleared) {
+      if (aura === CellAura.Cleared) {
         return RaidBeacon.Spent;
       }
       return props.beacons?.get(index) ?? RaidBeacon.Max;

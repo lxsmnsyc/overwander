@@ -16,6 +16,8 @@ import type { Colour } from '../gl/colour';
 import { getGateLight, getGateShade } from '../gate/parts';
 import {
   type RaidBeacon,
+  type RaidBlock,
+  type RaidLight,
   type RaidPixels,
   type RaidSiteParts,
   type RaidStone,
@@ -34,8 +36,9 @@ import {
  *
  * The rocks, the stones and the floor are flat shaded by the same light
  * from the viewer's left shoulder that turns with the camera, and stand in
- * the light at their cell. The pillar or the aura is a quad turned round
- * the upright to face the camera, painted one texel per sprite pixel and
+ * the light at their cell. Each standing light (the pillar, the aura, a
+ * brazier's flame, an Alpha's eyes or a crystal's glints) is a quad turned
+ * round the upright to face the camera, painted one texel per sprite pixel and
  * repainted only when the sprite clock steps. It and the light on the
  * ground are painted light drawn after the night's wash, so a site carries
  * its own light at night. Seen from straight above, the standing light is
@@ -159,8 +162,13 @@ function getSideNormal(one: Point, two: Point, top: Point, centre: Point): Point
   return [nx / length, ny / length, nz / length];
 }
 
-/** One rock or standing stone: its sides, then its flat or pointed top */
+/** One rock, stone, crystal or bowl: its sides, then its flat or pointed top */
 function addStone(into: RaidShape, stone: RaidStone): void {
+  const base = stone.base ?? 0;
+  const rise = stone.height - base;
+  // A leaning stone's top is carried across the ground with its height
+  const shiftX = (stone.lean?.[0] ?? 0) * rise;
+  const shiftZ = (stone.lean?.[1] ?? 0) * rise;
   const foot: Point[] = [];
   const waist: Point[] = [];
 
@@ -170,27 +178,110 @@ function addStone(into: RaidShape, stone: RaidStone): void {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
 
-    foot.push([stone.x + cos * stone.foot, 0, stone.z + sin * stone.foot]);
-    waist.push([stone.x + cos * stone.waist, stone.height, stone.z + sin * stone.waist]);
+    foot.push([stone.x + cos * stone.foot, base, stone.z + sin * stone.foot]);
+    waist.push([
+      stone.x + shiftX + cos * stone.waist,
+      stone.height,
+      stone.z + shiftZ + sin * stone.waist,
+    ]);
   }
+  const centre: Point = [stone.x, base, stone.z];
+  const facets = stone.facets ?? [stone.colour];
 
-  // The sides, foot to waist
+  // The sides, foot to waist, each in its facet's colour
   for (let at = 0; at < stone.sides; at++) {
     const next = (at + 1) % stone.sides;
-    const normal = getSideNormal(foot[at], foot[next], waist[at], [stone.x, 0, stone.z]);
+    const normal = getSideNormal(foot[at], foot[next], waist[at], centre);
 
-    into.quad([foot[at], foot[next], waist[next], waist[at]], stone.colour, normal);
+    into.quad([foot[at], foot[next], waist[next], waist[at]], facets[at % facets.length], normal);
   }
 
   // The top: a fan round the middle, raised to a point where it has one
-  const peak: Point = [stone.x, stone.height + stone.apex, stone.z];
+  const peak: Point = [
+    stone.x + shiftX * (1 + stone.apex / Math.max(rise, 0.01)),
+    stone.height + stone.apex,
+    stone.z + shiftZ * (1 + stone.apex / Math.max(rise, 0.01)),
+  ];
+  const top: Point = [stone.x + shiftX, stone.height, stone.z + shiftZ];
 
   for (let at = 0; at < stone.sides; at++) {
     const next = (at + 1) % stone.sides;
-    const normal =
-      stone.apex > 0 ? getSideNormal(waist[at], waist[next], peak, [stone.x, 0, stone.z]) : UP;
+    const normal = stone.apex > 0 ? getSideNormal(waist[at], waist[next], peak, top) : UP;
 
-    into.triangle([waist[at], waist[next], peak], stone.colour, normal);
+    into.triangle([waist[at], waist[next], peak], facets[(at + 1) % facets.length], normal);
+  }
+}
+
+/** A box square to the cell: its four sides and its top */
+function addBlock(into: RaidShape, block: RaidBlock): void {
+  const west = block.x - block.width / 2;
+  const east = block.x + block.width / 2;
+  const north = block.z - block.depth / 2;
+  const south = block.z + block.depth / 2;
+  const { bottom, top, colour } = block;
+
+  into.quad(
+    [
+      [west, bottom, south],
+      [east, bottom, south],
+      [east, top, south],
+      [west, top, south],
+    ],
+    colour,
+    [0, 0, 1],
+  );
+  into.quad(
+    [
+      [east, bottom, north],
+      [west, bottom, north],
+      [west, top, north],
+      [east, top, north],
+    ],
+    colour,
+    [0, 0, -1],
+  );
+  into.quad(
+    [
+      [east, bottom, south],
+      [east, bottom, north],
+      [east, top, north],
+      [east, top, south],
+    ],
+    colour,
+    [1, 0, 0],
+  );
+  into.quad(
+    [
+      [west, bottom, north],
+      [west, bottom, south],
+      [west, top, south],
+      [west, top, north],
+    ],
+    colour,
+    [-1, 0, 0],
+  );
+  into.quad(
+    [
+      [west, top, south],
+      [east, top, south],
+      [east, top, north],
+      [west, top, north],
+    ],
+    colour,
+    UP,
+  );
+  // Its underside shows where it is a beam held up off the ground
+  if (bottom > 0.1) {
+    into.quad(
+      [
+        [west, bottom, north],
+        [east, bottom, north],
+        [east, bottom, south],
+        [west, bottom, south],
+      ],
+      colour,
+      [0, -1, 0],
+    );
   }
 }
 
@@ -276,6 +367,9 @@ export function buildRaidSiteShape(parts: RaidSiteParts): RaidShape {
   for (const stone of parts.stones) {
     addStone(shape, stone);
   }
+  for (const block of parts.blocks) {
+    addBlock(shape, block);
+  }
   return shape;
 }
 
@@ -292,6 +386,16 @@ function createPixels(width: number, height: number): { texture: DataTexture; pi
   return { texture, pixels: { width, height, data } };
 }
 
+/** One standing light of a kind: its quad, and its picture with the size and step it was painted at */
+interface ModelLight {
+  def: RaidLight;
+  shape: BufferGeometry;
+  texture: DataTexture | null;
+  pixels: RaidPixels | null;
+  size: string;
+  paintedAt: number | null;
+}
+
 /** One kind, built once and shared by every site of it */
 interface Model {
   parts: RaidSiteParts;
@@ -299,12 +403,7 @@ interface Model {
   solid: BufferGeometry;
   /** The camera turn its faces were last shaded for */
   litFor: number | null;
-  /** The standing light's picture, its size, and the step it was painted at */
-  light: DataTexture | null;
-  lightPixels: RaidPixels | null;
-  lightSize: string;
-  paintedAt: number | null;
-  lightShape: BufferGeometry | null;
+  lights: ModelLight[];
   pool: DataTexture | null;
   poolShape: PlaneGeometry | null;
 }
@@ -313,12 +412,12 @@ interface Model {
 interface Standing {
   group: Group;
   solid: MeshBasicMaterial;
-  light: Mesh | null;
-  lightLook: MeshBasicMaterial | null;
+  /** One mesh and look per light of the kind, in the same order */
+  lights: { mesh: Mesh; look: MeshBasicMaterial }[];
   poolLook: MeshBasicMaterial | null;
 }
 
-/** The standing light as a quad on the upright, its foot on the ground and its middle on the cell */
+/** The standing light as a quad on the upright, its foot at its own spot */
 function createLightShape(width: number, height: number): BufferGeometry {
   const half = width / 2;
   const shape = new BufferGeometry();
@@ -354,7 +453,6 @@ export default function createRaidSiteMeshes(scene: Scene): RaidSiteMeshes {
     // The light on the ground is painted once: only its strength moves
     if (parts.pool > 0) {
       const size = getRaidPoolSize(parts);
-
       const made = createPixels(size, size);
 
       paintRaidPool(made.pixels);
@@ -364,17 +462,26 @@ export default function createRaidSiteMeshes(scene: Scene): RaidSiteMeshes {
       poolShape.rotateX(-Math.PI / 2);
     }
 
+    // Each standing light gets its own quad, painted when it is first shown
+    const lights: ModelLight[] = [];
+
+    for (const def of parts.lights) {
+      lights.push({
+        def,
+        shape: createLightShape(def.width, def.height),
+        texture: null,
+        pixels: null,
+        size: '',
+        paintedAt: null,
+      });
+    }
+
     const model: Model = {
       parts,
       shape,
       solid: shape.build(),
       litFor: null,
-      light: null,
-      lightPixels: null,
-      lightSize: '',
-      paintedAt: null,
-      lightShape:
-        parts.light == null ? null : createLightShape(parts.light.width, parts.light.height),
+      lights,
       pool,
       poolShape,
     };
@@ -383,33 +490,33 @@ export default function createRaidSiteMeshes(scene: Scene): RaidSiteMeshes {
     return model;
   }
 
-  /** The standing light's picture at this moment, repainted only on a new step or a new size */
-  function paintLight(model: Model, view: RaidSiteView, clock: number): DataTexture | null {
-    const light = model.parts.light;
-
-    if (light == null) {
-      return null;
-    }
-    const size = getRaidLightSize(light, view.lean);
+  /** A standing light's picture at this moment, repainted only on a new step or a new size */
+  function paintLight(
+    model: Model,
+    light: ModelLight,
+    view: RaidSiteView,
+    clock: number,
+  ): DataTexture {
+    const size = getRaidLightSize(light.def, view.lean);
     const sized = `${size.width}x${size.height}`;
 
-    if (model.light == null || model.lightPixels == null || model.lightSize !== sized) {
+    if (light.texture == null || light.pixels == null || light.size !== sized) {
       const made = createPixels(size.width, size.height);
 
-      model.light?.dispose();
-      model.light = made.texture;
-      model.lightPixels = made.pixels;
-      model.lightSize = sized;
-      model.paintedAt = null;
+      light.texture?.dispose();
+      light.texture = made.texture;
+      light.pixels = made.pixels;
+      light.size = sized;
+      light.paintedAt = null;
     }
     const time = getRaidTime(clock);
 
-    if (model.paintedAt !== time) {
-      paintRaidLight(model.lightPixels, model.parts.beacon, clock);
-      model.light.needsUpdate = true;
-      model.paintedAt = time;
+    if (light.paintedAt !== time) {
+      paintRaidLight(light.pixels, model.parts.beacon, light.def, clock);
+      light.texture.needsUpdate = true;
+      light.paintedAt = time;
     }
-    return model.light;
+    return light.texture;
   }
 
   function createStanding(model: Model): Standing {
@@ -417,25 +524,29 @@ export default function createRaidSiteMeshes(scene: Scene): RaidSiteMeshes {
     const solid = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
     const mesh = new Mesh(model.solid, solid);
 
+    // The solid parts are given for one tile and grown here; the lights already are
+    mesh.scale.setScalar(model.parts.scale);
     mesh.frustumCulled = false;
     group.add(mesh);
 
-    // The standing light and the light on the ground, drawn after the night's wash so it carries
-    let light: Mesh | null = null;
-    let lightLook: MeshBasicMaterial | null = null;
+    // The standing lights and the light on the ground, drawn after the night's wash so they carry
+    const lights: Standing['lights'] = [];
     let poolLook: MeshBasicMaterial | null = null;
 
-    if (model.lightShape != null) {
-      lightLook = new MeshBasicMaterial({
+    for (const light of model.lights) {
+      const look = new MeshBasicMaterial({
         transparent: true,
         depthWrite: false,
         side: DoubleSide,
       });
-      light = new Mesh(model.lightShape, lightLook);
-      light.name = RAID_LIGHT;
-      light.frustumCulled = false;
-      light.renderOrder = LIGHT_ORDER;
-      group.add(light);
+      const quad = new Mesh(light.shape, look);
+
+      quad.name = RAID_LIGHT;
+      quad.frustumCulled = false;
+      quad.renderOrder = LIGHT_ORDER;
+      quad.position.set(light.def.x, light.def.y, light.def.z);
+      group.add(quad);
+      lights.push({ mesh: quad, look });
     }
     if (model.pool != null && model.poolShape != null) {
       poolLook = new MeshBasicMaterial({
@@ -457,7 +568,7 @@ export default function createRaidSiteMeshes(scene: Scene): RaidSiteMeshes {
       group.add(pool);
     }
     scene.add(group);
-    return { group, solid, light, lightLook, poolLook };
+    return { group, solid, lights, poolLook };
   }
 
   function place(
@@ -501,15 +612,15 @@ export default function createRaidSiteMeshes(scene: Scene): RaidSiteMeshes {
         one.solid.color.setRGB(site.light[0], site.light[1], site.light[2]);
       }
 
-      // The standing light faces the camera and moves on the sprite clock
-      if (one.light != null && one.lightLook != null) {
-        const picture = upright ? paintLight(model, view, clock) : null;
+      // Each standing light faces the camera and moves on the sprite clock
+      for (const [at, light] of one.lights.entries()) {
+        const picture = upright ? paintLight(model, model.lights[at], view, clock) : null;
 
-        one.light.visible = picture != null;
-        one.light.rotation.set(0, view.yaw, 0);
-        if (one.lightLook.map !== picture) {
-          one.lightLook.map = picture;
-          one.lightLook.needsUpdate = true;
+        light.mesh.visible = picture != null;
+        light.mesh.rotation.set(0, view.yaw, 0);
+        if (light.look.map !== picture) {
+          light.look.map = picture;
+          light.look.needsUpdate = true;
         }
         moving = true;
       }
@@ -535,15 +646,19 @@ export default function createRaidSiteMeshes(scene: Scene): RaidSiteMeshes {
       for (const one of list) {
         scene.remove(one.group);
         one.solid.dispose();
-        one.lightLook?.dispose();
+        for (const light of one.lights) {
+          light.look.dispose();
+        }
         one.poolLook?.dispose();
       }
     }
     standing.clear();
     for (const model of models.values()) {
       model.solid.dispose();
-      model.light?.dispose();
-      model.lightShape?.dispose();
+      for (const light of model.lights) {
+        light.texture?.dispose();
+        light.shape.dispose();
+      }
       model.pool?.dispose();
       model.poolShape?.dispose();
     }

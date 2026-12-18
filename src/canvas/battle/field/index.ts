@@ -834,6 +834,7 @@ export default function createBattleField(
             bakery,
             lit: true,
             density: stage.scale * sized.ratio,
+            pixel: frontPixel,
             solid: (on: boolean): void => {
               batch.opaque(on);
             },

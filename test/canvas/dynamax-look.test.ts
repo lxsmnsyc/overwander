@@ -12,7 +12,16 @@ import {
 } from '../../src/canvas/battle/field/metrics';
 import { createBattle, createUnit } from '../battle/harness';
 import type Unit from '../../src/battle/unit';
-import { CLOUDS, type GiantBody, type Puff, cloudsOf } from '../../src/canvas/battle/field/dynamax';
+import {
+  CLOUDS,
+  type GiantBody,
+  type Puff,
+  cloudsOf,
+  getPuffTexels,
+  paintPuffPixels,
+} from '../../src/canvas/battle/field/dynamax';
+import { ALPHA_STEPS, quantizeImage } from '../../src/canvas/pixel-look';
+import { EFFECT_STEP } from '../../src/canvas/battle/effect-clock';
 
 /**
  * A Dynamaxed pokemon is drawn washed in red, ringed by a glow and
@@ -30,22 +39,33 @@ interface Written {
   colour: unknown;
   blend: QuadBlend;
   across: number;
+  sampling: unknown;
+  left: number;
+  top: number;
 }
 
 /** A batch that writes down every quad it is handed */
-function recorder(): { onto: SlotBatch; quads: Written[] } {
+function recorder(pixel?: number): { onto: SlotBatch; quads: Written[] } {
   const quads: Written[] = [];
   const painter = {
     quad: (
       picture: unknown,
       _source: unknown,
-      corners: { x: number }[],
+      corners: { x: number; y: number }[],
       _alpha?: number,
       colour?: unknown,
-      _sampling?: unknown,
+      sampling?: unknown,
       blend: QuadBlend = 'over',
     ) => {
-      quads.push({ sheet: picture, colour, blend, across: Math.abs(corners[1].x - corners[0].x) });
+      quads.push({
+        sheet: picture,
+        colour,
+        blend,
+        across: Math.abs(corners[1].x - corners[0].x),
+        sampling,
+        left: corners[0].x,
+        top: corners[0].y,
+      });
     },
     solid: () => {},
     line: () => {},
@@ -61,7 +81,7 @@ function recorder(): { onto: SlotBatch; quads: Written[] } {
 
   return {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    onto: { batch: painter as unknown as Painter, bakery: bakery as unknown as Bakery },
+    onto: { batch: painter as unknown as Painter, bakery: bakery as unknown as Bakery, pixel },
     quads,
   };
 }
@@ -163,8 +183,8 @@ function slotOf(unit: Unit, radius: number, giant: number): Slot {
 }
 
 /** The quads one frame of a slot is drawn with */
-function frameOf(slot: Slot, clock: number): Written[] {
-  const { onto, quads } = recorder();
+function frameOf(slot: Slot, clock: number, pixel?: number): Written[] {
+  const { onto, quads } = recorder(pixel);
 
   drawSlot(canvas().context, slot, new Map(), clock, new Map(), false, onto);
   return quads;
@@ -368,5 +388,71 @@ describe('the storm clouds over a Dynamaxed pokemon', () => {
       expect(party.size).toBeLessThan(PARTY_SLOT);
       expect(boss.size / party.size).toBeCloseTo(BOSS_RADIUS / PARTY_SLOT, 6);
     }
+  });
+});
+
+describe('the clouds on the pixel grid', () => {
+  const PIXEL = 1.5;
+
+  it('bake a puff whose alphas are step levels only, with a solid middle', () => {
+    for (const texels of [2, 9, 24, 64]) {
+      const data = new Uint8ClampedArray(texels * texels * 4);
+
+      paintPuffPixels(data, texels);
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      quantizeImage({ data, width: texels, height: texels } as ImageData);
+
+      const levels = new Set<number>();
+
+      for (let step = 0; step <= ALPHA_STEPS; step++) {
+        levels.add(Math.round((step / ALPHA_STEPS) * 255));
+      }
+      for (let at = 3; at < data.length; at += 4) {
+        expect(levels).toContain(data[at]);
+      }
+      const middle = (Math.floor(texels / 2) * texels + Math.floor(texels / 2)) * 4 + 3;
+
+      // A puff of a few texels is all edge; a larger one has a solid heart
+      if (texels >= 9) {
+        expect(data[middle]).toBe(255);
+      }
+    }
+  });
+
+  it('span a whole number of texels, within bounds', () => {
+    expect(getPuffTexels(30, PIXEL)).toBe(20);
+    expect(getPuffTexels(0.1, PIXEL)).toBe(2);
+    expect(getPuffTexels(10_000, PIXEL)).toBe(64);
+  });
+
+  it('are stamped with nearest sampling, on texel edges, a whole number of texels wide', () => {
+    const { battle, teamA } = createBattle();
+    const unit = createUnit(battle, teamA);
+
+    for (const clock of INSTANTS) {
+      const puffs = frameOf(slotOf(unit, BOSS_RADIUS, 1), clock, PIXEL).filter(
+        (quad) => quad.sheet === PUFF_SHEET,
+      );
+
+      expect(puffs.length).toBeGreaterThan(0);
+      for (const puff of puffs) {
+        expect(puff.sampling).toBe('pixels');
+        expect(puff.across / PIXEL).toBeCloseTo(Math.round(puff.across / PIXEL), 6);
+        expect(puff.left / PIXEL).toBeCloseTo(Math.round(puff.left / PIXEL), 6);
+        expect(puff.top / PIXEL).toBeCloseTo(Math.round(puff.top / PIXEL), 6);
+      }
+    }
+  });
+
+  it('turn on the sprite clock: two instants in one step draw the same frame', () => {
+    const { battle, teamA } = createBattle();
+    const unit = createUnit(battle, teamA);
+    const slot = slotOf(unit, PARTY_SLOT, 1);
+    const early = frameOf(slot, EFFECT_STEP * 10 + 1, PIXEL);
+    const late = frameOf(slot, EFFECT_STEP * 11 - 1, PIXEL);
+    const next = frameOf(slot, EFFECT_STEP * 11 + 1, PIXEL);
+
+    expect(late).toEqual(early);
+    expect(next).not.toEqual(early);
   });
 });

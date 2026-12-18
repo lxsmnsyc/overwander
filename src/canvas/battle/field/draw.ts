@@ -4,6 +4,7 @@ import { type CastLabels, drawCastLabel } from './cast-label';
 import drawFormMark, { wearsFormMark } from './form-mark';
 import { drawTeraBehind, drawTeraJewel, drawTeraOver, teraLookOf } from './terastal';
 import { type GiantBody, drawGiantBehind, drawGiantOver, giantLookOf } from './dynamax';
+import { stepEffectTime } from '../effect-clock';
 import { COLORS, DYNAMAX_DRAW_SCALE, HIT_REACH, NAMED_RADIUS, TOTEM_DRAW_SCALE } from './metrics';
 import speciesSize from '../../../canvas/sprites/species-size';
 import { type Striking, animationFor } from './motion';
@@ -78,6 +79,8 @@ export interface SlotBatch {
   lit?: boolean;
   /** Screen pixels per drawing unit, for art that has to stay sharp */
   density?: number;
+  /** Drawing units per texel of the effects' pixel grid, for art cut to it */
+  pixel?: number;
 }
 
 /** The four corners of a rectangle, for the batch */
@@ -694,7 +697,10 @@ export function drawSlot(
       }
       // Asked for on both renderers: the Dynamax look is drawn off the frame
       const quad = sprite.quadOf(x, y, placement);
-      const look = giantLookOf(slot.giant ?? 0, unit.gigantamax, clock);
+      // The glow's pulse and the clouds' turn step on the sprite clock where
+      // they are cut to the grid; the painted fallback keeps the smooth clock
+      const giantClock = onto == null ? clock : stepEffectTime(clock);
+      const look = giantLookOf(slot.giant ?? 0, unit.gigantamax, giantClock);
       const tera = quad == null ? null : teraLookOf(unit, clock);
       const giant: GiantBody | null =
         look == null || quad == null
@@ -740,14 +746,14 @@ export function drawSlot(
           drawTeraBehind(context, quad, tera, alpha, onto);
         }
         if (giant != null && look != null) {
-          drawGiantBehind(context, giant, look, clock, alpha, onto);
+          drawGiantBehind(context, giant, look, giantClock, alpha, onto);
         }
         // The one picture that hides a move effect passing behind it
         onto.solid?.(true);
         onto.batch.quad(quad.sheet, quad.source, body, alpha);
         onto.solid?.(false);
         if (giant != null && look != null) {
-          drawGiantOver(context, giant, look, clock, alpha, onto);
+          drawGiantOver(context, giant, look, giantClock, alpha, onto);
         }
         if (tera != null) {
           drawTeraOver(context, quad, tera, clock, alpha, onto);

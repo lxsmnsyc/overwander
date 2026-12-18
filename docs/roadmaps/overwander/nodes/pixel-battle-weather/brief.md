@@ -1,7 +1,7 @@
 ---
 id: pixel-battle-weather
 title: Dynamax glow and battle puffs on the grid
-status: todo
+status: done
 priority: could
 type: feature
 outline: false

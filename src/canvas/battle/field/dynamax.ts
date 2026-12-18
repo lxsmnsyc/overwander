@@ -5,6 +5,7 @@ import type { Point } from '../../../canvas/sprites/sheet';
 import type { Baked } from '../../../canvas/bakery';
 import type { SlotBatch } from './draw';
 import { DYNAMAX_GLOW, GIGANTAMAX_GLOW } from './metrics';
+import { quantizeImage } from '../../pixel-look';
 
 /**
  * How a Dynamaxed pokemon looks beyond its size: a red glow round it,
@@ -51,8 +52,16 @@ const FLICKER = 170;
 /** The clouds' own dark red, lit from inside by the glow colour */
 const CLOUD = '#4a0a1c';
 
-/** The size a puff is baked at, which is large enough to stay soft on a boss */
-const PUFF_BAKED = 96;
+/**
+ * How many texels across a puff is baked at, at most and at least. A
+ * puff is baked at the size it is drawn, one texel per pixel of the
+ * effect grid, so its pixels are the grid's
+ */
+const PUFF_TEXELS_MOST = 64;
+const PUFF_TEXELS_LEAST = 2;
+
+/** The texels a puff spans before the grid is known: a stand-in for the 2D-only path */
+const PUFF_TEXELS_FALLBACK = 24;
 
 /** What the look needs of a slot: how far it has grown, and which red it takes */
 export interface GiantLook {
@@ -100,6 +109,13 @@ export function spreadCorners(points: QuadPoint[], factor: number): QuadPoint[] 
   return spread;
 }
 
+/** The three lobes of a puff, against its radius, so a puff reads as cloud rather than as a disc */
+const LOBES = [
+  { dx: 0, dy: 0, r: 1 },
+  { dx: -0.42, dy: 0.18, r: 0.68 },
+  { dx: 0.44, dy: 0.12, r: 0.72 },
+] as const;
+
 /** One lumpy puff around a point, in a colour fading out at its edge */
 function paintPuff(
   context: CanvasRenderingContext2D,
@@ -108,14 +124,7 @@ function paintPuff(
   radius: number,
   colour: string,
 ): void {
-  // Three lobes, so a puff reads as cloud rather than as a disc
-  const lobes = [
-    { dx: 0, dy: 0, r: 1 },
-    { dx: -0.42, dy: 0.18, r: 0.68 },
-    { dx: 0.44, dy: 0.12, r: 0.72 },
-  ];
-
-  for (const lobe of lobes) {
+  for (const lobe of LOBES) {
     const cx = x + lobe.dx * radius;
     const cy = y + lobe.dy * radius;
     const r = lobe.r * radius * 0.62;
@@ -131,10 +140,57 @@ function paintPuff(
   }
 }
 
-/** The puff, white so the batch can tint it */
-function bakePuff(onto: SlotBatch): Baked | null {
-  return onto.bakery.take('dynamax:puff', PUFF_BAKED, (context) => {
-    paintPuff(context, 0, 0, PUFF_BAKED / 2, '#ffffff');
+/**
+ * A white puff `texels` wide into an RGBA buffer, its alpha the lobes'
+ * soft edges, read at each texel's middle. `quantizeImage` then cuts it
+ * to the look
+ */
+export function paintPuffPixels(data: Uint8ClampedArray, texels: number): void {
+  const radius = texels / 2;
+
+  for (let row = 0; row < texels; row++) {
+    for (let column = 0; column < texels; column++) {
+      const x = column + 0.5 - radius;
+      const y = row + 0.5 - radius;
+      let alpha = 0;
+
+      // The densest lobe at this texel: solid to 55% of its reach, then fading
+      for (const lobe of LOBES) {
+        const reach = lobe.r * radius * 0.62;
+        const distance = Math.hypot(x - lobe.dx * radius, y - lobe.dy * radius) / reach;
+        const share = distance <= 0.55 ? 1 : Math.max(0, (1 - distance) / 0.45);
+
+        alpha = Math.max(alpha, share);
+      }
+
+      const at = (row * texels + column) * 4;
+
+      data[at] = 255;
+      data[at + 1] = 255;
+      data[at + 2] = 255;
+      data[at + 3] = Math.round(alpha * 255);
+    }
+  }
+}
+
+/** How many texels a puff of this size spans on the grid */
+export function getPuffTexels(size: number, pixel: number | undefined): number {
+  const texels = pixel == null || pixel <= 0 ? PUFF_TEXELS_FALLBACK : Math.round(size / pixel);
+
+  return Math.min(PUFF_TEXELS_MOST, Math.max(PUFF_TEXELS_LEAST, texels));
+}
+
+/** The puff at one size in texels, white so the batch can tint it, cut to the look */
+function bakePuff(onto: SlotBatch, texels: number): Baked | null {
+  return onto.bakery.take(`dynamax:puff:${texels}`, texels, (context) => {
+    const image = context.createImageData(texels, texels);
+
+    paintPuffPixels(image.data, texels);
+    quantizeImage(image);
+    // Written in the sheet's own pixels: the context is moved to the box's middle
+    const { e, f } = context.getTransform();
+
+    context.putImageData(image, Math.round(e - texels / 2), Math.round(f - texels / 2));
   });
 }
 
@@ -188,7 +244,6 @@ export function cloudsOf(body: GiantBody, clock: number): Puff[][] {
 function stampPuff(
   context: CanvasRenderingContext2D,
   onto: SlotBatch | undefined,
-  piece: Baked | null,
   x: number,
   y: number,
   size: number,
@@ -196,21 +251,32 @@ function stampPuff(
   alpha: number,
   screen: boolean,
 ): void {
-  if (onto != null && piece != null) {
-    const half = size / 2;
+  if (onto != null) {
+    const texels = getPuffTexels(size, onto.pixel);
+    const piece = bakePuff(onto, texels);
+
+    if (piece == null) {
+      return;
+    }
+
+    // Laid on the grid: its corner on a texel edge, one baked pixel a texel
+    const pixel = onto.pixel != null && onto.pixel > 0 ? onto.pixel : size / texels;
+    const span = texels * pixel;
+    const left = Math.round((x - span / 2) / pixel) * pixel;
+    const top = Math.round((y - span / 2) / pixel) * pixel;
 
     onto.batch.quad(
       onto.bakery.sheet,
       piece,
       [
-        { x: x - half, y: y - half },
-        { x: x + half, y: y - half },
-        { x: x + half, y: y + half },
-        { x: x - half, y: y + half },
+        { x: left, y: top },
+        { x: left + span, y: top },
+        { x: left + span, y: top + span },
+        { x: left, y: top + span },
       ],
       alpha,
       colour,
-      'smooth',
+      'pixels',
       screen ? 'screen' : 'over',
     );
     return;
@@ -234,7 +300,6 @@ function drawClouds(
   front: boolean,
   onto: SlotBatch | undefined,
 ): void {
-  const piece = onto == null ? null : bakePuff(onto);
   const shown = alpha * look.share;
 
   for (const cloud of cloudsOf(body, clock)) {
@@ -242,12 +307,11 @@ function drawClouds(
       if (puff.front !== front) {
         continue;
       }
-      stampPuff(context, onto, piece, puff.x, puff.y, puff.size, CLOUD, shown * CLOUD_ALPHA, false);
+      stampPuff(context, onto, puff.x, puff.y, puff.size, CLOUD, shown * CLOUD_ALPHA, false);
       // The red light inside, flaring now and then
       stampPuff(
         context,
         onto,
-        piece,
         puff.x,
         puff.y + puff.size * 0.12,
         puff.size * 0.75,

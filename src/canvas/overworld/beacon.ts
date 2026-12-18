@@ -1,19 +1,24 @@
-import { CELL } from './metrics';
-import type { AuraPart } from './scenery';
+import { stepEffectTime } from '../effect-clock';
+import { stepAlpha } from '../pixel-look';
+import { SPRITE_STANDS } from './metrics';
 
 /**
- * The two raid sites that are drawn in code rather than off the sheet.
+ * The raid sites as one-tile models, the way the dungeon gate is built.
  *
- * A Max Raid is a den the way Sword and Shield drew one: a ring of
- * rock round a hole in the ground with a pillar of light standing out
- * of it, red, or purple and brighter for a Gigantamax. A Totem's trial
- * site is four standing stones round a worn floor with the Totem's
- * gold-orange aura flickering over it. Each is painted once a frame
- * per kind, in two halves like a landmark's aura: what lies on the
- * ground, and what stands up over it
+ * A Max Raid is a den: a ring of rocks round a hole in the ground with a
+ * pillar of light standing out of it, red, or purple and brighter for a
+ * Gigantamax, and gone dark once this player has cleared it. A Totem's
+ * trial site is a worn stone floor with a gold ring on it, four standing
+ * stones round it, and the Totem's aura flickering over it.
+ *
+ * This module holds what each kind is made of, in cells, and paints the
+ * light into pixels one texel per sprite pixel. The board's scene builds
+ * the geometry from it ([raid-site-mesh.ts](../three/raid-site-mesh.ts)).
+ * Units are cells, the origin the middle of the cell on the ground, `x`
+ * east, `z` south and `y` up.
  */
 
-/** Which picture a raid site is painted as */
+/** Which kind of raid site a cell is */
 export const enum RaidBeacon {
   /** A Max Raid's red pillar */
   Max = 0,
@@ -27,455 +32,391 @@ export const enum RaidBeacon {
 
 type Ink = readonly [number, number, number];
 
-const INKS: Record<RaidBeacon, { glow: Ink; core: Ink; strength: number }> = {
+interface RaidInk {
+  glow: Ink;
+  core: Ink;
+  /** How bright the light is drawn, 0 for none */
+  strength: number;
+}
+
+const INKS: Record<RaidBeacon, RaidInk> = {
   [RaidBeacon.Max]: { glow: [236, 40, 64], core: [255, 196, 200], strength: 1 },
   [RaidBeacon.Gigantamax]: { glow: [178, 64, 255], core: [244, 210, 255], strength: 1.35 },
   [RaidBeacon.Totem]: { glow: [255, 150, 36], core: [255, 236, 170], strength: 1 },
   [RaidBeacon.Spent]: { glow: [120, 40, 50], core: [160, 120, 120], strength: 0 },
 };
 
-/** How big the picture is painted, and where its ground point sits in it */
-const PAINTED_WIDTH = 224;
-const PAINTED_HEIGHT = 768;
-const ORIGIN_Y = 0.92;
+/** A rock or standing stone: a prism narrowing from its foot to its waist, with a flat or pointed top */
+export interface RaidStone {
+  x: number;
+  z: number;
+  /** How many sides, and how far round the first corner is turned, in radians */
+  sides: number;
+  turn: number;
+  /** The radius at the ground and at the top of the sides */
+  foot: number;
+  waist: number;
+  /** Where the sides end, and how far the point rises over that (0 for a flat top) */
+  height: number;
+  apex: number;
+  colour: string;
+}
 
-/** How many cells across the picture spans on the board */
-const SPAN_CELLS = 4.4;
+/** A flat disc lying on the ground */
+export interface RaidDisc {
+  radius: number;
+  /** How high it lies, a hair over the ground so it draws over it */
+  y: number;
+  colour: string;
+  /** Whether it gives its own light, so the night does not darken it */
+  lit: boolean;
+}
 
-/** The painted cell, and the hole's radius, in painted pixels */
-const PAINTED_CELL = PAINTED_WIDTH / SPAN_CELLS;
-const HOLE = PAINTED_CELL * 0.72;
+/** A light standing up out of the site, a quad turned round the upright to face the camera */
+export interface RaidLight {
+  /** How wide the quad is at its foot, and how tall, in cells */
+  width: number;
+  height: number;
+  /** Which picture is painted into it */
+  shape: 'pillar' | 'aura';
+}
 
-/** How wide the beam stands against the hole: a shaft of light rather than a wall of it */
-const BEAM = 0.5;
+/** Everything one kind is made of */
+export interface RaidSiteParts {
+  beacon: RaidBeacon;
+  stones: RaidStone[];
+  /** The discs on the ground, lowest first: the floor or the hole, then the ring or the light in it */
+  discs: RaidDisc[];
+  /** The ring a trial floor has painted on it, as the inner and outer radius, or null */
+  ring: { inner: number; outer: number; y: number; colour: string } | null;
+  light: RaidLight | null;
+  /** The light thrown on the ground round it, its radius, or 0 for none */
+  pool: number;
+  /** The light's colours, `#rrggbb` */
+  glow: string;
+  core: string;
+}
+
+/** The den's hole and the ring of rocks round it */
+const HOLE = 0.3;
+const RIM = 0.4;
+const RIM_ROCKS = 11;
+
+/** The trial floor, its ring, and the stones at its corners */
+const FLOOR = 0.44;
+const FLOOR_HEIGHT = 0.035;
+const TRIAL_STONES = 4;
+const TRIAL_REACH = 0.4;
+
+/** How tall the den's pillar stands, in cells: up out of the top of the screen, as it always did */
+export const PILLAR_HEIGHT = 24;
+
+/** How wide the pillar is at its foot, in cells */
+const PILLAR_WIDTH = 0.9;
+
+/** The Totem's aura, in cells */
+const AURA_WIDTH = 1.1;
+const AURA_HEIGHT = 3.4;
+
+/** How far the light on the ground reaches, in cells */
+const POOL_REACH = 0.95;
 
 /** How long a mote takes to climb, a shimmer to pass, and a flame to flicker, in ms */
 const MOTE_RISE = 2600;
 const SHIMMER = 1400;
 const FLICKER = 900;
-
 const MOTES = 9;
 
-/** The rocks round a den's rim, and the stones round a trial floor */
-const RIM_ROCKS = 11;
-const TRIAL_STONES = 4;
+const ROCK = '#7d746a';
+const DARK_HOLE = '#1a1312';
+const TRIAL_FLOOR = '#8c8173';
+const TRIAL_STONE = '#9a9084';
 
-function rgba([red, green, blue]: Ink, alpha: number): string {
-  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
-}
-
-/** A small stand-in for randomness that is the same every frame, so a rock keeps its shape */
+/** A stand-in for randomness that is the same every frame, so a rock keeps its shape */
 function jitter(seed: number): number {
   const value = Math.sin(seed * 12.9898) * 43758.5453;
 
   return value - Math.floor(value);
 }
 
-/** One lump of rock: an uneven polygon, lit from above */
-function rock(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  size: number,
-  seed: number,
-): void {
-  const corners = 6;
-
-  context.beginPath();
-  for (let at = 0; at < corners; at++) {
-    const angle = (at / corners) * Math.PI * 2 + jitter(seed + at) * 0.6;
-    const reach = size * (0.75 + jitter(seed * 3 + at) * 0.4);
-    const px = x + Math.cos(angle) * reach;
-    const py = y + Math.sin(angle) * reach * 0.8;
-
-    if (at === 0) {
-      context.moveTo(px, py);
-    } else {
-      context.lineTo(px, py);
-    }
-  }
-  context.closePath();
-
-  const shade = context.createLinearGradient(x, y - size, x, y + size);
-
-  shade.addColorStop(0, '#a49a8e');
-  shade.addColorStop(0.55, '#6e655c');
-  shade.addColorStop(1, '#3f3934');
-  context.fillStyle = shade;
-  context.fill();
-  context.strokeStyle = 'rgba(30, 24, 20, 0.85)';
-  context.lineWidth = size * 0.14;
-  context.stroke();
+function toHex([red, green, blue]: Ink): string {
+  return `#${((1 << 24) | (red << 16) | (green << 8) | blue).toString(16).slice(1)}`;
 }
 
-/** The den on the ground: a glow on the earth, the hole, and its ring of rock */
-function paintDenGround(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  squash: number,
-  now: number,
-  beacon: RaidBeacon,
-): void {
+/** What a kind is made of, the same every time it is asked */
+export function getRaidSiteParts(beacon: RaidBeacon): RaidSiteParts {
   const ink = INKS[beacon];
-  const lit = ink.strength > 0;
-  const breath = 0.85 + 0.15 * Math.sin((now / SHIMMER) * Math.PI * 2);
+  const glow = toHex(ink.glow);
+  const core = toHex(ink.core);
 
-  context.save();
-  context.translate(x, y);
-  context.scale(1, squash);
+  if (beacon === RaidBeacon.Totem) {
+    // Four standing stones on the floor's corners, pointed on top
+    const stones: RaidStone[] = [];
 
-  if (lit) {
-    // Light thrown on the ground round the rim, so the den reads at night too
-    const spill = context.createRadialGradient(0, 0, HOLE * 0.5, 0, 0, HOLE * 2.6);
+    for (let at = 0; at < TRIAL_STONES; at++) {
+      const angle = (at / TRIAL_STONES) * Math.PI * 2 + Math.PI / 4;
 
-    spill.addColorStop(0, rgba(ink.glow, 0.55 * breath * ink.strength));
-    spill.addColorStop(1, rgba(ink.glow, 0));
-    context.fillStyle = spill;
-    context.beginPath();
-    context.arc(0, 0, HOLE * 2.6, 0, Math.PI * 2);
-    context.fill();
+      stones.push({
+        x: Math.cos(angle) * TRIAL_REACH,
+        z: Math.sin(angle) * TRIAL_REACH,
+        sides: 4,
+        turn: angle,
+        foot: 0.1,
+        waist: 0.075,
+        height: FLOOR_HEIGHT + 0.75,
+        apex: 0.12,
+        colour: TRIAL_STONE,
+      });
+    }
+    return {
+      beacon,
+      stones,
+      discs: [{ radius: FLOOR, y: FLOOR_HEIGHT, colour: TRIAL_FLOOR, lit: false }],
+      ring: { inner: 0.24, outer: 0.29, y: FLOOR_HEIGHT + 0.002, colour: core },
+      light: { width: AURA_WIDTH, height: AURA_HEIGHT, shape: 'aura' },
+      pool: POOL_REACH,
+      glow,
+      core,
+    };
   }
 
-  // The hole, lit from below where something is in it
-  const hole = context.createRadialGradient(0, 0, 0, 0, 0, HOLE);
-
-  hole.addColorStop(0, lit ? rgba(ink.core, 0.95) : 'rgba(20, 14, 14, 1)');
-  hole.addColorStop(0.45, lit ? rgba(ink.glow, 0.9) : 'rgba(26, 20, 18, 1)');
-  hole.addColorStop(1, 'rgba(24, 16, 16, 1)');
-  context.fillStyle = hole;
-  context.beginPath();
-  context.arc(0, 0, HOLE, 0, Math.PI * 2);
-  context.fill();
-
-  // The ring of rock, back half first so the front rocks sit over it
-  const order: number[] = [];
+  // A ring of rocks round the hole, each its own size and shape
+  const stones: RaidStone[] = [];
 
   for (let at = 0; at < RIM_ROCKS; at++) {
-    order.push(at);
-  }
-  order.sort(
-    (one, two) =>
-      Math.sin((one / RIM_ROCKS) * Math.PI * 2) - Math.sin((two / RIM_ROCKS) * Math.PI * 2),
-  );
-  for (const at of order) {
     const angle = (at / RIM_ROCKS) * Math.PI * 2;
-    const size = HOLE * (0.4 + jitter(at + 1) * 0.18);
+    const size = 0.09 + jitter(at + 1) * 0.05;
 
-    rock(context, Math.cos(angle) * HOLE * 1.18, Math.sin(angle) * HOLE * 1.18, size, at + 7);
+    stones.push({
+      x: Math.cos(angle) * RIM,
+      z: Math.sin(angle) * RIM,
+      sides: 5 + (at % 2),
+      turn: jitter(at + 7) * Math.PI,
+      foot: size,
+      waist: size * (0.55 + jitter(at + 3) * 0.2),
+      height: 0.1 + jitter(at + 5) * 0.1,
+      apex: 0,
+      colour: ROCK,
+    });
   }
-  context.restore();
+  const lit = ink.strength > 0;
+  const discs: RaidDisc[] = [{ radius: HOLE + 0.03, y: 0.004, colour: DARK_HOLE, lit: false }];
+
+  // Something in the hole lights it from below
+  if (lit) {
+    discs.push({ radius: HOLE * 0.8, y: 0.006, colour: glow, lit: true });
+    discs.push({ radius: HOLE * 0.35, y: 0.008, colour: core, lit: true });
+  }
+  return {
+    beacon,
+    stones,
+    discs,
+    ring: null,
+    light: lit
+      ? {
+          width: PILLAR_WIDTH * (beacon === RaidBeacon.Gigantamax ? 1.2 : 1),
+          height: PILLAR_HEIGHT,
+          shape: 'pillar',
+        }
+      : null,
+    pool: lit ? POOL_REACH : 0,
+    glow,
+    core,
+  };
 }
 
-/** The pillar over a den: a soft halo, a body and a white core, shimmering, with motes rising */
-function paintDenBeam(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  now: number,
-  beacon: RaidBeacon,
-): void {
-  const ink = INKS[beacon];
+/**
+ * The time the light is painted at: the board's clock held to its step,
+ * so the pulse, the motes and the flicker move only on the sprite clock
+ */
+export function getRaidTime(clock: number): number {
+  return stepEffectTime(clock);
+}
 
-  if (ink.strength === 0) {
+/** How bright the light on the ground is at this moment, 0.85 to 1, on the sprite clock */
+export function getRaidPulse(beacon: RaidBeacon, clock: number): number {
+  const time = getRaidTime(clock);
+  const period = beacon === RaidBeacon.Totem ? FLICKER : SHIMMER;
+
+  return 0.85 + 0.15 * Math.sin((time / period) * Math.PI * 2);
+}
+
+/**
+ * The size a light is painted at, one texel per sprite pixel as it stands
+ * on screen. A height standing upright is drawn `cos(lean)` as tall as it
+ * is, so it gets that many fewer rows and its texels stay square
+ */
+export function getRaidLightSize(
+  light: RaidLight,
+  lean: number,
+): { width: number; height: number } {
+  const upright = Math.max(0.05, Math.cos(lean));
+
+  return {
+    width: Math.max(1, Math.round(light.width * SPRITE_STANDS)),
+    height: Math.max(1, Math.round(light.height * SPRITE_STANDS * upright)),
+  };
+}
+
+/** Pixels to paint into: `ImageData`, or anything shaped like it */
+export interface RaidPixels {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+
+/** Lay a colour at a pixel, keeping the brighter of what is there, with the alpha cut to its step */
+function put(into: RaidPixels, x: number, y: number, ink: Ink, alpha: number): void {
+  if (x < 0 || y < 0 || x >= into.width || y >= into.height) {
     return;
   }
-  const top = 0;
-  const shimmer = Math.sin((now / SHIMMER) * Math.PI * 2);
+  const stepped = stepAlpha(alpha, x, y);
+  const at = (y * into.width + x) * 4;
 
-  context.save();
+  if (stepped <= 0 || stepped * 255 < into.data[at + 3]) {
+    return;
+  }
+  into.data[at] = ink[0];
+  into.data[at + 1] = ink[1];
+  into.data[at + 2] = ink[2];
+  into.data[at + 3] = Math.round(stepped * 255);
+}
 
-  // A flare where the beam leaves the hole, so the two read as one
-  const flare = context.createRadialGradient(x, y, 0, x, y, HOLE);
+/** The den's pillar: a halo, a body and a core, shimmering, with a band climbing it and motes rising */
+function paintPillar(into: RaidPixels, ink: RaidInk, time: number, beacon: RaidBeacon): void {
+  const { width, height } = into;
+  const middle = width / 2;
+  const shimmer = 1 + Math.sin((time / SHIMMER) * Math.PI * 2) * 0.06;
+  const band = (time / (SHIMMER * 2)) % 1;
 
-  flare.addColorStop(0, rgba(ink.core, 0.9));
-  flare.addColorStop(0.4, rgba(ink.glow, 0.55));
-  flare.addColorStop(1, rgba(ink.glow, 0));
-  context.fillStyle = flare;
-  context.beginPath();
-  context.ellipse(x, y, HOLE, HOLE * 0.55, 0, 0, Math.PI * 2);
-  context.fill();
+  // Row by row from the foot up, each narrower and fainter toward the top
+  for (let row = 0; row < height; row++) {
+    const up = row / Math.max(1, height - 1);
+    const y = height - 1 - row;
+    const narrow = (1 - up * 0.2) * shimmer;
+    const fade = up < 0.55 ? 1 - (up / 0.55) * 0.3 : 0.7 * (1 - (up - 0.55) / 0.45);
+    // The band climbing the beam, so it reads as moving
+    const lift = Math.max(0, 1 - Math.abs(up - band) * 14) * 0.35 * (1 - band);
 
-  // Halo, body and core, each narrower and brighter than the last
-  for (const [width, alpha, colour] of [
-    [HOLE * 1.5 * BEAM, 0.35, ink.glow],
-    [HOLE * 0.95 * BEAM, 0.6, ink.glow],
-    [HOLE * 0.34 * BEAM, 0.95, ink.core],
-  ] as const) {
-    const half = width * (1 + shimmer * 0.06) * (beacon === RaidBeacon.Gigantamax ? 1.2 : 1);
-    const column = context.createLinearGradient(0, y, 0, top);
-    const strength = Math.min(1, alpha * ink.strength);
+    for (let x = 0; x < width; x++) {
+      const from = Math.abs(x + 0.5 - middle) / middle / narrow;
 
-    column.addColorStop(0, rgba(colour, strength));
-    column.addColorStop(0.55, rgba(colour, strength * 0.7));
-    column.addColorStop(1, rgba(colour, 0));
-    context.fillStyle = column;
-    context.beginPath();
-    context.moveTo(x - half, y);
-    context.lineTo(x - half * 0.8, top);
-    context.lineTo(x + half * 0.8, top);
-    context.lineTo(x + half, y);
-    context.closePath();
-    context.fill();
+      if (from > 1) {
+        continue;
+      }
+      if (from < 0.24) {
+        put(into, x, y, ink.core, Math.min(1, (0.95 + lift) * ink.strength) * fade);
+      } else if (from < 0.62) {
+        put(into, x, y, ink.glow, Math.min(1, (0.6 + lift) * ink.strength) * fade);
+      } else {
+        put(into, x, y, ink.glow, Math.min(1, 0.35 * ink.strength) * fade);
+      }
+    }
   }
 
-  // A brighter band climbing the beam, so it reads as moving rather than painted on
-  const band = (now / (SHIMMER * 2)) % 1;
-  const bandY = y - band * (y - top);
-  const bandGlow = context.createRadialGradient(x, bandY, 0, x, bandY, HOLE * 1.1 * BEAM);
-
-  bandGlow.addColorStop(0, rgba(ink.core, 0.35 * (1 - band) * ink.strength));
-  bandGlow.addColorStop(1, rgba(ink.core, 0));
-  context.fillStyle = bandGlow;
-  context.fillRect(
-    x - HOLE * 1.2 * BEAM,
-    bandY - HOLE * 1.2 * BEAM,
-    HOLE * 2.4 * BEAM,
-    HOLE * 2.4 * BEAM,
-  );
-
-  // Motes drifting up out of the hole
+  // Motes drifting up out of the hole, a texel each
   const motes = beacon === RaidBeacon.Gigantamax ? MOTES + 4 : MOTES;
 
   for (let mote = 0; mote < motes; mote++) {
-    const phase = (now / MOTE_RISE + mote / motes) % 1;
-    const sway = Math.sin(now / 600 + mote * 2.3) * HOLE * 0.6 * BEAM;
-    const mx = x + (jitter(mote + 3) - 0.5) * HOLE * 1.8 * BEAM + sway * phase;
-    const my = y - phase * (y - top) * 0.75;
-    const size = HOLE * 0.13 * (1 - phase * 0.5);
+    const phase = (time / MOTE_RISE + mote / motes) % 1;
+    const sway = Math.sin(time / 600 + mote * 2.3) * middle * 0.5 * phase;
+    const x = Math.floor(middle + (jitter(mote + 3) - 0.5) * width * 0.9 + sway);
+    const y = Math.floor(height - 1 - phase * height * 0.3);
 
-    context.fillStyle = rgba(ink.core, Math.sin(phase * Math.PI) * 0.9);
-    context.beginPath();
-    context.arc(mx, my, size, 0, Math.PI * 2);
-    context.fill();
+    put(into, x, y, ink.core, Math.sin(phase * Math.PI));
   }
-  context.restore();
 }
 
-/** The trial floor: worn stone with a ring painted on it, and four standing stones round it */
-function paintTrialGround(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  squash: number,
-  now: number,
-): void {
-  const ink = INKS[RaidBeacon.Totem];
-  const breath = 0.8 + 0.2 * Math.sin((now / FLICKER) * Math.PI * 2);
-
-  context.save();
-  context.translate(x, y);
-  context.scale(1, squash);
-
-  const spill = context.createRadialGradient(0, 0, HOLE * 0.4, 0, 0, HOLE * 2.4);
-
-  spill.addColorStop(0, rgba(ink.glow, 0.5 * breath));
-  spill.addColorStop(1, rgba(ink.glow, 0));
-  context.fillStyle = spill;
-  context.beginPath();
-  context.arc(0, 0, HOLE * 2.4, 0, Math.PI * 2);
-  context.fill();
-
-  // The floor, a flagged disc
-  context.fillStyle = '#8c8173';
-  context.strokeStyle = 'rgba(40, 32, 26, 0.9)';
-  context.lineWidth = HOLE * 0.1;
-  context.beginPath();
-  context.arc(0, 0, HOLE * 1.7, 0, Math.PI * 2);
-  context.fill();
-  context.stroke();
-
-  context.strokeStyle = rgba(ink.core, 0.9);
-  context.lineWidth = HOLE * 0.12;
-  context.beginPath();
-  context.arc(0, 0, HOLE * 1.1, 0, Math.PI * 2);
-  context.stroke();
-  context.restore();
-}
-
-/** One standing stone, drawn upright rather than on the ground */
-function standingStone(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  tall: number,
-): void {
-  const wide = tall * 0.24;
-  const face = context.createLinearGradient(x - wide, 0, x + wide, 0);
-
-  face.addColorStop(0, '#7b7166');
-  face.addColorStop(0.5, '#b1a697');
-  face.addColorStop(1, '#5d554d');
-  context.fillStyle = face;
-  context.strokeStyle = 'rgba(30, 24, 20, 0.9)';
-  context.lineWidth = wide * 0.16;
-  context.beginPath();
-  context.moveTo(x - wide, y);
-  context.lineTo(x - wide * 0.8, y - tall * 0.85);
-  context.lineTo(x, y - tall);
-  context.lineTo(x + wide * 0.8, y - tall * 0.85);
-  context.lineTo(x + wide, y);
-  context.closePath();
-  context.fill();
-  context.stroke();
-}
-
-/** The stones and the Totem's aura over the floor, flickering like a flame */
-function paintTrialAir(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  squash: number,
-  now: number,
-  part: 'back' | 'front',
-): void {
-  const ink = INKS[RaidBeacon.Totem];
-  const reach = HOLE * 1.75;
-
-  // The stones on the far side of the floor stand behind the aura, the near ones in front
-  for (let at = 0; at < TRIAL_STONES; at++) {
-    const angle = (at / TRIAL_STONES) * Math.PI * 2 + Math.PI / 4;
-    const near = Math.sin(angle) > 0;
-
-    if (near !== (part === 'front')) {
-      continue;
-    }
-    standingStone(
-      context,
-      x + Math.cos(angle) * reach,
-      y + Math.sin(angle) * reach * squash,
-      HOLE * 1.6,
-    );
-  }
-  if (part === 'front') {
-    return;
-  }
-
-  context.save();
-
-  // Tongues of the aura, each wavering on its own clock
+/** The Totem's aura: tongues of flame, each wavering on its own clock, a heart and motes */
+function paintAura(into: RaidPixels, ink: RaidInk, time: number): void {
+  const { width, height } = into;
   const tongues = 5;
 
   for (let tongue = 0; tongue < tongues; tongue++) {
-    const offset = (tongue / (tongues - 1) - 0.5) * HOLE * 1.4;
-    const flicker = Math.sin(now / FLICKER + tongue * 1.7) * 0.5 + 0.5;
-    const tall = HOLE * (3.2 + flicker * 1.6) * (1 - Math.abs(offset) / (HOLE * 1.6));
-    const wide = HOLE * 0.55;
-    const sway = Math.sin(now / 500 + tongue) * HOLE * 0.25;
-    const flame = context.createLinearGradient(0, y, 0, y - tall);
+    const centre = ((tongue + 0.5) / tongues) * width;
+    const side = Math.abs(tongue / (tongues - 1) - 0.5) * 2;
+    const flicker = Math.sin(time / FLICKER + tongue * 1.7) * 0.5 + 0.5;
+    const tall = height * (0.55 + flicker * 0.3) * (1 - side * 0.45);
+    const wide = (width / tongues) * 0.95;
+    const sway = Math.sin(time / 500 + tongue) * wide * 0.5;
 
-    flame.addColorStop(0, rgba(ink.glow, 0.75));
-    flame.addColorStop(0.6, rgba(ink.glow, 0.4));
-    flame.addColorStop(1, rgba(ink.glow, 0));
-    context.fillStyle = flame;
-    context.beginPath();
-    context.moveTo(x + offset - wide, y);
-    context.quadraticCurveTo(x + offset - wide * 0.6, y - tall * 0.6, x + offset + sway, y - tall);
-    context.quadraticCurveTo(x + offset + wide * 0.6, y - tall * 0.6, x + offset + wide, y);
-    context.closePath();
-    context.fill();
-  }
+    // Each row of the tongue, narrowing to its tip and leaning with the sway
+    for (let row = 0; row < tall; row++) {
+      const up = row / tall;
+      const half = wide * (1 - up) ** 0.7;
+      const at = centre + sway * up;
+      const y = height - 1 - row;
+      const alpha = 0.75 * (1 - up) + 0.1;
 
-  // A bright heart where the Totem would stand
-  const heart = context.createRadialGradient(x, y - HOLE, 0, x, y - HOLE, HOLE * 1.4);
-
-  heart.addColorStop(0, rgba(ink.core, 0.5));
-  heart.addColorStop(1, rgba(ink.core, 0));
-  context.fillStyle = heart;
-  context.fillRect(x - HOLE * 1.5, y - HOLE * 2.5, HOLE * 3, HOLE * 3);
-
-  for (let mote = 0; mote < MOTES; mote++) {
-    const phase = (now / (MOTE_RISE * 0.8) + mote / MOTES) % 1;
-    const mx = x + (jitter(mote + 11) - 0.5) * HOLE * 2.4;
-    const my = y - phase * HOLE * 6;
-
-    context.fillStyle = rgba(ink.core, Math.sin(phase * Math.PI) * 0.85);
-    context.beginPath();
-    context.arc(mx, my, HOLE * 0.1 * (1 - phase * 0.4), 0, Math.PI * 2);
-    context.fill();
-  }
-  context.restore();
-
-  // Stones in front of the aura are painted last, by the 'front' pass
-  paintTrialAir(context, x, y, squash, now, 'front');
-}
-
-/** One raid site's part, painted at a ground point in painted pixels */
-function paintBeacon(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  beacon: RaidBeacon,
-  part: AuraPart,
-  now: number,
-  squash: number,
-): void {
-  if (beacon === RaidBeacon.Totem) {
-    if (part === 'ground') {
-      paintTrialGround(context, x, y, squash, now);
-    } else {
-      paintTrialAir(context, x, y, squash, now, 'back');
+      for (let x = Math.floor(at - half); x <= Math.ceil(at + half); x++) {
+        if (Math.abs(x + 0.5 - at) <= half) {
+          put(into, x, y, ink.glow, alpha);
+        }
+      }
     }
-    return;
   }
-  if (part === 'ground') {
-    paintDenGround(context, x, y, squash, now, beacon);
-  } else {
-    paintDenBeam(context, x, y, now, beacon);
+
+  // A bright heart low in the middle, where the Totem would stand
+  const heartX = width / 2;
+  const heartY = height - height * 0.18;
+  const heart = width * 0.3;
+
+  for (let y = Math.floor(heartY - heart); y <= heartY + heart; y++) {
+    for (let x = Math.floor(heartX - heart); x <= heartX + heart; x++) {
+      const from = Math.hypot(x + 0.5 - heartX, y + 0.5 - heartY) / heart;
+
+      if (from < 1) {
+        put(into, x, y, ink.core, 0.6 * (1 - from));
+      }
+    }
+  }
+
+  // Motes rising out of it
+  for (let mote = 0; mote < MOTES; mote++) {
+    const phase = (time / (MOTE_RISE * 0.8) + mote / MOTES) % 1;
+    const x = Math.floor(width / 2 + (jitter(mote + 11) - 0.5) * width * 0.9);
+    const y = Math.floor(height - 1 - phase * height);
+
+    put(into, x, y, ink.core, Math.sin(phase * Math.PI) * 0.85);
   }
 }
-
-const painted = new Map<string, { canvas: HTMLCanvasElement; at: number; squash: number }>();
 
 /**
- * The picture of one raid site's part at this moment, repainted at
- * most once a frame. Null where there is no context to paint with
+ * Paint a kind's standing light into pixels at this moment of the board's
+ * clock: hard edges, alphas cut to their steps, one pixel per texel
  */
-export function paintRaidBeacon(
-  beacon: RaidBeacon,
-  part: AuraPart,
-  now: number,
-  squash: number,
-): HTMLCanvasElement | null {
-  const key = `${beacon}:${part}`;
-  const held = painted.get(key);
+export function paintRaidLight(into: RaidPixels, beacon: RaidBeacon, clock: number): void {
+  const ink = INKS[beacon];
+  const time = getRaidTime(clock);
 
-  if (held?.at === now && held.squash === squash) {
-    return held.canvas;
+  into.data.fill(0);
+  if (ink.strength <= 0) {
+    return;
   }
-
-  const canvas = held?.canvas ?? document.createElement('canvas');
-
-  if (canvas.width !== PAINTED_WIDTH || canvas.height !== PAINTED_HEIGHT) {
-    canvas.width = PAINTED_WIDTH;
-    canvas.height = PAINTED_HEIGHT;
+  if (beacon === RaidBeacon.Totem) {
+    paintAura(into, ink, time);
+  } else {
+    paintPillar(into, ink, time, beacon);
   }
-
-  const context = canvas.getContext('2d');
-
-  if (context == null) {
-    return null;
-  }
-  context.clearRect(0, 0, PAINTED_WIDTH, PAINTED_HEIGHT);
-  paintBeacon(context, PAINTED_WIDTH / 2, PAINTED_HEIGHT * ORIGIN_Y, beacon, part, now, squash);
-  painted.set(key, { canvas, at: now, squash });
-  return canvas;
 }
 
-/** Where that picture is stamped so its ground point sits on the cell's middle */
-export function beaconCorners(
-  spot: { x: number; y: number; scale: number },
-  magnify: number,
-): { x: number; y: number }[] {
-  const wide = SPAN_CELLS * CELL * spot.scale * magnify;
-  const tall = (wide * PAINTED_HEIGHT) / PAINTED_WIDTH;
-  const left = spot.x - wide / 2;
-  const top = spot.y - tall * ORIGIN_Y;
+/** How many texels across the light on the ground is painted */
+export function getRaidPoolSize(parts: RaidSiteParts): number {
+  return Math.max(1, Math.round(parts.pool * 2 * SPRITE_STANDS));
+}
 
-  return [
-    { x: left, y: top },
-    { x: left + wide, y: top },
-    { x: left + wide, y: top + tall },
-    { x: left, y: top + tall },
-  ];
+/** The light thrown on the ground: white, in rings of step alphas fading out, tinted where it is drawn */
+export function paintRaidPool(into: RaidPixels): void {
+  const middle = into.width / 2;
+
+  into.data.fill(0);
+  for (let y = 0; y < into.height; y++) {
+    for (let x = 0; x < into.width; x++) {
+      const from = Math.hypot(x + 0.5 - middle, y + 0.5 - middle) / middle;
+
+      if (from < 1) {
+        put(into, x, y, [255, 255, 255], 0.6 * (1 - from) ** 1.4);
+      }
+    }
+  }
 }

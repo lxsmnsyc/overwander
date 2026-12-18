@@ -57,6 +57,7 @@ import loadTerrainTiles, { asTerrainId } from '../../../canvas/overworld/terrain
 import createBoardScene, {
   type BoardScene,
   type SceneGate,
+  type SceneRaidSite,
   type SceneSpot,
   hazeAt,
 } from '../../../canvas/three/board-scene';
@@ -182,7 +183,7 @@ import {
   plantCallOut,
   stampGlint,
 } from '../../../canvas/overworld/scenery';
-import { RaidBeacon, beaconCorners, paintRaidBeacon } from '../../../canvas/overworld/beacon';
+import { RaidBeacon } from '../../../canvas/overworld/beacon';
 import { stepEffectTime } from '../../effect-clock';
 import { getBoardGrid, getPictureMiddle } from '../../pixel-grid';
 
@@ -2900,44 +2901,8 @@ export default function createChunkView(
       return props.beacons?.get(index) ?? RaidBeacon.Max;
     };
 
-    /** The lit raid sites, stamped again over the night so their light carries */
-    const glowing: { middle: ProjectedPoint; beacon: RaidBeacon }[] = [];
-
-    /** One half of a raid site, if the cell is one */
-    const stampBeacon = (
-      index: number,
-      middle: ProjectedPoint,
-      part: AuraPart,
-      alpha = 1,
-    ): void => {
-      const beacon = beaconOn(index);
-
-      if (beacon == null) {
-        return;
-      }
-      if (part === 'air' && alpha === 1 && beacon !== RaidBeacon.Spent) {
-        glowing.push({ middle, beacon });
-      }
-      animating = true;
-      const squash = shadowSquash();
-      const picture = paintRaidBeacon(beacon, part, clock, squash);
-
-      if (picture == null) {
-        return;
-      }
-      if (!repaintedAuras.has(`beacon${beacon}:${part}`)) {
-        batch.invalidate(picture);
-        repaintedAuras.add(`beacon${beacon}:${part}`);
-      }
-      batch.quad(
-        picture,
-        { x: 0, y: 0, width: picture.width, height: picture.height },
-        beaconCorners(middle, magnify),
-        alpha,
-        undefined,
-        'smooth',
-      );
-    };
+    /** The raid sites the stand pass reached, by board cell, handed to the scene as models */
+    const raidCells: number[] = [];
 
     /** The cell the cursor is over, once this frame */
     const under = hovered;
@@ -3606,7 +3571,9 @@ export default function createChunkView(
         // The ring and its light lie under the landmark and whoever
         // stands on it; the glints are drawn over them further down
         stampAura(index, middle, 'ground');
-        stampBeacon(index, middle, 'ground');
+        if (beaconOn(index) != null) {
+          raidCells.push(index);
+        }
         standPiece(
           sceneryOn(index),
           middle,
@@ -3763,7 +3730,6 @@ export default function createChunkView(
 
       if (!loading) {
         stampAura(index, middle, 'air');
-        stampBeacon(index, middle, 'air');
       }
 
       for (const { coat: standing, key, step } of standingHere) {
@@ -3957,6 +3923,27 @@ export default function createChunkView(
       });
     }
     gatesPulsing = show.gates(standingGates, clock);
+
+    // The raid sites, as models on their cells; their light moves, so the board keeps drawing
+    const standingSites: SceneRaidSite[] = [];
+
+    for (const index of raidCells) {
+      const beacon = beaconOn(index);
+
+      if (beacon == null) {
+        continue;
+      }
+      const square = boardCellOf(index);
+      const spot = shifted(square);
+
+      standingSites.push({
+        spot: { x: spot.x, z: spot.y, y: liftOf(square) * BOARD_SPAN },
+        beacon,
+      });
+    }
+    if (show.raidSites(standingSites, clock)) {
+      animating = true;
+    }
     pulseDrawn = getBeamPulse(clock);
 
     if (announced) {
@@ -4022,28 +4009,6 @@ export default function createChunkView(
       batchWash(batch, width, height, skies.to, clock, risen, null, sky, pixels);
       batchSky(batch, width, height, skies.from, clock, 1 - risen, sky, pixels);
       batchSky(batch, width, height, skies.to, clock, risen, sky, pixels);
-    }
-
-    // A raid site's light is its own, so the night is lifted off it
-    // by as much as the night took
-    const night = props.underground ? 0 : getAmbient(worldTime(), props.latitude).depth;
-
-    if (night > 0) {
-      for (const { middle, beacon } of glowing) {
-        const picture = paintRaidBeacon(beacon, 'air', clock, shadowSquash());
-
-        if (picture == null) {
-          continue;
-        }
-        batch.quad(
-          picture,
-          { x: 0, y: 0, width: picture.width, height: picture.height },
-          beaconCorners(middle, magnify),
-          Math.min(1, night * BEACON_NIGHT_LIFT),
-          undefined,
-          'smooth',
-        );
-      }
     }
 
     /**

@@ -37,6 +37,11 @@ import terrainCell, {
 import SceneMarks from './scene-marks';
 import createGateMeshes, { type GateMeshes, type ScenePlacedGate } from './gate-mesh';
 import type { GateState, GateStyle } from '../gate/registry';
+import createRaidSiteMeshes, {
+  type RaidSiteMeshes,
+  type ScenePlacedRaidSite,
+} from './raid-site-mesh';
+import type { RaidBeacon } from '../overworld/beacon';
 
 /**
  * The board as a scene with a depth buffer.
@@ -144,6 +149,12 @@ export interface SceneGate {
   lift: number;
 }
 
+/** A raid site standing on the board: where, and which kind */
+export interface SceneRaidSite {
+  spot: SceneSpot;
+  beacon: RaidBeacon;
+}
+
 export interface BoardScene {
   /**
    * Build the country from the look of it, around a world origin.
@@ -199,6 +210,12 @@ export interface BoardScene {
    * pulse steps
    */
   gates: (gates: readonly SceneGate[], clock: number) => boolean;
+  /**
+   * The raid sites standing on the board this frame, each at a spot written
+   * the way `depthAt` reads one. Read after `look` and `light`, as the gates
+   * are. Answers whether a site's light moves, so the caller keeps drawing
+   */
+  raidSites: (sites: readonly SceneRaidSite[], clock: number) => boolean;
   /**
    * The solids standing in cells of the window, such as a dungeon's flight of stairs cut
    * into a wall: real faces at their own heights, drawn only while the board is laid back.
@@ -721,6 +738,9 @@ export default function createBoardScene(
   /** The gates, built the first time a board has one */
   let gateMeshes: GateMeshes | null = null;
 
+  /** The raid sites, built the first time a board has one */
+  let raidMeshes: RaidSiteMeshes | null = null;
+
   /** The solids' faces: written when the list changes, tinted again whenever the light does */
   const solidMaterial = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
   const solidShape = new BufferGeometry();
@@ -943,6 +963,28 @@ export default function createBoardScene(
       }
       return gateMeshes.place(standing, { yaw: turned, lean }, clock);
     },
+    raidSites: (sites, clock): boolean => {
+      if (sites.length === 0 && raidMeshes == null) {
+        return false;
+      }
+      raidMeshes ??= createRaidSiteMeshes(scene);
+
+      // Written where a mark on the same spot is, and lit as the ground under it is
+      const sited: ScenePlacedRaidSite[] = [];
+
+      for (const site of sites) {
+        const { spot } = site;
+
+        sited.push({
+          x: spot.x + extra - cells / 2 + 0.5,
+          y: spot.y,
+          z: spot.z + extra - cells / 2 + 0.5,
+          beacon: site.beacon,
+          light: lightAt?.(spot.x + 0.5, spot.z + 0.5) ?? null,
+        });
+      }
+      return raidMeshes.place(sited, { yaw: turned, lean }, clock);
+    },
     solids: placeSolids,
     draw: (): void => {
       marks.end();
@@ -950,6 +992,7 @@ export default function createBoardScene(
     },
     dispose: (): void => {
       gateMeshes?.dispose();
+      raidMeshes?.dispose();
       solidShape.dispose();
       solidMaterial.dispose();
       faceShape.dispose();

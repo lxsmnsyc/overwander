@@ -1,7 +1,7 @@
 ---
 id: pixel-board-lights
 title: Board sparkle and herald on the grid
-status: todo
+status: done
 priority: could
 type: feature
 outline: false

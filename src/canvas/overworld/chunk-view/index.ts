@@ -180,8 +180,10 @@ import {
   paintSparkle,
   phenomenonSpan,
   plantCallOut,
+  stampGlint,
 } from '../../../canvas/overworld/scenery';
 import { RaidBeacon, beaconCorners, paintRaidBeacon } from '../../../canvas/overworld/beacon';
+import { stepEffectTime } from '../../effect-clock';
 
 /**
  * How near the viewer the backdrop is drawn, in the scene's own clip
@@ -3421,27 +3423,12 @@ export default function createChunkView(
       const spent = age > life;
 
       animating ||= !spent;
-      const glint = spent ? null : paint(seed, age, scale * ratio);
+      // One canvas pixel per sheet pixel, moved on the sprite clock, and
+      // stamped nearest at the sprite's scale so its pixels are the sprite's
+      const glint = spent ? null : paint(seed, stepEffectTime(age), 1);
 
       if (glint != null) {
-        // Painted in screen pixels around the point the pokemon
-        // stands on, so it is stamped at the size it was painted
-        const half = { x: glint.width / ratio / 2, y: glint.height / ratio / 2 };
-
-        batch.invalidate(glint);
-        batch.quad(
-          glint,
-          { x: 0, y: 0, width: glint.width, height: glint.height },
-          [
-            { x: middle.x - half.x, y: middle.y - half.y },
-            { x: middle.x + half.x, y: middle.y - half.y },
-            { x: middle.x + half.x, y: middle.y + half.y },
-            { x: middle.x - half.x, y: middle.y + half.y },
-          ],
-          1,
-          undefined,
-          'smooth',
-        );
+        stampGlint(batch, glint, middle, scale);
       }
       return starting;
     };

@@ -9,6 +9,8 @@ import drawHerald, { HERALD_FRAME } from './herald';
 import type Bakery from '../bakery';
 import type { Baked } from '../bakery';
 import { CELL, COLORS } from './metrics';
+import type { Painter } from '../gl/quad-batch';
+import { quantizeImage } from '../pixel-look';
 
 /**
  * What a cell wears besides its scenery: what is going on there, and
@@ -735,6 +737,43 @@ export const SPARKLE_SPAN = 1 + SPARKLE_ROOM * 2;
 /** The largest a sparkle's picture is painted, in either direction */
 const SPARKLE_LIMIT = 512;
 
+/** Cut what was painted on a glint's canvas to the effects' look, in place */
+function cutGlint(context: CanvasRenderingContext2D, width: number, height: number): void {
+  const image = context.getImageData(0, 0, width, height);
+
+  quantizeImage(image);
+  context.putImageData(image, 0, 0);
+}
+
+/**
+ * Stamp a glint painted one canvas pixel per sheet pixel over the point
+ * a pokemon stands on, `scale` screen units per sheet pixel, so its
+ * pixels are the sprite's own. Sampled nearest, as the sprite is
+ */
+export function stampGlint(
+  batch: Painter,
+  glint: HTMLCanvasElement,
+  middle: { x: number; y: number },
+  scale: number,
+): void {
+  const half = { x: (glint.width * scale) / 2, y: (glint.height * scale) / 2 };
+
+  batch.invalidate(glint);
+  batch.quad(
+    glint,
+    { x: 0, y: 0, width: glint.width, height: glint.height },
+    [
+      { x: middle.x - half.x, y: middle.y - half.y },
+      { x: middle.x + half.x, y: middle.y - half.y },
+      { x: middle.x + half.x, y: middle.y + half.y },
+      { x: middle.x - half.x, y: middle.y + half.y },
+    ],
+    1,
+    undefined,
+    'pixels',
+  );
+}
+
 /**
  * One picture per shiny, by the name its window published it under.
  *
@@ -757,11 +796,11 @@ const SPARKLE_PICTURES = 16;
  * The picture of one sparkle at this moment, painted around the point
  * the pokemon stands on.
  *
- * `density` is how many canvas pixels it is stamped at per sheet pixel.
- * Painted at the sheet's own size and shrunk onto a small board sprite,
- * its outlines and smallest glints fell under a pixel and all but
- * vanished. The box is square and cut to `SPARKLE_FRAME` rather than to
- * the pokemon, since the sparkle inside it is the same for every one
+ * `density` is how many canvas pixels it is painted at per sheet pixel.
+ * The board paints it at one, cut to the look, and stamps it nearest at
+ * the sprite's scale, so its pixels are the sprite's own. The box is
+ * square and cut to `SPARKLE_FRAME` rather than to the pokemon, since
+ * the sparkle inside it is the same for every one
  */
 export function paintSparkle(
   name: string,
@@ -788,7 +827,7 @@ export function paintSparkle(
     canvas.height = down;
   }
 
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', { willReadFrequently: true });
 
   if (context == null) {
     return null;
@@ -800,6 +839,7 @@ export function paintSparkle(
   // that hit the limit is drawn smaller instead of clipped
   drawSparkle(context, seed, age, 0, 0, across / SPARKLE_SPAN / SPARKLE_FRAME);
   context.restore();
+  cutGlint(context, across, down);
   // Oldest first, which is insertion order
   if (held == null && sparkled.size >= SPARKLE_PICTURES) {
     sparkled.delete(sparkled.keys().next().value ?? '');
@@ -844,7 +884,7 @@ export function paintHerald(
     canvas.height = across;
   }
 
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', { willReadFrequently: true });
 
   if (context == null) {
     return null;
@@ -854,6 +894,7 @@ export function paintHerald(
   context.translate(across / 2, across / 2);
   drawHerald(context, seed, age, 0, 0, across / HERALD_SPAN / HERALD_FRAME, colour);
   context.restore();
+  cutGlint(context, across, across);
   // Oldest first, which is insertion order
   if (held == null && heralded.size >= SPARKLE_PICTURES) {
     heralded.delete(heralded.keys().next().value ?? '');

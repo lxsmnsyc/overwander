@@ -235,6 +235,20 @@ function baseScaleOf(slot: Slot): number {
   return slot.radius / SPRITE_SCALE_DIVISOR;
 }
 
+/**
+ * Drawing units per sheet pixel of a size-1 species at the front slot:
+ * the largest base scale on the field, since the slot nearest the
+ * camera is drawn largest. Zero with nobody on the field
+ */
+export function getFrontPixel(slots: readonly Slot[]): number {
+  let front = 0;
+
+  for (const slot of slots) {
+    front = Math.max(front, baseScaleOf(slot));
+  }
+  return front;
+}
+
 export function scaleOf(slot: Slot): number {
   const sprite = slot.sprite;
 

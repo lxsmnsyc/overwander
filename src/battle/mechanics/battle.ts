@@ -15,7 +15,7 @@ const FPS_DURATION = 1000 / FPS;
  * battle already lost. A quarter of a second is more than any real
  * frame and less than anything worth replaying
  */
-const MAX_FRAME = 250;
+export const MAX_FRAME = 250;
 
 /**
  * Whether the page is in front of the player.

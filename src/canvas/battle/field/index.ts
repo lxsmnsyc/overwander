@@ -59,9 +59,11 @@ import {
   drawLitDecor,
   drawSlot,
   fieldBodyOf,
+  getFrontPixel,
   scaleOf,
   withinSlot,
 } from './draw';
+import { advanceEffectClock, createEffectClock, stepEffectTime } from '../effect-clock';
 import type { Spot } from '../../../canvas/three/effect-batch';
 import { spread } from '../../../canvas/battle/moves/__paint';
 import {
@@ -367,6 +369,9 @@ export default function createBattleField(
    * off it — the tick moves them along and the same tick draws them
    */
   const casting: Casting[] = [];
+
+  /** Battle time carried toward the lit effects' next sprite-clock step */
+  const effectClock = createEffectClock();
 
   /**
    * What each unit has thrown and is waiting to land.
@@ -913,8 +918,13 @@ export default function createBattleField(
       batch.carry(stage.offsetX, stage.offsetY, 1, stage.scale);
     }
     if (scene != null) {
+      // Cut to the grid of the front slot's sprite pixels, and moved on
+      // the sprite clock like the sprites beside them
+      const stepped = stepEffectTime(clock);
+
+      scene.snap(getFrontPixel(slots));
       for (const slot of slots) {
-        drawLitDecor(scene.decor, slot, view, clock, gone.has(slot.unit));
+        drawLitDecor(scene.decor, slot, view, stepped, gone.has(slot.unit));
       }
       // What falls and drifts, in the field among the pokemon
       for (const patch of skies) {
@@ -932,7 +942,7 @@ export default function createBattleField(
             bottom: patch.y + patch.height >= HEIGHT ? region.bottom : patch.y + patch.height,
             bleed: whole ? 40 : 0,
           },
-          clock,
+          stepped,
         );
       }
       // Effects with a scene version are built into it, in field units,
@@ -1480,8 +1490,14 @@ export default function createBattleField(
     // Move effects run on the same clock as everything else, and one
     // that has run its course is dropped after the frame that shows
     // its last moment
-    for (let index = casting.length - 1; index >= 0; index--) {
-      casting[index].visual.advance(event.duration);
+    // The lit pass steps them on the sprite clock; the painted fallback
+    // keeps moving them every tick, as it always has
+    const moved = scene == null ? event.duration : advanceEffectClock(effectClock, event.duration);
+
+    if (moved > 0) {
+      for (let index = casting.length - 1; index >= 0; index--) {
+        casting[index].visual.advance(moved);
+      }
     }
     draw();
     for (let index = casting.length - 1; index >= 0; index--) {

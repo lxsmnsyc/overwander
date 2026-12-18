@@ -3,6 +3,7 @@ import {
   CustomBlending,
   DoubleSide,
   DynamicDrawUsage,
+  GLSL3,
   InterleavedBuffer,
   InterleavedBufferAttribute,
   Mesh,
@@ -12,6 +13,8 @@ import {
   Vector2,
   Vector3,
 } from 'three';
+import { IDENTITY_GRID, type PixelGrid } from '../pixel-grid';
+import { ALPHA_STEPS, DITHER, RAMP_DARK, RAMP_LIGHT } from '../pixel-look';
 
 /**
  * Move effects in the battle scene, written fresh every frame.
@@ -52,14 +55,14 @@ precision highp float;
 uniform mat4 projectionMatrix;
 uniform vec2 reach;
 uniform vec3 toward;
-attribute vec3 anchor;
-attribute vec2 corner;
-attribute vec2 uv;
-attribute vec4 tint;
-attribute vec4 look;
-varying vec2 pass_uv;
-varying vec4 pass_tint;
-varying vec3 pass_look;
+in vec3 anchor;
+in vec2 corner;
+in vec2 uv;
+in vec4 tint;
+in vec4 look;
+out vec2 pass_uv;
+out vec4 pass_tint;
+out vec3 pass_look;
 
 void main() {
   pass_uv = uv;
@@ -80,18 +83,87 @@ void main() {
   gl_Position = clip;
 }`;
 
+/** A number as a GLSL float literal */
+function writeFloat(value: number): string {
+  const text = String(value);
+
+  return text.includes('.') || text.includes('e') ? text : `${text}.0`;
+}
+
+function writeDither(): string {
+  const values: string[] = [];
+
+  for (const value of DITHER) {
+    values.push(writeFloat(value));
+  }
+  return `float[16](${values.join(', ')})`;
+}
+
+/**
+ * Every shape is cut to the pixel grid (pixel-look.ts): each fragment is
+ * shaded at the centre of its texel, its alpha and white-hot share are
+ * cut to steps through the ordered dither, and its colour to the tint's
+ * ramp. The look's values are written in from pixel-look.ts, so the
+ * shader and the 2D path share one definition
+ */
 const FRAGMENT = `
 precision highp float;
-varying vec2 pass_uv;
-varying vec4 pass_tint;
-varying vec3 pass_look;
+uniform vec3 grid;
+uniform float bufferHeight;
+in vec2 pass_uv;
+in vec4 pass_tint;
+in vec3 pass_look;
+out highp vec4 fragColour;
+
+const float STEPS = ${writeFloat(ALPHA_STEPS)};
+const float DITHER[16] = ${writeDither()};
+const float RAMP_DARK = ${writeFloat(RAMP_DARK)};
+const float RAMP_LIGHT = ${writeFloat(RAMP_LIGHT)};
+const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 
 float hash(float n) {
   return fract(sin(n * 91.345) * 47453.5453);
 }
 
+// A share cut to its step, rounding up where the texel's dither says so
+float stepShare(float share, vec2 texel) {
+  float scaled = clamp(share, 0.0, 1.0) * STEPS;
+  float nearest = floor(scaled + 0.5);
+
+  if (abs(scaled - nearest) < 1e-4) {
+    return nearest / STEPS;
+  }
+  float below = floor(scaled);
+  int at = int(mod(texel.y, 4.0)) * 4 + int(mod(texel.x, 4.0));
+
+  return (below + (scaled - below > DITHER[at] ? 1.0 : 0.0)) / STEPS;
+}
+
+// A shaded colour cut to the tint's ramp: near black, dark, base or light
+vec3 cutToRamp(vec3 colour, vec3 base) {
+  float shade = dot(colour, LUMA) / max(dot(base, LUMA), 1e-3);
+
+  if (shade < 0.35) {
+    return base * 0.05;
+  }
+  if (shade < 0.85) {
+    return base * (1.0 - RAMP_DARK);
+  }
+  if (shade > 1.15) {
+    return mix(base, vec3(1.0), RAMP_LIGHT);
+  }
+  return base;
+}
+
 void main() {
-  vec2 p = pass_uv;
+  // The texel this fragment is in, counted from the canvas's top left,
+  // and the quad's uv at the texel's centre. The camera has perspective,
+  // so the uv there is found from how it changes across the screen
+  vec2 fromTop = vec2(gl_FragCoord.x, bufferHeight - gl_FragCoord.y);
+  vec2 texel = floor((fromTop - grid.yz) / grid.x);
+  vec2 centre = grid.yz + (texel + 0.5) * grid.x;
+  vec2 shift = vec2(centre.x - fromTop.x, fromTop.y - centre.y);
+  vec2 p = pass_uv + dFdx(pass_uv) * shift.x + dFdy(pass_uv) * shift.y;
   float r = length(p);
   float shape = floor(pass_look.x);
   float param = clamp((fract(pass_look.x) - 0.1) / 0.8, 0.0, 1.0) * 4.0;
@@ -133,7 +205,7 @@ void main() {
   } else if (shape < 5.5) {
     // A beam or bolt seen side on, bright down its spine and rippling along it
     float across = abs(p.y);
-    float flow = 0.8 + 0.2 * sin(pass_look.z * 38.0 - param * 25.0);
+    float flow = 0.8 + 0.2 * sin(p.x * 38.0 - param * 25.0);
     alpha = pow(max(0.0, 1.0 - across), 1.4) * flow;
     // White down the spine only where it is light: a vine has no glow
     hot = exp(-across * across * 14.0) * (0.15 + 0.85 * pass_look.y);
@@ -175,14 +247,15 @@ void main() {
     colour *= 0.7 + 0.3 * smoothstep(-1.0, 0.8, p.y);
   }
 
-  colour = mix(colour, vec3(1.0), clamp(hot, 0.0, 1.0) * 0.85);
-  float seen = clamp(alpha, 0.0, 1.0) * pass_tint.a;
+  colour = cutToRamp(colour, pass_tint.rgb);
+  colour = mix(colour, vec3(1.0), stepShare(hot, texel) * 0.85);
+  float seen = stepShare(clamp(alpha, 0.0, 1.0) * pass_tint.a, texel);
   // Premultiplied. Light covers only by as much as it is bright: with no
   // alpha at all, a clear stretch of the canvas composites it as nothing
   float cover = seen * (1.0 - pass_look.y);
   float glare = seen * pass_look.y * max(colour.r, max(colour.g, colour.b));
 
-  gl_FragColor = vec4(colour * seen, cover + glare);
+  fragColour = vec4(colour * seen, cover + glare);
 }`;
 
 /**
@@ -242,6 +315,13 @@ export default class EffectBatch {
   private filled = 0;
   private readonly reach = new Vector2(1, 1);
   private readonly toward = new Vector3(0, 0, -1);
+  /** The pixel grid's size and origin, in device pixels from the canvas's top left */
+  private readonly grid = new Vector3(
+    IDENTITY_GRID.size,
+    IDENTITY_GRID.originX,
+    IDENTITY_GRID.originY,
+  );
+  private readonly bufferHeight = { value: 1 };
   /** The field camera row by row, for laying a ribbon across the picture */
   private matrix: number[] = [];
   private screen = { width: 1, height: 1 };
@@ -259,7 +339,13 @@ export default class EffectBatch {
     const material = new RawShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      uniforms: { reach: { value: this.reach }, toward: { value: this.toward } },
+      glslVersion: GLSL3,
+      uniforms: {
+        reach: { value: this.reach },
+        toward: { value: this.toward },
+        grid: { value: this.grid },
+        bufferHeight: this.bufferHeight,
+      },
       transparent: true,
       depthTest: true,
       depthWrite: false,
@@ -313,6 +399,15 @@ export default class EffectBatch {
     this.filled = 0;
     this.lift = 0;
     this.plane = null;
+  }
+
+  /**
+   * Cut what is drawn to a pixel grid, on a drawing buffer `bufferHeight`
+   * device pixels tall. Kept until set again
+   */
+  snap(grid: PixelGrid, bufferHeight: number): void {
+    this.grid.set(grid.size, grid.originX, grid.originY);
+    this.bufferHeight.value = Math.max(1, bufferHeight);
   }
 
   /** How far toward the camera what follows is judged, so it clears the body it is on */

@@ -9,10 +9,10 @@
 export const ALPHA_STEPS = 3;
 
 /** How far toward white the light shade of a ramp goes */
-const RAMP_LIGHT = 0.3;
+export const RAMP_LIGHT = 0.3;
 
 /** How far toward black the dark shade of a ramp goes */
-const RAMP_DARK = 0.3;
+export const RAMP_DARK = 0.3;
 
 /** How close a value has to be to a step to count as on it, against float error */
 const ON_STEP = 1e-6;

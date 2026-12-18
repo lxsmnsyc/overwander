@@ -62,6 +62,9 @@ export const DITHER: readonly number[];
 export function ditherAt(x: number, y: number): number;
 /** Alpha cut to its step, rounding up where the dither says so. Returns one of the step levels. */
 export function stepAlpha(alpha: number, x: number, y: number): number;
+/** How far toward white a ramp's light shade goes, and toward black its dark shade, for a shader to write in. */
+export const RAMP_LIGHT: number;
+export const RAMP_DARK: number;
 /** An effect's colour with one lighter and one darker, for a shader or a bake to cut to. */
 export function createRamp(rgb: readonly [number, number, number]): { dark: [number, number, number]; base: [number, number, number]; light: [number, number, number] };
 /** Cut a painted buffer to the look, in place. `image` is already at grid size, so pixel (x, y) is texel (x, y). */
@@ -88,4 +91,5 @@ export function quantizeImage(image: ImageData): void;
 ## Changes
 
 - v1: initial.
+- v2.1 (pixel-lit-scene, additive): `RAMP_LIGHT` and `RAMP_DARK` are exported, so the effect shader writes the ramp in from the same values.
 - v2: functions named with a verb (`createPixelGrid`, `getBattleGrid`, `getBoardGrid`, `createRamp`), as ts-style asks. `getBoardGrid` takes the fitted picture's width, since the board's sprite pixel depends on the screen and `boardView()` does not hold it.

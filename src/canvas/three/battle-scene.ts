@@ -1,5 +1,6 @@
-import { Camera, Scene, WebGLRenderer } from 'three';
+import { Camera, Scene, Vector2, WebGLRenderer } from 'three';
 import { type FieldView, fieldClipDepth, fieldClipMatrix, fieldLens } from '../battle/projection';
+import { getBattleGrid } from '../pixel-grid';
 import EffectBatch from './effect-batch';
 import SceneMarks from './scene-marks';
 
@@ -31,6 +32,12 @@ export interface BattleScene {
     screen: { width: number; height: number },
     ratio: number,
   ) => void;
+  /**
+   * Cut the effects of this frame to the pixel grid. `frontPixel` is
+   * drawing units per sheet pixel of a size-1 species at the front slot,
+   * which is known once the slots are placed, after `look`
+   */
+  snap: (frontPixel: number) => void;
   /** How near the viewer a thing is at a perspective scale, for a mark standing there */
   depthOf: (scale: number) => number;
   draw: () => void;
@@ -55,7 +62,9 @@ export default function createBattleScene(canvas: HTMLCanvasElement): BattleScen
   const marks = new SceneMarks();
   const effects = new EffectBatch();
   const decor = new EffectBatch();
+  const drawing = new Vector2();
   const sized = { width: 0, height: 0, ratio: 0 };
+  let staged = { scale: 1, offsetX: 0, offsetY: 0 };
 
   camera.matrixAutoUpdate = false;
   for (const sheet of marks.meshes) {
@@ -81,6 +90,7 @@ export default function createBattleScene(canvas: HTMLCanvasElement): BattleScen
         sized.height = screen.height;
         sized.ratio = ratio;
       }
+      staged = stage;
       const matrix = fieldClipMatrix(view, stage, screen);
 
       // Written row by row, and three.js reads a flat array a column at a time
@@ -89,6 +99,14 @@ export default function createBattleScene(canvas: HTMLCanvasElement): BattleScen
       marks.begin(screen.width, screen.height);
       effects.begin(matrix, fieldLens(view, stage), screen, view.yaw);
       decor.begin(matrix, fieldLens(view, stage), screen, view.yaw);
+    },
+    snap: (frontPixel): void => {
+      const grid = getBattleGrid(frontPixel, staged, sized.ratio);
+      // The drawing buffer three sized, which gl_FragCoord counts in
+      const height = renderer.getDrawingBufferSize(drawing).y;
+
+      effects.snap(grid, height);
+      decor.snap(grid, height);
     },
     depthOf: fieldClipDepth,
     draw: (): void => {

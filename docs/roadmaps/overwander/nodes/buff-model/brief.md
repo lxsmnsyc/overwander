@@ -2,7 +2,7 @@
 id: buff-model
 title: Design the buff model
 status: todo
-priority: must
+priority: should
 type: spike
 outline: false
 milestone: later

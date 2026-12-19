@@ -2,7 +2,7 @@
 id: buffs-engine
 title: Buff engine, with stat stages on it
 status: todo
-priority: must
+priority: should
 type: feature
 outline: true
 milestone: later

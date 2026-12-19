@@ -2,7 +2,7 @@
 id: battle-hp-formula
 title: The new health formula
 status: todo
-priority: must
+priority: should
 type: feature
 outline: false
 milestone: later

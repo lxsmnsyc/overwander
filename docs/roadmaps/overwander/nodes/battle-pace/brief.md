@@ -2,7 +2,7 @@
 id: battle-pace
 title: Measure battle pace and pick the health formula
 status: todo
-priority: must
+priority: should
 type: spike
 outline: false
 milestone: later
@@ -20,7 +20,13 @@ owns:
 shared:
   - test/sim/ai-sim.ts
 provides: []
-depends_on: []
+depends_on:
+  - on: ai-order-pace
+    kind: hard
+    why: Fight pace is measured with the trainer giving one order per pace
+  - on: ai-switch
+    kind: hard
+    why: Fight pace is measured with units switching out of bad spots
 ---
 
 # Measure battle pace and pick the health formula

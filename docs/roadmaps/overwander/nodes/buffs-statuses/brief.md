@@ -2,7 +2,7 @@
 id: buffs-statuses
 title: Statuses and protections as buffs
 status: todo
-priority: must
+priority: should
 type: feature
 outline: true
 milestone: later

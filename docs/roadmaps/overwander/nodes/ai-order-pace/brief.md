@@ -2,7 +2,7 @@
 id: ai-order-pace
 title: Trainer AI orders one move at a time
 status: todo
-priority: should
+priority: must
 type: feature
 outline: false
 milestone: later

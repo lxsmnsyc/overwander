@@ -2,7 +2,7 @@
 id: buffs-hazards
 title: Entry hazards as buffs
 status: todo
-priority: must
+priority: should
 type: feature
 outline: true
 milestone: later

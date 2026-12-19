@@ -36,8 +36,10 @@ whether now is the moment:
 - **It times its combos.** Helping Hand counts only on a partner's hit that
   lands after it, Follow Me only when a foe's hit at a teammate lands after the
   redirect is up, and Encore only on a cast still winding up when it lands.
-- **It orders free units best-first.** When several units are free at once, the
-  most valuable order goes out first and the rest are planned again around it.
+- **It orders one unit at a time, best-first.** When several units are free,
+  the most valuable order goes out first and the trainer gives no other order
+  for 250 ms (`ORDER_PACE`, the skill's `pace`). The rest are planned again
+  around the cast when their turn comes.
 - **It counts what the team has on the way.** A hit is weighed against what
   friends' visible casts leave of the target, so a foe friends will finish is
   left alone and one they leave in reach counts as a KO.
@@ -52,6 +54,8 @@ Each trainer has a skill ([`src/battle/ai/skill.ts`](../../src/battle/ai/skill.t
 | Gym   | 250 ms | 300 ms   | 1 turn      | 5%       | Gym leaders, Ace Trainers                           |
 | Basic | 500 ms | 600 ms   | half a turn | 15%      | Grunts, ordinary trainers                           |
 
+- **Pace** is the time after an order before the trainer gives another to any
+  unit: 250 ms for every skill, the way a player taps one move at a time.
 - **Think** is how long a unit stands free before its trainer orders it.
 - **Reaction** is how far into a foe's cast the trainer is before it reacts to
   it, for shields and guards.

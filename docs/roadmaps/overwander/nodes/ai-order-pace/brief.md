@@ -1,7 +1,7 @@
 ---
 id: ai-order-pace
 title: Trainer AI orders one move at a time
-status: active
+status: done
 priority: must
 type: feature
 outline: false
@@ -10,6 +10,7 @@ size: S
 spike: false
 gate: false
 added: 2026-11-27
+spent: 90721
 verify: pnpm exec vitest run test/battle/ai
 owns:
   - src/battle/ai/skill.ts

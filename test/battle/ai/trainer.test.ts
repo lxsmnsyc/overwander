@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chooseMove, setupChooseMoveAI } from '../../../src/battle/ai/choose-move';
 import setupIdleAI from '../../../src/battle/ai/idle';
+import { ORDER_PACE } from '../../../src/battle/ai/skill';
 import { getTrainer } from '../../../src/battle/ai/trainer';
 import { unitTarget } from '../../../src/battle/unit-checks';
 import { MoveTargetType } from '../../../src/battle/events';
@@ -137,7 +138,9 @@ describe('the invisible trainer', () => {
     // Either Tackle finishes it, so only one is needed there
     weak.setHealth(10);
 
+    // One order per pace, and the second plans around the first
     getTrainer(battle, teamA).command([first, second], 0);
+    getTrainer(battle, teamA).command([second], ORDER_PACE);
 
     const targets = new Set([first.casting?.target, second.casting?.target]);
 

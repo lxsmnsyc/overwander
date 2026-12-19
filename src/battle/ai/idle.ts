@@ -176,7 +176,7 @@ export default function setupIdleAI(battle: Battle): void {
     }
 
     // Each team's free units go to its trainer together, so it can
-    // order them as one. Gathered first, because casting mutates the
+    // pick the best order among them (one per pace). Gathered first, because casting mutates the
     // set the loop would otherwise be walking
     const free = new Map<Team, Unit[]>();
 

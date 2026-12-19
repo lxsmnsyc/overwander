@@ -56,6 +56,9 @@ export class Trainer {
   /** When each free unit was first noticed, for the time the trainer takes to think */
   private readonly noticed = new Map<Unit, number>();
 
+  /** When the trainer last gave an order, for the pace between orders */
+  private lastOrder = Number.NEGATIVE_INFINITY;
+
   constructor(
     readonly battle: Battle,
     readonly team: Team,
@@ -94,11 +97,18 @@ export class Trainer {
   }
 
   /**
-   * Order every free unit at once, the most valuable order first. Each
-   * cast is on show the moment it starts, so the units still waiting
-   * plan around it: a KO goes out, and the rest stop chasing that foe
+   * Give one order, the most valuable among the free units, and no other
+   * until the skill's pace has passed, the way a player taps one move at a
+   * time. The cast is on show the moment it starts, so the units still
+   * waiting plan around it on a later call: a KO goes out, and the rest
+   * stop chasing that foe
    */
   command(units: Unit[], now: number): void {
+    // The pace has not passed since the last order, so none goes out yet
+    if (now - this.lastOrder < this.skill.pace) {
+      return;
+    }
+
     const waiting = new Set<Unit>();
 
     // A unit is ordered once the trainer has had its time to think
@@ -111,23 +121,24 @@ export class Trainer {
       }
     }
 
-    while (waiting.size > 0) {
-      let best: { unit: Unit; order: Order } | undefined;
+    // The most valuable order among the units that have one
+    let best: { unit: Unit; order: Order } | undefined;
 
-      for (const unit of waiting) {
-        const order = this.order(unit, now);
+    for (const unit of waiting) {
+      const order = this.order(unit, now);
 
-        if (order != null && (best == null || (order.score ?? 0) > (best.order.score ?? 0))) {
-          best = { unit, order };
-        }
+      if (order != null && (best == null || (order.score ?? 0) > (best.order.score ?? 0))) {
+        best = { unit, order };
       }
-      if (best == null) {
-        return;
-      }
-      waiting.delete(best.unit);
-      this.noticed.delete(best.unit);
-      best.unit.cast(best.order.move, best.order.target);
     }
+    if (best == null) {
+      return;
+    }
+
+    // Cast it and start the pace
+    this.noticed.delete(best.unit);
+    this.lastOrder = now;
+    best.unit.cast(best.order.move, best.order.target);
   }
 
   /**

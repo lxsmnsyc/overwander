@@ -1,8 +1,16 @@
 import type Team from '../team';
 import turns from '../turn';
 
+/**
+ * Milliseconds between two orders from one trainer. A player taps one move at
+ * a time, so a trainer gives no second order until this has passed
+ */
+export const ORDER_PACE = 250;
+
 /** How sharply a trainer directs its team */
 export interface TrainerSkill {
+  /** Milliseconds after an order before the trainer may give another, to any unit */
+  pace: number;
   /** Milliseconds a unit stands free before its trainer gives it an order */
   think: number;
   /** Milliseconds into a foe's cast before the trainer reacts to it */
@@ -15,6 +23,7 @@ export interface TrainerSkill {
 
 /** Players, the Elite, champions, legends and raid bosses: nothing missed, nothing late */
 export const TOP_SKILL: TrainerSkill = {
+  pace: ORDER_PACE,
   think: 0,
   reaction: 0,
   horizon: turns(1),
@@ -23,6 +32,7 @@ export const TOP_SKILL: TrainerSkill = {
 
 /** Gym leaders and Ace Trainers */
 export const GYM_SKILL: TrainerSkill = {
+  pace: ORDER_PACE,
   think: 250,
   reaction: 300,
   horizon: turns(1),
@@ -31,6 +41,7 @@ export const GYM_SKILL: TrainerSkill = {
 
 /** Grunts and ordinary trainers */
 export const BASIC_SKILL: TrainerSkill = {
+  pace: ORDER_PACE,
   think: 500,
   reaction: 600,
   horizon: turns(0.5),

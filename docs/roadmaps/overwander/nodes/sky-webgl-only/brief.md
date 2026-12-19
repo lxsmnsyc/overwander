@@ -17,7 +17,10 @@ shared:
   - src/components/demo/WeatherDemo.tsx
   - test/canvas/sky.test.ts
 provides: []
-depends_on: [board-webgl-only]
+depends_on:
+  - on: board-webgl-only
+    kind: hard
+    why: Drops the 2D sky only once the board itself is WebGL only
 ---
 
 # The weather is drawn only through WebGL, with no 2D sky painters

@@ -19,7 +19,7 @@ shared:
 provides: []
 depends_on:
   - on: dungeon-wall-minimum
-    kind: soft
+    kind: hard
     why: Both change how walls are generated and drawn; land the wall shapes first
 ---
 

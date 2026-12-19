@@ -22,10 +22,10 @@ depends_on:
     kind: hard
     why: Decides who stands in the League's rooms, which this floor is built round
   - on: dungeon-wall-stairs
-    kind: soft
+    kind: hard
     why: The grand staircases join the stair drawing it adds
   - on: dungeon-kind-looks
-    kind: soft
+    kind: hard
     why: The staircases are drawn in the League and Summit looks
 ---
 

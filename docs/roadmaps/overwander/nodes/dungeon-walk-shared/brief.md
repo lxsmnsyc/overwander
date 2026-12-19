@@ -16,7 +16,10 @@ owns:
   - src/game/dungeon/hold.ts src/components/overworld/dungeon/Layer.tsx src/components/overworld/overworld-tab/board.tsx src/game/overworld/
 shared: []
 provides: []
-depends_on: [dungeon-game-ui-check]
+depends_on:
+  - on: dungeon-game-ui-check
+    kind: hard
+    why: Builds on what the game-UI check found
 ---
 
 # Dungeon floors walk on the overworld's own walk loop

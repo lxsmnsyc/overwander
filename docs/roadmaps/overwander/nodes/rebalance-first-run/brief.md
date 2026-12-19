@@ -24,6 +24,12 @@ depends_on:
   - on: rebalance-simulator
     kind: hard
     why: Runs the simulator
+  - on: battle-hp-formula
+    kind: hard
+    why: Lifts measured in 2-second fights are thrown away once the health formula changes
+  - on: buffs-engine
+    kind: hard
+    why: Signatures that place stages are measured under the buff rules they will ship with
 ---
 
 # Measure every signature

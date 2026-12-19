@@ -20,7 +20,9 @@ shared:
   - public/sprites/pokemon/coats.json
 provides: []
 depends_on:
-  - sprite-audit
+  - on: sprite-audit
+    kind: hard
+    why: Needs the synced sprite sheets
 ---
 
 # Bombirdier joins the game

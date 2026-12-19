@@ -18,10 +18,10 @@ shared: []
 provides: []
 depends_on:
   - on: dungeon-wall-minimum
-    kind: soft
+    kind: hard
     why: The wall texture fix comes first, so each new look starts from clean wall faces
   - on: dungeon-wall-stairs
-    kind: soft
+    kind: hard
     why: Each look draws its own stair in the wall
 ---
 

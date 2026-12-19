@@ -16,7 +16,10 @@ owns:
   - src/overworld/dungeon/approach* src/data/overworld/dungeon-approaches.ts src/canvas/dungeon/
 shared: []
 provides: []
-depends_on: [dungeon-game-ui-check]
+depends_on:
+  - on: dungeon-game-ui-check
+    kind: hard
+    why: Builds on what the game-UI check found
 ---
 
 # League and Summit stairs climb

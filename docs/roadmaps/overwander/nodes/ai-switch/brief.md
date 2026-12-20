@@ -1,7 +1,7 @@
 ---
 id: ai-switch
 title: Switch, a move every pokemon knows, and no cooldown on Attack or Switch
-status: todo
+status: active
 priority: must
 type: feature
 outline: false
@@ -62,7 +62,7 @@ Every unit is fielded knowing **Switch**, a built-in move like Attack: it takes 
 - The swap itself exists: the self-switch moves in [src/battle/moves/switch-out.ts](../../../../../src/battle/moves/switch-out.ts) pick the teammate with `getReplacement` (`checkTeamUnit`, refused when either end is trapped), and the walk is `SWITCHING_SPAN` (1000 ms) in `status/switching.ts`. Reuse these, do not write a second swap. Pursuit and anything else listening to `UnitSwitch` should just work.
 - AI scoring: [src/battle/ai/](../../../../../src/battle/ai/) (`choose-move.ts`, `role-score.ts`, `score.ts`, `rating.ts`). `docs/engine/ai.md` describes the scoring.
 - Decided by the maintainer on 2026-12-20: **Attack and Switch have no cooldown.** The trainer's order pace (one order per 250 ms, ai-order-pace) and the cast itself already ration them, and a cooldown on either only stops a pokemon from doing the one thing left to it. What keeps them rare is the AI's scoring: Attack stays below every real move (as today), and Switch scores only in the situations listed in Steps, below everything otherwise. Today Attack has PP 180, about a one-second cooldown (`engine.yaml`; `CheckUnitMoveCooldown` in [src/battle/mechanics/move/cooldown.ts](../../../../../src/battle/mechanics/move/cooldown.ts)).
-- Switch is category Status, targets the user, and has the windup the maintainer confirms before this node starts (see Notes).
+- Switch is category Status, targets the user, and has **priority +4** (decided 2026-12-20): a 40-frame windup (about 0.67 s) instead of 104, then the 1-second walk, so a pokemon can still get out before a hit it sees coming, the way a mainline switch goes before moves.
 
 ## Steps
 
@@ -91,5 +91,5 @@ M: one new move on existing switch machinery; the scoring is the uncertain part.
 ## Notes for the worker
 
 - Read [src/battle/CLAUDE.md](../../../../../src/battle/CLAUDE.md) and follow `ts-style`. Build battles with `test/battle/harness.ts`.
-- Switch's windup (its move priority) is set in this brief before you start. Use what it says.
+- Switch's windup is priority +4, decided by the maintainer. Do not change it.
 - Raids: a boss has no bench, so it never switches. Raid allies may.

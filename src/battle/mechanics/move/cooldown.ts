@@ -1,9 +1,18 @@
 import { EventPriority } from '../../../core/event-emitter';
 import { Stats } from '../../../data/constants/stats';
+import { Moves } from '../../../data/ids/moves';
 import { PP_COOLDOWN_BASIS, getSpeedCooldownFactor } from '../../../data/moves';
 import type Battle from '../../battle';
 import type { MoveState } from '../../events';
 import { BattleEvents } from '../../events';
+
+/**
+ * The moves with no cooldown. The trainer's order pace and the cast
+ * itself ration them, and what keeps them rare is the AI's scoring, so a
+ * wait on either would only stop a pokemon from doing the one thing
+ * left to it
+ */
+const NO_COOLDOWN = new Set<Moves>([Moves.Attack, Moves.Switch]);
 
 /** What a spent move waits out before it can be thrown again */
 export default function setupCooldownMechanics(battle: Battle): void {
@@ -43,6 +52,12 @@ export default function setupCooldownMechanics(battle: Battle): void {
   battle.on(BattleEvents.UnitStartCooldown, EventPriority.Exact, (event) => {
     const data = event.source.moves[event.move];
     if (data) {
+      // Nothing makes these wait, whatever their PP says, so they are
+      // castable the moment a cast ends rather than on the next tick
+      if (NO_COOLDOWN.has(event.move)) {
+        return;
+      }
+
       data.cooldown = {
         progress: 0,
         duration: event.source.checkMoveCooldown(event.move, event.target),

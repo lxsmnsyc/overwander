@@ -1,6 +1,9 @@
 Attack:
   name: Attack
-  description: A feeble swing made of whatever the user is, for the gaps while real moves cool.
+  description: A feeble swing made of whatever the user is, for the gaps while real moves cool. It has no cooldown.
 Struggle:
   name: Struggle
   description: Thrown when every move is shut off. Nothing resists it, and it costs 1/4 of the user's HP.
+Switch:
+  name: Switch
+  description: Walks the user off the field for a teammate from the bench. It goes out quickly and has no cooldown, but fails with nobody to bring in or while trapped.

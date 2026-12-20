@@ -24,6 +24,7 @@ const NOT_CALLED = new Set<Moves>([
   Moves.Snore,
   Moves.Struggle,
   Moves.Attack,
+  Moves.Switch,
   Moves.Metronome,
   Moves.MirrorMove,
   Moves.Sketch,

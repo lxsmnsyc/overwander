@@ -1,5 +1,5 @@
 import { Stats } from '../../data/constants/stats';
-import { MoveAffects, type Moves } from '../../data/ids/moves';
+import { MoveAffects, Moves } from '../../data/ids/moves';
 import { TeamStatuses } from '../../data/ids/status';
 import { getMoveData } from '../../data/moves';
 import type Battle from '../battle';
@@ -26,11 +26,11 @@ export function checkUnitRating(battle: Battle, source: Unit): number {
   return event.rating;
 }
 
-/** Every move a unit carries */
+/** Every move a unit carries, bar the walk off the field every unit has */
 function* carriedMoves(unit: Unit): IterableIterator<Moves> {
   for (const state of Object.values(unit.moves)) {
     // oxlint-disable-next-line typescript/no-unnecessary-condition
-    if (state) {
+    if (state && state.move !== Moves.Switch) {
       yield state.move;
     }
   }

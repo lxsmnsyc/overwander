@@ -29,6 +29,47 @@ function percent(part: number, whole: number): string {
   return whole === 0 ? '-' : `${((100 * part) / whole).toFixed(1)}%`;
 }
 
+/** Switches by one side this close together are one back-and-forth run, in milliseconds */
+const RUN_GAP = 10_000;
+
+/** What the switches of a battle look like: how many, the longest run, and the most by one pokemon in a window */
+function readSwitches(result: SimResult): { count: number; run: number; burst: number } {
+  const lastBySide = new Map<number, { at: number; run: number }>();
+  const byPokemon = new Map<string, number[]>();
+  let count = 0;
+  let run = 0;
+  let burst = 0;
+
+  for (const cast of result.casts) {
+    if (cast.move !== Moves.Switch) {
+      continue;
+    }
+    count += 1;
+
+    const last = lastBySide.get(cast.side);
+    const length = last != null && cast.time - last.at <= RUN_GAP ? last.run + 1 : 1;
+
+    lastBySide.set(cast.side, { at: cast.time, run: length });
+    run = Math.max(run, length);
+
+    const key = `${cast.side}:${cast.species}`;
+    const times = byPokemon.get(key) ?? [];
+
+    times.push(cast.time);
+    byPokemon.set(key, times);
+
+    let inWindow = 0;
+
+    for (const time of times) {
+      if (cast.time - time < RUN_GAP) {
+        inWindow += 1;
+      }
+    }
+    burst = Math.max(burst, inWindow);
+  }
+  return { count, run, burst };
+}
+
 function report(results: SimResult[]): string {
   const lines: string[] = [];
   let casts = 0;
@@ -39,9 +80,18 @@ function report(results: SimResult[]): string {
   const byMove = new Map<Moves, number>();
   let wonCasts = 0;
   let lostCasts = 0;
+  let switches = 0;
+  let longestRun = 0;
+  let busiest = 0;
 
   for (const result of results) {
     duration += result.duration;
+
+    const seen = readSwitches(result);
+
+    switches += seen.count;
+    longestRun = Math.max(longestRun, seen.run);
+    busiest = Math.max(busiest, seen.burst);
     if (result.timedOut) {
       timedOut += 1;
     } else if (result.winner == null) {
@@ -76,6 +126,7 @@ function report(results: SimResult[]): string {
     `${results.length} battles, ${OPTIONS.size} a side at level ${OPTIONS.level}`,
     `average length ${(duration / results.length / 1000).toFixed(1)}s, ${timedOut} timed out, ${draws} drawn`,
     `${casts} casts, ${percent(byMove.get(Moves.Attack) ?? 0, casts)} of them the basic Attack`,
+    `${(switches / results.length).toFixed(2)} switch casts a battle, longest back-and-forth run ${longestRun}, most by one pokemon in ${RUN_GAP / 1000}s ${busiest}`,
     '',
     'role          casts   share   winners  losers   lean',
   );

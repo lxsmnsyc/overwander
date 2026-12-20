@@ -26,7 +26,13 @@ import { effectIn, landsIn } from '../ai/context';
 const ME_FIRST_POWER = 1.5;
 
 /** Neither of the fallbacks is a move anybody copied on purpose */
-const NOT_COPIED = new Set<Moves>([Moves.Copycat, Moves.Struggle, Moves.Attack, Moves.Sketch]);
+const NOT_COPIED = new Set<Moves>([
+  Moves.Copycat,
+  Moves.Struggle,
+  Moves.Attack,
+  Moves.Switch,
+  Moves.Sketch,
+]);
 
 /** Sucker Punch and Thunderclap, which only land on a target that is swinging */
 const SUCKERS = new Set<Moves>([Moves.SuckerPunch, Moves.Thunderclap]);

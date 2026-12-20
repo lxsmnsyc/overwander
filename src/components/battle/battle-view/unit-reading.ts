@@ -131,8 +131,9 @@ export function readUnit(unit: Unit): UnitReading {
   const moves: MoveReading[] = [];
 
   for (const move of Object.values(unit.moves)) {
-    // The plain swing every unit is fielded with is not one of its moves
-    if (move.move === Moves.Attack) {
+    // The plain swing and the switch every unit is fielded with are not
+    // among its moves
+    if (move.move === Moves.Attack || move.move === Moves.Switch) {
       continue;
     }
     moves.push({

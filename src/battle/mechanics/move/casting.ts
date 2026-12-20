@@ -21,10 +21,11 @@ function canUnitCastMove(caster: Unit, move: Moves): boolean {
   // for not being in there, which is the only condition it is ever
   // used under.
   //
-  // Attack is **not** exempt, though it is nobody's move either: every
-  // unit is fielded carrying it, so it is in the set like any other
-  // and it cools like any other. Waving it through here would be a
-  // pokemon swinging with no cooldown at all
+  // Attack and Switch are **not** exempt, though they are nobody's
+  // moves either: every unit is fielded carrying them, so they are in
+  // the set like any other and can be disabled like any other. They
+  // never cool (see cooldown.ts), so a cast of either is open again as
+  // soon as it ends
   if (move === Moves.Struggle) {
     return true;
   }

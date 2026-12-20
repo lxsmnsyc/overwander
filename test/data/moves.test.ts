@@ -117,19 +117,21 @@ describe('egg moves', () => {
 
 describe('the moves nobody knows', () => {
   it('numbers them out of the dex', () => {
-    // A move id is a slot in the dex, and these three have no slot:
+    // A move id is a slot in the dex, and these four have no slot:
     // one is what a confused pokemon hits itself with, one is what is
-    // left when everything else is shut off, and one is the swing
-    // thrown while everything else is cooling. Held past the range, a
+    // left when everything else is shut off, one is the swing
+    // thrown while everything else is cooling, and one is the walk
+    // off the field. Held past the range, a
     // record carrying a real move can never be read as any of them —
     // the same reason Missingno and the egg are numbered where they
     // are
     expect(Moves.Struggle).toBe(100_000);
     expect(Moves._Confused).toBe(100_001);
     expect(Moves.Attack).toBe(100_002);
+    expect(Moves.Switch).toBe(100_003);
 
     for (const move of getRegisteredMoves()) {
-      if (move !== Moves.Struggle && move !== Moves.Attack) {
+      if (move !== Moves.Struggle && move !== Moves.Attack && move !== Moves.Switch) {
         expect(move, getMoveData(move).name).toBeLessThan(100_000);
       }
     }
@@ -141,8 +143,7 @@ describe('the moves nobody knows', () => {
     // A tenth of a real move, so it fills the gaps between cooldowns
     // without ever being worth waiting for
     expect(attack.power).toBe(10);
-    // And back about once a second: PP here is how often a move comes
-    // round, and the basis it is divided into is 180
+    // Its PP is not used: it has no cooldown, and the loader asks for one
     expect(attack.pp).toBe(180);
     // Typeless as registered; what it is actually thrown as is read
     // off the pokemon throwing it
@@ -157,9 +158,11 @@ describe('the moves nobody knows', () => {
 
       expect(teachable.has(Moves.Struggle), named).toBe(false);
       expect(teachable.has(Moves.Attack), named).toBe(false);
+      expect(teachable.has(Moves.Switch), named).toBe(false);
       for (const learned of Object.values(learnSet.level)) {
         expect(new Set(learned).has(Moves.Struggle)).toBe(false);
         expect(new Set(learned).has(Moves.Attack)).toBe(false);
+        expect(new Set(learned).has(Moves.Switch)).toBe(false);
       }
     }
 
@@ -168,6 +171,7 @@ describe('the moves nobody knows', () => {
     // them out
     expect(new Set(getTeachableMoves()).has(Moves.Struggle)).toBe(false);
     expect(new Set(getTeachableMoves()).has(Moves.Attack)).toBe(false);
+    expect(new Set(getTeachableMoves()).has(Moves.Switch)).toBe(false);
   });
 });
 

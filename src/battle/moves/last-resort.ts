@@ -21,7 +21,7 @@ import type Unit from '../unit';
  * anybody taught them. Waiting on a Struggle would mean the resort
  * only arrives once the pokemon has nothing left at all
  */
-const NOT_TRIED = new Set<Moves>([Moves.LastResort, Moves.Struggle, Moves.Attack]);
+const NOT_TRIED = new Set<Moves>([Moves.LastResort, Moves.Struggle, Moves.Attack, Moves.Switch]);
 
 export default function setupLastResort(battle: Battle): void {
   /** What each unit has cast this fight */

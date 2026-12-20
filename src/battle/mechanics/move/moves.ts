@@ -54,9 +54,15 @@ function createMoveState(source: Unit, move: Moves): MoveState {
 }
 
 /**
- * Moves occupying the unit's slots. The innate swing is exempt: it is
- * what a pokemon does when it has nothing else left, so a move set
- * full to the brim still has it
+ * The moves every unit is fielded with. They take no slot: a move set
+ * full to the brim still has them
+ */
+const INNATE_MOVES = new Set<Moves>([Moves.Attack, Moves.Switch]);
+
+/**
+ * Moves occupying the unit's slots. The innate swing and the switch
+ * are exempt: the swing is what a pokemon does when it has nothing
+ * else left, and the switch is how its trainer takes it out of a bad spot
  */
 function countMoves(unit: Unit): number {
   let count = 0;
@@ -68,7 +74,7 @@ function countMoves(unit: Unit): number {
     const move = Number(key) as Moves;
 
     // oxlint-disable-next-line typescript/no-unnecessary-condition
-    if (unit.moves[move] != null && move !== Moves.Attack && !FRENZY_MOVES.has(move)) {
+    if (unit.moves[move] != null && !INNATE_MOVES.has(move) && !FRENZY_MOVES.has(move)) {
       count += 1;
     }
   }
@@ -83,7 +89,7 @@ export default function setupMoveMechanics(battle: Battle): void {
   battle.on(BattleEvents.UnitAddMove, EventPriority.Pre, (event) => {
     if (
       event.source.moves[event.move] == null &&
-      event.move !== Moves.Attack &&
+      !INNATE_MOVES.has(event.move) &&
       !FRENZY_MOVES.has(event.move) &&
       countMoves(event.source) >= event.source.checkSlots(Slots.Move)
     ) {

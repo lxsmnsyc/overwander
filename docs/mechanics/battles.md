@@ -76,13 +76,28 @@ target, a status the target already has, Dream Eater against something awake,
 Counter with no hit to return, and so on. A wind-up costs time, a cooldown and
 an opening, and a failed move spends all three.
 
-**Nothing stands still.** Every pokemon fights knowing one move more than it was
-brought in with: a plain **Attack**, ten power, back about once a second, and
-thrown as whatever the pokemon is. A Charmander's swing is Fire, a Geodude's is
-Rock. Nothing teaches it and it is in no learn set; it is simply what a pokemon
-does with its hands. It is far too weak to be worth choosing, which is the
-point: it is what fills the gaps while the real moves cool, and it never
-displaces one of them.
+**Nothing stands still.** Every pokemon fights knowing two moves more than it
+was brought in with: a plain **Attack** and **Switch**. Attack is ten power,
+thrown as whatever the pokemon is: a Charmander's swing is Fire, a Geodude's is
+Rock. Nothing teaches either and neither is in a learn set; they are simply
+what a pokemon does with its hands and its feet. Attack is far too weak to be
+worth choosing, which is the point: it fills the gaps while the real moves
+cool, and it never displaces one of them.
+
+**Attack and Switch have no cooldown.** They can be cast again the moment a
+cast ends. The trainer gives one order every 250 ms and a cast takes its own
+time, which already ration them, and the AI's scoring keeps them rare: Attack
+scores below every real move, and Switch below Attack except in a bad spot. A
+cooldown on either would only stop a pokemon from doing the one thing left to it.
+
+**Switch walks the pokemon off the field for a teammate.** It takes no move
+slot, it is the same swap the self-switch moves make (the strongest teammate on
+the bench comes in, and it does nothing with nobody to bring in or while either
+end is trapped), and its priority is +4: the wind-up is 40 frames instead of
+104, so a pokemon can still get out before a hit it sees coming. Pursuit catches
+it like any other swap. Players give no orders, so it is the trainer that casts
+it, when its unit is in a bad spot (see the AI page). A raid boss has no bench
+and never switches.
 
 A pokemon shut out of its move set entirely, the swing included, **Struggles**
 instead, and pays a quarter of its health for it. Waiting on a cooldown and

@@ -2068,6 +2068,7 @@ export const MOVE_IDS = {
   Struggle: Moves.Struggle,
   _Confused: Moves._Confused,
   Attack: Moves.Attack,
+  Switch: Moves.Switch,
   Tackle: Moves.Tackle,
   Growl: Moves.Growl,
   LeechSeed: Moves.LeechSeed,

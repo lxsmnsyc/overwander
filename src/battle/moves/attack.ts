@@ -16,11 +16,12 @@ import { BattleEvents } from '../events';
  *
  * So every unit is fielded knowing this as well as whatever it was
  * fielded with. It is an ordinary move in every other respect — it
- * sits in the move set, it cools like the rest, the AI scores it
- * against the rest — and it is deliberately feeble: ten power against
- * a real move's hundred, back about once a second. Nothing ever picks
- * it over something the pokemon actually knows; it is what is left
- * when everything else is on the clock.
+ * sits in the move set, the AI scores it against the rest — except
+ * that it has no cooldown, and it is deliberately feeble: ten power
+ * against a real move's hundred. The trainer's order pace and the
+ * cast itself ration it, and its score keeps it last: nothing ever
+ * picks it over something the pokemon actually knows; it is what is
+ * left when everything else is on the clock.
  *
  * **It is not Struggle.** Struggle is for a pokemon shut out of its
  * move set for good — everything disabled — and it costs a quarter of

@@ -18,7 +18,7 @@ interface Revealed {
 }
 
 /** Moves every unit carries, so knowing a foe has them gives nothing away */
-const ALWAYS_CARRIED = new Set<Moves>([Moves.Attack, Moves.Struggle]);
+const ALWAYS_CARRIED = new Set<Moves>([Moves.Attack, Moves.Switch, Moves.Struggle]);
 
 const fogs = new WeakMap<Battle, Map<Unit, Revealed>>();
 

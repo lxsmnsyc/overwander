@@ -1,0 +1,6 @@
+- started: Switch id/data/text, cooldown skip, ai/switch.ts scoring; fixing tests
+- Switch added with data, cast, text, pseudo move; cooldown skipped at UnitStartCooldown for Attack and Switch.
+- AI scoring in ai/switch.ts; candidates.ts split out of choose-move.ts to avoid an import cycle.
+- Nature and Taunt scored against foes' Switch: skipped it in carries, carriedMoves, nature.ts.
+- Sim: 16.4s, 0 timed out, 2 drawn, 1.43 switches a battle.
+- pnpm test: only the two known failures.

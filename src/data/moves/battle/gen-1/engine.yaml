@@ -6,8 +6,10 @@
 
 # Nobody learns it: the engine reaches for it when a unit may act
 # and every move it knows is still cooling, which in a real-time
-# fight is most of the time. Ten power and its PP make it fill those
-# gaps without ever being worth choosing.
+# fight is most of the time. Ten power makes it fill those gaps
+# without ever being worth choosing. It has no cooldown: the PP below
+# is not used (the loader asks for one), and the trainer's order pace
+# and the AI's scoring are what keep it from being thrown nonstop.
 
 # Its type is `Unknown` here and resolved to the user's own when it
 # is thrown, in
@@ -19,6 +21,22 @@ Attack:
   pp: 180
   target: Unit
   flags: [Contact]
+
+# The walk off the field every pokemon can take.
+
+# Nobody learns it and it takes no move slot: the trainer reaches for it
+# when a pokemon is in a bad spot and a teammate waits on the bench. It
+# swaps through the same walk as the other self switch moves in
+# [`switch-out.ts`](../../battle/moves/switch-out.ts). Priority 4 makes its
+# wind-up 40 frames instead of 104, so a pokemon can still get out
+# before a hit it sees coming. Like Attack it has no cooldown, and its PP
+# is not used.
+Switch:
+  type: Unknown
+  category: Status
+  priority: 4
+  pp: 180
+  target: None
 
 # What is thrown when there is nothing left to throw.
 

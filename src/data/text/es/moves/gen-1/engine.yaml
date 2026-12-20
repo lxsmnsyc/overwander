@@ -5,3 +5,6 @@ Struggle:
   description: Se usa cuando todos los movimientos están anulados. Nada lo resiste y cuesta 1/4 de los PS del usuario.
 Attack:
   description: Un golpe débil hecho con el propio cuerpo del usuario, para los huecos mientras los movimientos de verdad se recargan.
+Switch:
+  name: Cambiar
+  description: Retira al usuario del campo y entra un compañero del banquillo. Sale rápido y no tiene tiempo de espera, pero falla sin nadie que entre o estando atrapado.

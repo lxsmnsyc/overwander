@@ -83,11 +83,18 @@ function receivers(battle: Battle, event: CheckUnitAIMoveScoreEvent): Unit[] {
   return found.length > 0 ? found : [event.source];
 }
 
-/** Whether a unit's side knows it carries a move that passes the test */
+/**
+ * Whether a unit's side knows it carries a move that passes the test.
+ * The walk off the field every unit has is nothing a foe could be
+ * hurt by or kept from, so it is never counted
+ */
 function carries(viewer: Unit, unit: Unit, test: (move: Moves) => boolean): boolean {
   for (const state of Object.values(unit.moves)) {
     // oxlint-disable-next-line typescript/no-unnecessary-condition
-    if (state && knowsMove(viewer, unit, state.move) && test(state.move)) {
+    if (!state || state.move === Moves.Switch) {
+      continue;
+    }
+    if (knowsMove(viewer, unit, state.move) && test(state.move)) {
       return true;
     }
   }

@@ -55,6 +55,7 @@ import setupSolarBeam from './solar-beam';
 import setupStageMoves from './stage';
 import setupStruggle from './struggle';
 import setupAttack from './attack';
+import setupSwitch from './switch';
 import { setupStatusMoves } from './status';
 import setupSubstitute from './substitute';
 import setupTransform from './transform';
@@ -310,5 +311,6 @@ export default function setupMoves(battle: Battle): void {
   // is for a unit waiting on its cooldowns and Struggle for one shut
   // out of its move set, which are exclusive conditions
   setupAttack(battle);
+  setupSwitch(battle);
   setupStruggle(battle);
 }

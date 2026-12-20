@@ -20,6 +20,7 @@ import { effectIn, landsIn } from '../ai/context';
 const NOT_A_MOVE = new Set<Moves>([
   Moves.Struggle,
   Moves.Attack,
+  Moves.Switch,
   Moves.Encore,
   ...Z_MOVES,
   ...MAX_MOVES,

@@ -40,6 +40,21 @@ whether now is the moment:
   the most valuable order goes out first and the trainer gives no other order
   for 250 ms (`ORDER_PACE`, the skill's `pace`). The rest are planned again
   around the cast when their turn comes.
+- **It swaps a unit out of a bad spot.** Switch is a move every unit knows
+  ([`switch.ts`](../../src/battle/ai/switch.ts)). It has no cooldown, so only its
+  score keeps it rare: it is docked 60 points, which puts it below Attack, and
+  it earns points back (at most 90) when the unit is in a spot a swap fixes. A
+  foe's shown moves hit the unit at 2x or more and the replacement at half or
+  less (40 per doubling shed), the unit is at 35% health or less and the
+  replacement is 40 points of health share fuller (80 per share), a condition
+  that keeps hurting and that the replacement lacks (Toxic, Leech Seed, Curse,
+  Perish Song, Yawn, Nightmare, 25 each), lowered stages (8 each, up to 4), or
+  a Choice or Encore lock into a move with nothing to hit (40). It scores
+  nothing back when the unit has a ready knockout or a stage at +2 or more, or
+  when the replacement is under 30% health. A unit that swapped in or out in the
+  last 8 seconds, and a replacement that did, make Switch unusable, so a pair
+  never swaps back and forth. The replacement is the one the swap itself would
+  bring in (the strongest on the bench). Attack and Switch have no cooldown.
 - **It counts what the team has on the way.** A hit is weighed against what
   friends' visible casts leave of the target, so a foe friends will finish is
   left alone and one they leave in reach counts as a KO.
@@ -161,8 +176,8 @@ sides, since the AI drives every unit.
 
 - An ability is known once it cues (`UnitTriggerAbility`). Boss is always known.
 - A held item is known once it cues (`UnitTriggerItem`).
-- A move is known once it is cast. Attack and Struggle are always known, since
-  every unit carries them.
+- A move is known once it is cast. Attack, Switch and Struggle are always
+  known, since every unit carries them.
 - Types, health, statuses and stages are always known.
 - The caster's own side hides nothing.
 
@@ -365,7 +380,9 @@ guessed.
 
 - **`pnpm ai:sim`** plays AI-against-AI battles headless and prints what was
   cast: each role's share of all casts, its share on the winning and the losing
-  side, and the most cast moves. The parties are random, built the way an
+  side, and the most cast moves, plus switch casts a battle, the longest run of
+  switches by one side with under 10 s between them, and the most switches one
+  pokemon made in 10 s. The parties are random, built the way an
   expert's are. `SIM_BATTLES`, `SIM_SIZE` and `SIM_LEVEL` override the defaults
   of 40 battles, three a side, at level 50. It runs on its own config
   (`vitest.sim.ts`), since a run takes minutes.

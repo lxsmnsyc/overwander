@@ -19,6 +19,9 @@ import type Unit from '../unit';
  * user out of the world, so it is locked out and untouchable while it
  * goes, and anything else is a walk that the fight carries on over.
  *
+ * Switch, the move every unit knows, is one of the friendly ones: the
+ * trainer casts it to take a unit out of a bad spot.
+ *
  * Offensive switch-outs drag in the target team's weakest unit, while
  * friendly ones bring in the strongest available. Team-wide switch-out
  * moves (none yet) would not care about the replacement and can use
@@ -29,6 +32,8 @@ export const FORCED_SWITCH_MOVES = new Set<Moves>([Moves.Whirlwind, Moves.Roar])
 // the wind-up step, which the shared resolver deals, and the walk off
 // the field is this module's on the step after it
 export const SELF_SWITCH_MOVES = new Set<Moves>([
+  // The built-in one every unit knows, which the trainer orders
+  Moves.Switch,
   Moves.Teleport,
   Moves.BatonPass,
   Moves.UTurn,

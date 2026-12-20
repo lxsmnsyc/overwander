@@ -1,7 +1,7 @@
 ---
 id: ai-switch
 title: Switch, a move every pokemon knows, and no cooldown on Attack or Switch
-status: active
+status: done
 priority: must
 type: feature
 outline: false
@@ -11,6 +11,7 @@ risk: medium
 spike: false
 gate: false
 added: 2026-12-20
+spent: 215187
 verify: pnpm exec vitest run test/battle/moves/switch.test.ts test/battle/ai
 owns:
   - src/battle/moves/switch.ts

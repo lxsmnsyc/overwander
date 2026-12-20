@@ -16,6 +16,7 @@ import type Unit from '../unit';
 const BANNED = new Set<Moves>([
   Moves.Struggle,
   Moves.Attack,
+  Moves.Switch,
   Moves.Sketch,
   ...Z_MOVES,
   ...MAX_MOVES,

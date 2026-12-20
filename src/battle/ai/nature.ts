@@ -1,6 +1,6 @@
 import { AttackPriority } from '../../core/event-emitter';
 import { BattleEvents, MoveTargetType } from '../events';
-import { MoveCategories } from '../../data/ids/moves';
+import { MoveCategories, Moves } from '../../data/ids/moves';
 import { NATURE_EFFECTS } from '../../data/ids/natures';
 import { Stats } from '../../data/constants/stats';
 import type Battle from '../battle';
@@ -119,6 +119,11 @@ export default function setupNatureAI(battle: Battle): void {
     const style = getMoveStyle(nature);
 
     if (style === MoveStyle.Balanced) {
+      return;
+    }
+
+    // The walk off the field is no status move to be fond of
+    if (event.move === Moves.Switch) {
       return;
     }
 

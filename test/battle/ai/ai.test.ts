@@ -157,7 +157,7 @@ describe('choose move', () => {
     expect(chooseMove(battle, unit)?.move).toBe(Moves.Attack);
   });
 
-  it('is not what every cooldown at once means either', () => {
+  it('swings when every move it knows is cooling, since the swing never cools', () => {
     const { battle, teamA, teamB } = createAIBattle();
     pinRandom(battle, 0.99);
     const unit = createUnit(battle, teamA);
@@ -165,13 +165,12 @@ describe('choose move', () => {
     const target = { type: MoveTargetType.Unit as const, unit: enemy };
     unit.addMove(Moves.Tackle);
 
-    // Nothing left to swing with either, which is as close as waiting
-    // gets to being shut out without being it. The unit stands there
-    // for the moment the cooldowns take rather than opening a vein
     unit.startCooldown(Moves.Tackle, target);
     unit.startCooldown(Moves.Attack, target);
 
-    expect(chooseMove(battle, unit)).toBeUndefined();
+    // Attack has no cooldown to be on, so the unit has it to fall back on
+    expect(unit.moves[Moves.Attack]?.cooldown).toBeUndefined();
+    expect(chooseMove(battle, unit)?.move).toBe(Moves.Attack);
   });
 
   it('struggles when nothing it knows can reach anybody', () => {

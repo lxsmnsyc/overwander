@@ -20,6 +20,7 @@ const NOT_BORROWED = new Set<Moves>([
   Moves._Confused,
   Moves.Struggle,
   Moves.Attack,
+  Moves.Switch,
   Moves.Assist,
   Moves.Metronome,
   Moves.MirrorMove,

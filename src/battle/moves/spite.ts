@@ -11,7 +11,7 @@ import type Unit from '../unit';
  */
 const COOLDOWN_FACTOR = 4;
 
-const NOT_A_MOVE = new Set<Moves>([Moves.Struggle, Moves.Attack, Moves.Spite]);
+const NOT_A_MOVE = new Set<Moves>([Moves.Struggle, Moves.Attack, Moves.Switch, Moves.Spite]);
 
 const SPITES = new WeakMap<Battle, (target: Unit) => boolean>();
 

@@ -13,6 +13,7 @@ const NOT_MIRRORED = new Set<Moves>([
   Moves.MirrorMove,
   Moves.Struggle,
   Moves.Attack,
+  Moves.Switch,
   Moves.Sketch,
   ...Z_MOVES,
   ...MAX_MOVES,

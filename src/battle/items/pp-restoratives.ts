@@ -26,7 +26,7 @@ import { createHeldItems, spendItem } from './__create';
  * attack and the Struggle, neither of which waits out a cooldown. An
  * Elixir does not count them as moves that have to be cooling down
  */
-const NOT_A_CHOICE = new Set<Moves>([Moves.Attack, Moves.Struggle]);
+const NOT_A_CHOICE = new Set<Moves>([Moves.Attack, Moves.Switch, Moves.Struggle]);
 
 /** The moves the unit chose, which the slots hold as strings of the enum */
 function chosenMoves(unit: Unit): Moves[] {

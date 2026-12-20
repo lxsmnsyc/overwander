@@ -222,13 +222,14 @@ export const enum MoveTargetPriorities {
 
 export const enum Moves {
   /**
-   * The three moves nobody knows.
+   * The four moves nobody knows.
    *
    * None of them is a move a pokemon carries: Struggle is what is
    * thrown when there is nothing left to throw, `_Confused` is the hit
-   * a confused pokemon lands on itself, and Attack is the plain swing
+   * a confused pokemon lands on itself, Attack is the plain swing
    * a pokemon falls back on while everything it actually knows is
-   * cooling. They are numbered a long way past the rest for the same
+   * cooling, and Switch walks the unit off the field for a teammate.
+   * They are numbered a long way past the rest for the same
    * reason the placeholder species are — a move id is a slot in the
    * dex, and these do not have one — and having them out of the range
    * means a record holding a real move can never collide with them
@@ -236,6 +237,7 @@ export const enum Moves {
   Struggle = 100000,
   _Confused = 100001,
   Attack = 100002,
+  Switch = 100003,
   Tackle = 1,
   Growl = 2,
   LeechSeed = 3,

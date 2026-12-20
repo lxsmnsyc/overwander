@@ -21,16 +21,15 @@ exports[`how a fight opens > walls against sweepers 1`] = `
 [
   "a Starmie: Power Gem",
   "b Charizard: Fire Blast",
-  "a Skarmory: Protect",
+  "a Venusaur: Switch",
   "b Gyarados: Power Whip",
-  "a Venusaur: Toxic",
+  "a Skarmory: Protect",
   "b Tyranitar: Thunder Wave",
   "a Skarmory: Iron Head",
-  "b Gyarados: Dragon Dance",
   "a Venusaur: Leaf Storm",
-  "b Tyranitar: Screech",
+  "a Starmie: Ice Beam",
+  "b Gyarados: Dragon Dance",
+  "b Tyranitar: Foul Play",
   "a Skarmory: Drill Peck",
-  "a Skarmory: Drill Peck",
-  "b Gyarados: Earthquake",
 ]
 `;

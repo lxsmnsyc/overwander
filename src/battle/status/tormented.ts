@@ -16,7 +16,7 @@ const setupTimer = createTimedStatus(Statuses.Tormented, DURATION);
  * or out of the swing it throws between cooldowns would lock it out
  * of the fight
  */
-const NOT_A_MOVE = new Set<Moves>([Moves.Struggle, Moves.Attack]);
+const NOT_A_MOVE = new Set<Moves>([Moves.Struggle, Moves.Attack, Moves.Switch]);
 
 /**
  * Tormented: the same move twice over is what it cannot do. Anything

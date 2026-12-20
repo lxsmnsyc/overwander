@@ -1,7 +1,7 @@
 ---
 id: battle-pace
 title: Measure battle pace and pick the health formula
-status: todo
+status: active
 priority: should
 type: spike
 outline: false

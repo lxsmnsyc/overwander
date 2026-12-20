@@ -1,0 +1,55 @@
+import { beforeAll, it } from 'vitest';
+import { BattleEvents } from '../../src/battle/events';
+import { EventPriority } from '../../src/core/event-emitter';
+import { Stats } from '../../src/data/constants/stats';
+import registerGameData from '../../src/data';
+import { rollTeams, runBattle } from './ai-sim';
+
+// Throwaway probe: damage per hit as a share of max health, and time to first faint
+beforeAll(() => {
+  registerGameData();
+});
+
+for (const [level, abilities, items] of [
+  [50, 1, 1],
+  [100, 1, 1],
+  [100, 2, 2],
+] as const) {
+  it(`probe L${level} a${abilities} i${items}`, () => {
+    const shares: number[] = [];
+    const firstFaint: number[] = [];
+    const lives: number[] = [];
+    for (let at = 0; at < 40; at++) {
+      const seed = `probe-${at}`;
+      let time = 0;
+      let first = -1;
+      runBattle(seed, rollTeams(seed, { size: 3, level, abilities, items }), Infinity, {
+        onStart(battle) {
+          battle.on(BattleEvents.UnitDamage, EventPriority.Post, (event) => {
+            const max = event.target.checkStat(Stats.HP, 0);
+            if (event.value > 0 && max > 0) {
+              shares.push(Math.min(1, event.value / max));
+            }
+          });
+          battle.on(BattleEvents.UnitFaints, EventPriority.Post, () => {
+            lives.push(time);
+            if (first < 0) {
+              first = time;
+            }
+          });
+        },
+        onTick(_battle, now) {
+          time = now;
+        },
+      });
+      if (first >= 0) firstFaint.push(first);
+    }
+    shares.sort((a, b) => a - b);
+    const pick = (q: number) => (100 * shares[Math.floor(q * (shares.length - 1))]).toFixed(1);
+    const mean = (xs: number[]) => (xs.reduce((a, b) => a + b, 0) / xs.length / 1000).toFixed(2);
+    const oneShots = shares.filter((s) => s >= 1).length;
+    process.stderr.write(
+      `L${level} a${abilities} i${items}: hits ${shares.length}, share of max HP p25 ${pick(0.25)}% median ${pick(0.5)}% p75 ${pick(0.75)}% p90 ${pick(0.9)}%, one-shots ${((100 * oneShots) / shares.length).toFixed(1)}%, first faint ${mean(firstFaint)}s\n`,
+    );
+  });
+}

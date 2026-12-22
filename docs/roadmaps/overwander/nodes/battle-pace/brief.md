@@ -11,6 +11,7 @@ risk: low
 spike: true
 gate: true
 added: 2026-12-20
+spent: 156802
 verify: pnpm exec vitest run --config vitest.sim.ts test/sim/pace.sim.ts
 exclusive: [simulation]
 owns:

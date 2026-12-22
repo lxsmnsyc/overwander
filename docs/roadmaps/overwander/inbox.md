@@ -224,3 +224,8 @@ Three scopes, ascending in cost:
       so people appear exactly where there was a reason to be.
 - [ ] **Ambient presence.** Everyone nearby, wanting the policy change, the
       spatial index and per-character interpolation.
+
+
+## Battle stalemates (added 2026-12-22)
+
+- [ ] **A rule that ends a stalled fight**, for example damage taken rising after a minute or two. battle-pace found fights that reach the 5 minute ceiling under every health formula (and up to 236 s today): Haze against a boost, chip damage against Protect and Tailwind. Waiting on the maintainer's answer in `docs/balance/pace.md` (Choice, question 3).
